@@ -1,0 +1,15 @@
+[
+  {
+    "id": "crop_parsnip",
+    "seed_item_id": "seed_parsnip",
+    "harvest_item_id": "crop_parsnip",
+    "seasons": ["spring"],
+    "growth_stages_days": [1, 1, 1, 1],
+    "total_days": 4,
+    "regrow_days": 0,
+    "harvest_min": 1,
+    "harvest_max": 1,
+    "requires_trellis": false,
+    "scythe_harvest": false
+  }
+]

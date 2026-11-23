@@ -1,0 +1,11 @@
+[
+  { "id": "tool_hoe", "name": "Cangkul", "category": "tool", "sell_price": 0, "stack_max": 1, "edible": false, "sprite_id": "spr_tool_hoe" },
+  { "id": "tool_watering_can", "name": "Penyiram", "category": "tool", "sell_price": 0, "stack_max": 1, "edible": false, "sprite_id": "spr_tool_can" },
+  { "id": "tool_scythe", "name": "Sabit", "category": "tool", "sell_price": 0, "stack_max": 1, "edible": false, "sprite_id": "spr_tool_scythe" },
+  { "id": "tool_axe", "name": "Kapak", "category": "tool", "sell_price": 0, "stack_max": 1, "edible": false, "sprite_id": "spr_tool_axe" },
+  { "id": "tool_pickaxe", "name": "Beliung", "category": "tool", "sell_price": 0, "stack_max": 1, "edible": false, "sprite_id": "spr_tool_pickaxe" },
+  { "id": "seed_parsnip", "name": "Benih Parsnip", "category": "seed", "sell_price": 10, "buy_price": 20, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_parsnip" },
+  { "id": "crop_parsnip", "name": "Parsnip", "category": "crop", "sell_price": 35, "stack_max": 99, "edible": true, "energy_restore": 25, "health_restore": 10, "sprite_id": "spr_crop_parsnip" },
+  { "id": "res_wood", "name": "Kayu", "category": "resource", "sell_price": 2, "stack_max": 999, "edible": false, "sprite_id": "spr_res_wood" },
+  { "id": "res_stone", "name": "Batu", "category": "resource", "sell_price": 2, "stack_max": 999, "edible": false, "sprite_id": "spr_res_stone" }
+]

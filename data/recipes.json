@@ -1,0 +1,11 @@
+[
+  {
+    "id": "recipe_scarecrow",
+    "output_item_id": "craft_scarecrow",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "res_wood", "qty": 50 },
+      { "item_id": "res_stone", "qty": 10 }
+    ]
+  }
+]

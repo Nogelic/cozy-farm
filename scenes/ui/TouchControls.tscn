@@ -1,0 +1,45 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/TouchControls.gd" id="1_touch"]
+
+[node name="TouchControls" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_touch")
+
+[node name="SafeArea" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="JoystickBase" type="ColorRect" parent="SafeArea"]
+layout_mode = 0
+offset_right = 84.0
+offset_bottom = 84.0
+color = Color(1, 1, 1, 0.25)
+
+[node name="Knob" type="ColorRect" parent="SafeArea/JoystickBase"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 26.0
+offset_right = 58.0
+offset_bottom = 58.0
+color = Color(1, 1, 1, 0.7)
+
+[node name="ActionButton" type="Button" parent="SafeArea"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -88.0
+offset_top = -88.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "ACT"

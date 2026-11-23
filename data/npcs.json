@@ -1,0 +1,22 @@
+[
+  {
+    "id": "npc_aria",
+    "name": "Aria",
+    "role": "Pemilik Toko Benih",
+    "marriageable": true,
+    "birthday": { "season": "spring", "day": 12 },
+    "gifts": {
+      "loved": ["crop_strawberry", "food_cake"],
+      "liked": ["crop_parsnip", "crop_melon"],
+      "disliked": ["res_stone", "res_wood"]
+    },
+    "schedules": {
+      "default": [
+        { "minute": 360, "location": "loc_town", "x": 12, "y": 8 },
+        { "minute": 540, "location": "loc_town", "x": 14, "y": 10 },
+        { "minute": 1020, "location": "loc_town", "x": 20, "y": 15 },
+        { "minute": 1260, "location": "loc_town", "x": 12, "y": 8 }
+      ]
+    }
+  }
+]
