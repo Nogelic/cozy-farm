@@ -1,10 +1,16 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1_player"]
-[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="2_hud"]
-[ext_resource type="PackedScene" path="res://scenes/ui/TouchControls.tscn" id="3_touch"]
+[ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TouchControls.tscn" id="4_touch"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HotbarUI.tscn" id="5_hotbar"]
+[ext_resource type="Script" path="res://scenes/farm/FarmTileManager.gd" id="6_farm"]
+[ext_resource type="Script" path="res://scenes/objects/Bed.gd" id="7_bed"]
+[ext_resource type="Script" path="res://scenes/objects/ShippingBin.gd" id="8_bin"]
 
 [node name="Main" type="Node2D"]
+script = ExtResource("1_main_gd")
 
 [node name="GrassBackground" type="ColorRect" parent="."]
 offset_left = -400.0
@@ -13,10 +19,55 @@ offset_right = 400.0
 offset_bottom = 400.0
 color = Color(0.28, 0.52, 0.24, 1)
 
-[node name="Player" parent="." instance=ExtResource("1_player")]
+[node name="FarmTileManager" type="Node2D" parent="."]
+script = ExtResource("6_farm")
 
-[node name="HUD" parent="." instance=ExtResource("2_hud")]
+[node name="Bed" type="Node2D" parent="."]
+position = Vector2(64, -48)
+script = ExtResource("7_bed")
+shipping_bin_path = NodePath("../ShippingBin")
+farm_tile_manager_path = NodePath("../FarmTileManager")
 
-[node name="TouchControls" parent="." instance=ExtResource("3_touch")]
+[node name="BedVisual" type="ColorRect" parent="Bed"]
+offset_left = -10.0
+offset_top = -8.0
+offset_right = 10.0
+offset_bottom = 8.0
+color = Color(0.85, 0.25, 0.25, 1)
+
+[node name="BedLabel" type="Label" parent="Bed"]
+offset_left = -16.0
+offset_top = -22.0
+offset_right = 16.0
+offset_bottom = -8.0
+text = "BED"
+horizontal_alignment = 1
+
+[node name="ShippingBin" type="Node2D" parent="."]
+position = Vector2(-64, -48)
+script = ExtResource("8_bin")
+
+[node name="BinVisual" type="ColorRect" parent="ShippingBin"]
+offset_left = -10.0
+offset_top = -8.0
+offset_right = 10.0
+offset_bottom = 8.0
+color = Color(0.55, 0.35, 0.15, 1)
+
+[node name="BinLabel" type="Label" parent="ShippingBin"]
+offset_left = -16.0
+offset_top = -22.0
+offset_right = 16.0
+offset_bottom = -8.0
+text = "BIN"
+horizontal_alignment = 1
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]
+
+[node name="HotbarUI" parent="." instance=ExtResource("5_hotbar")]
+
+[node name="TouchControls" parent="." instance=ExtResource("4_touch")]
 
 [connection signal="joystick_moved" from="TouchControls" to="Player" method="set_joystick_input"]
