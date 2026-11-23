@@ -1,11 +1,53 @@
 extends Node2D
 
+const TILE_SIZE: int = 16
+
 # Key: "x,y" -> { tilled: bool, watered: bool, crop_id: String, days_grown: int, withered: bool, ready: bool }
 var tiles: Dictionary = {}
+var target_grid_pos: Vector2i = Vector2i.ZERO
 
 func _ready() -> void:
 	EventBus.tile_interacted.connect(_on_tile_interacted)
 	EventBus.day_started.connect(_on_day_started)
+
+func set_tiles_data(data: Dictionary) -> void:
+	tiles = data.duplicate(true)
+	queue_redraw()
+
+func set_target_grid_pos(pos: Vector2i) -> void:
+	if pos != target_grid_pos:
+		target_grid_pos = pos
+		queue_redraw()
+
+func _draw() -> void:
+	for k in tiles.keys():
+		var parts: PackedStringArray = k.split(",")
+		if parts.size() != 2:
+			continue
+		var gx: int = int(parts[0])
+		var gy: int = int(parts[1])
+		var state: Dictionary = tiles[k]
+		var rect := Rect2(gx * TILE_SIZE, gy * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+
+		if state.get("tilled", false):
+			var soil_color := Color(0.26, 0.15, 0.07) if state.get("watered", false) else Color(0.45, 0.28, 0.14)
+			draw_rect(rect.grow(-1.0), soil_color)
+
+		var crop_id: String = state.get("crop_id", "")
+		if crop_id != "":
+			if state.get("withered", false):
+				draw_rect(Rect2(rect.position + Vector2(4, 4), Vector2(8, 8)), Color(0.42, 0.36, 0.30))
+			elif state.get("ready", false):
+				draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(12, 12)), Color(0.95, 0.85, 0.25))
+			else:
+				var days: int = state.get("days_grown", 0)
+				var sz: float = clampf(4.0 + float(days) * 2.0, 4.0, 10.0)
+				var offset: float = (TILE_SIZE - sz) * 0.5
+				draw_rect(Rect2(rect.position + Vector2(offset, offset), Vector2(sz, sz)), Color(0.30, 0.82, 0.30))
+
+	# Target tile cursor
+	var cursor_rect := Rect2(target_grid_pos.x * TILE_SIZE, target_grid_pos.y * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+	draw_rect(cursor_rect, Color(1.0, 1.0, 1.0, 0.65), false, 1.0)
 
 func _key(pos: Vector2i) -> String:
 	return "%d,%d" % [pos.x, pos.y]
@@ -68,6 +110,7 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 				if state["days_grown"] >= crop_def.get("total_days", 4):
 					state["ready"] = true
 		state["watered"] = is_raining
+	queue_redraw()
 
 func _find_crop_by_seed(seed_id: String) -> String:
 	for cid in GameData.crops.keys():
