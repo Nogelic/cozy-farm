@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/minigames/FishingMinigame.gd" id="1_fish_gd"]
+
+[node name="FishingMinigame" type="CanvasLayer"]
+layer = 25
+
+[node name="Logic" type="Node" parent="."]
+script = ExtResource("1_fish_gd")
