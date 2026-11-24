@@ -8,6 +8,7 @@ var target_pos: Vector2 = Vector2.ZERO
 var has_target: bool = false
 
 func _ready() -> void:
+	npc_def = GameData.npcs.get(npc_id, {})
 	EventBus.minute_changed.connect(_on_minute_changed)
 
 func _physics_process(_delta: float) -> void:
@@ -30,5 +31,9 @@ func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> 
 
 func interact() -> void:
 	var npc_name: String = npc_def.get("name", npc_id)
-	EventBus.dialog_requested.emit(npc_id, ["Halo! Semoga panenmu hari ini melimpah, ya!"])
-	print("Interacted with ", npc_name)
+	FriendshipManager.talk_to_npc(npc_id)
+	var hearts: int = FriendshipManager.get_hearts(npc_id)
+	EventBus.dialog_requested.emit(npc_id, [
+		"Halo! Semoga panenmu hari ini melimpah, ya!",
+		"(%s — %d Hati)" % [npc_name, hearts]
+	])
