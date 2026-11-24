@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
@@ -8,6 +8,9 @@
 [ext_resource type="Script" path="res://scenes/farm/FarmTileManager.gd" id="6_farm"]
 [ext_resource type="Script" path="res://scenes/objects/Bed.gd" id="7_bed"]
 [ext_resource type="Script" path="res://scenes/objects/ShippingBin.gd" id="8_bin"]
+[ext_resource type="PackedScene" path="res://scenes/npc/NPCBase.tscn" id="9_npc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/DialogUI.tscn" id="10_dialog"]
+[ext_resource type="PackedScene" path="res://scenes/ui/ShopUI.tscn" id="11_shop"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main_gd")
@@ -64,10 +67,35 @@ horizontal_alignment = 1
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 
+[node name="NPCAria" parent="." instance=ExtResource("9_npc")]
+position = Vector2(80, 48)
+
+[node name="ShopCounter" type="Node2D" parent="."]
+position = Vector2(112, 48)
+
+[node name="ShopVisual" type="ColorRect" parent="ShopCounter"]
+offset_left = -10.0
+offset_top = -8.0
+offset_right = 10.0
+offset_bottom = 8.0
+color = Color(0.25, 0.55, 0.85, 1)
+
+[node name="ShopLabel" type="Label" parent="ShopCounter"]
+offset_left = -20.0
+offset_top = -22.0
+offset_right = 20.0
+offset_bottom = -8.0
+text = "SHOP"
+horizontal_alignment = 1
+
 [node name="HUD" parent="." instance=ExtResource("3_hud")]
 
 [node name="HotbarUI" parent="." instance=ExtResource("5_hotbar")]
 
 [node name="TouchControls" parent="." instance=ExtResource("4_touch")]
+
+[node name="DialogUI" parent="." instance=ExtResource("10_dialog")]
+
+[node name="ShopUI" parent="." instance=ExtResource("11_shop")]
 
 [connection signal="joystick_moved" from="TouchControls" to="Player" method="set_joystick_input"]
