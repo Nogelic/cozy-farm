@@ -6,6 +6,8 @@ const INTERACT_RANGE: float = 28.0
 @onready var farm_tiles: Node2D = $FarmTileManager
 @onready var bed: Node2D = $Bed
 @onready var shipping_bin: Node2D = $ShippingBin
+@onready var shop_counter: Node2D = $ShopCounter
+@onready var npc_aria: CharacterBody2D = $NPCAria
 
 func _ready() -> void:
 	EventBus.action_button_pressed.connect(_on_action_pressed)
@@ -28,6 +30,14 @@ func _notification(what: int) -> void:
 func _on_action_pressed() -> void:
 	if player.global_position.distance_to(bed.global_position) <= INTERACT_RANGE:
 		EventBus.sleep_requested.emit()
+		return
+
+	if npc_aria and player.global_position.distance_to(npc_aria.global_position) <= INTERACT_RANGE:
+		npc_aria.interact()
+		return
+
+	if shop_counter and player.global_position.distance_to(shop_counter.global_position) <= INTERACT_RANGE:
+		EventBus.shop_requested.emit("seed_shop")
 		return
 
 	var active_item: Dictionary = InventoryManager.get_active_item()
