@@ -15,13 +15,22 @@ const INTERACT_RANGE: float = 28.0
 @onready var animal_manager: Node = $AnimalManager
 @onready var mine_generator: Node = $MineGenerator
 
+var _weather_particles: CPUParticles2D
+
 func _ready() -> void:
 	EventBus.action_button_pressed.connect(_on_action_pressed)
+	EventBus.day_started.connect(_on_day_started)
+	_setup_weather_particles()
+	_update_weather_particles(TimeManager.weather_today)
 	if animal_manager and animal_manager.animals.is_empty():
 		animal_manager.add_animal("chicken", "Chicky")
 	if fishing_logic:
-		fishing_logic.fish_caught.connect(func(fid): EventBus.dialog_requested.emit("Memancing", ["Dapat ikan: %s!" % fid]))
-		fishing_logic.fish_escaped.connect(func(): EventBus.dialog_requested.emit("Memancing", ["Yah, ikannya lepas!"]))
+		fishing_logic.fish_caught.connect(func(fid):
+			AudioManager.play_tone(660.0, 0.12)
+			EventBus.dialog_requested.emit("Memancing", ["Dapat ikan: %s!" % fid]))
+		fishing_logic.fish_escaped.connect(func():
+			AudioManager.play_tone(220.0, 0.15)
+			EventBus.dialog_requested.emit("Memancing", ["Yah, ikannya lepas!"]))
 	var saved: Dictionary = SaveManager.load_game()
 	if not saved.is_empty():
 		farm_tiles.set_tiles_data(saved.get("farm_tiles", {}))
@@ -82,4 +91,61 @@ func _on_action_pressed() -> void:
 
 	var grid_pos: Vector2i = player.get_target_grid_pos()
 	EventBus.tile_interacted.emit(grid_pos, item_id)
+	AudioManager.play_tone(320.0, 0.05, 0.12)
 	farm_tiles.queue_redraw()
+
+func _setup_weather_particles() -> void:
+	_weather_particles = CPUParticles2D.new()
+	_weather_particles.name = "WeatherParticles"
+	_weather_particles.amount = 60
+	_weather_particles.lifetime = 1.2
+	_weather_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_weather_particles.emission_rect_extents = Vector2(240, 20)
+	_weather_particles.position = Vector2(0, -140)
+	_weather_particles.emitting = false
+	if player:
+		player.add_child(_weather_particles)
+	else:
+		add_child(_weather_particles)
+
+func _update_weather_particles(weather: String) -> void:
+	if not _weather_particles:
+		return
+	match weather:
+		"rain", "storm":
+			_weather_particles.direction = Vector2(-0.2, 1.0)
+			_weather_particles.spread = 5.0
+			_weather_particles.initial_velocity_min = 180.0
+			_weather_particles.initial_velocity_max = 260.0
+			_weather_particles.scale_amount_min = 1.5
+			_weather_particles.scale_amount_max = 2.0
+			_weather_particles.color = Color(0.6, 0.8, 1.0, 0.7)
+			_weather_particles.emitting = true
+		"snow":
+			_weather_particles.direction = Vector2(0.1, 1.0)
+			_weather_particles.spread = 25.0
+			_weather_particles.initial_velocity_min = 40.0
+			_weather_particles.initial_velocity_max = 75.0
+			_weather_particles.scale_amount_min = 2.0
+			_weather_particles.scale_amount_max = 3.5
+			_weather_particles.color = Color(0.95, 0.98, 1.0, 0.85)
+			_weather_particles.emitting = true
+		"windy":
+			_weather_particles.direction = Vector2(1.0, 0.25)
+			_weather_particles.spread = 15.0
+			_weather_particles.initial_velocity_min = 90.0
+			_weather_particles.initial_velocity_max = 150.0
+			_weather_particles.scale_amount_min = 2.0
+			_weather_particles.scale_amount_max = 3.0
+			_weather_particles.color = Color(0.9, 0.6, 0.3, 0.8)
+			_weather_particles.emitting = true
+		_:
+			_weather_particles.emitting = false
+
+func _on_day_started(_year: int, _season: String, _day: int, weather: String) -> void:
+	_update_weather_particles(weather)
+	var festival: String = TimeManager.get_today_festival()
+	if festival != "":
+		AudioManager.play_tone(523.25, 0.15, 0.25)
+		InventoryManager.add_gold(50)
+		EventBus.dialog_requested.emit("Festival Hari Ini!", ["Selamat %s! Kamu mendapat bonus +50g dari warga desa." % festival])

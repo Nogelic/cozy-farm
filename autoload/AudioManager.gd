@@ -47,3 +47,25 @@ func play_sfx(stream: AudioStream, pitch_jitter: float = 0.05) -> void:
 func set_muted(value: bool) -> void:
 	muted = value
 	_bgm_player.volume_db = -80.0 if muted else bgm_volume_db
+
+func play_tone(freq: float = 440.0, duration: float = 0.08, volume: float = 0.2) -> void:
+	if muted:
+		return
+	for p in _sfx_players:
+		if not p.playing:
+			var gen := AudioStreamGenerator.new()
+			gen.mix_rate = 22050.0
+			gen.buffer_length = duration + 0.02
+			p.stream = gen
+			p.volume_db = sfx_volume_db
+			p.pitch_scale = 1.0
+			p.play()
+			var playback := p.get_stream_playback() as AudioStreamGeneratorPlayback
+			if playback:
+				var frames: int = int(gen.mix_rate * duration)
+				for i in range(frames):
+					var t: float = float(i) / gen.mix_rate
+					var env: float = 1.0 - (float(i) / float(frames))
+					var sample: float = sin(TAU * freq * t) * volume * env
+					playback.push_frame(Vector2(sample, sample))
+			return

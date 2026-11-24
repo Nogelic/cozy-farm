@@ -2,6 +2,12 @@ extends Node
 
 const SEASONS: Array[String] = ["spring", "summer", "fall", "winter"]
 const DAYS_PER_SEASON: int = 28
+const FESTIVALS: Dictionary = {
+	"spring_13": "Egg Festival",
+	"summer_11": "Luau Festival",
+	"fall_16": "Harvest Festival",
+	"winter_25": "Feast of the Winter Star",
+}
 const START_MINUTE: int = 360   # 06:00
 const PASS_OUT_MINUTE: int = 1560 # 02:00 next day
 const REAL_SECONDS_PER_TICK: float = 7.0
@@ -52,6 +58,10 @@ func advance_day(passed_out: bool = false) -> void:
 
 func get_season() -> String:
 	return SEASONS[season_index]
+
+func get_today_festival() -> String:
+	var key: String = "%s_%d" % [get_season(), day]
+	return str(FESTIVALS.get(key, ""))
 
 func format_time() -> String:
 	var normalized: int = minute_of_day % 1440
