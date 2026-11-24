@@ -7,5 +7,11 @@
   { "id": "seed_parsnip", "name": "Benih Parsnip", "category": "seed", "sell_price": 10, "buy_price": 20, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_parsnip" },
   { "id": "crop_parsnip", "name": "Parsnip", "category": "crop", "sell_price": 35, "stack_max": 99, "edible": true, "energy_restore": 25, "health_restore": 10, "sprite_id": "spr_crop_parsnip" },
   { "id": "res_wood", "name": "Kayu", "category": "resource", "sell_price": 2, "stack_max": 999, "edible": false, "sprite_id": "spr_res_wood" },
-  { "id": "res_stone", "name": "Batu", "category": "resource", "sell_price": 2, "stack_max": 999, "edible": false, "sprite_id": "spr_res_stone" }
+  { "id": "res_stone", "name": "Batu", "category": "resource", "sell_price": 2, "stack_max": 999, "edible": false, "sprite_id": "spr_res_stone" },
+  { "id": "fish_carp", "name": "Ikan Mas", "category": "fish", "sell_price": 30, "stack_max": 99, "edible": true, "energy_restore": 15, "health_restore": 5, "sprite_id": "spr_fish_carp" },
+  { "id": "ore_copper", "name": "Bijih Tembaga", "category": "mineral", "sell_price": 5, "stack_max": 999, "edible": false, "sprite_id": "spr_ore_copper" },
+  { "id": "ore_iron", "name": "Bijih Besi", "category": "mineral", "sell_price": 10, "stack_max": 999, "edible": false, "sprite_id": "spr_ore_iron" },
+  { "id": "ore_gold", "name": "Bijih Emas", "category": "mineral", "sell_price": 25, "stack_max": 999, "edible": false, "sprite_id": "spr_ore_gold" },
+  { "id": "prod_egg", "name": "Telur", "category": "animal_product", "sell_price": 50, "stack_max": 99, "edible": false, "sprite_id": "spr_prod_egg" },
+  { "id": "prod_milk", "name": "Susu", "category": "animal_product", "sell_price": 125, "stack_max": 99, "edible": false, "sprite_id": "spr_prod_milk" }
 ]
