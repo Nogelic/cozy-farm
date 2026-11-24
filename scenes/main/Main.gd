@@ -8,9 +8,20 @@ const INTERACT_RANGE: float = 28.0
 @onready var shipping_bin: Node2D = $ShippingBin
 @onready var shop_counter: Node2D = $ShopCounter
 @onready var npc_aria: CharacterBody2D = $NPCAria
+@onready var pond_spot: Node2D = $PondSpot
+@onready var coop_spot: Node2D = $CoopSpot
+@onready var mine_spot: Node2D = $MineSpot
+@onready var fishing_logic: Node = $FishingMinigame/Logic
+@onready var animal_manager: Node = $AnimalManager
+@onready var mine_generator: Node = $MineGenerator
 
 func _ready() -> void:
 	EventBus.action_button_pressed.connect(_on_action_pressed)
+	if animal_manager and animal_manager.animals.is_empty():
+		animal_manager.add_animal("chicken", "Chicky")
+	if fishing_logic:
+		fishing_logic.fish_caught.connect(func(fid): EventBus.dialog_requested.emit("Memancing", ["Dapat ikan: %s!" % fid]))
+		fishing_logic.fish_escaped.connect(func(): EventBus.dialog_requested.emit("Memancing", ["Yah, ikannya lepas!"]))
 	var saved: Dictionary = SaveManager.load_game()
 	if not saved.is_empty():
 		farm_tiles.set_tiles_data(saved.get("farm_tiles", {}))
@@ -38,6 +49,26 @@ func _on_action_pressed() -> void:
 
 	if shop_counter and player.global_position.distance_to(shop_counter.global_position) <= INTERACT_RANGE:
 		EventBus.shop_requested.emit("seed_shop")
+		return
+
+	if pond_spot and player.global_position.distance_to(pond_spot.global_position) <= INTERACT_RANGE:
+		if InventoryManager.consume_stamina(8) and fishing_logic:
+			fishing_logic.start_minigame("fish_carp")
+		return
+
+	if coop_spot and player.global_position.distance_to(coop_spot.global_position) <= INTERACT_RANGE:
+		if animal_manager and animal_manager.animals.size() > 0:
+			animal_manager.pet_animal(0)
+			animal_manager.feed_animal(0)
+			EventBus.dialog_requested.emit("Kandang", ["Chicky sudah diberi makan & disayang! Besok pagi ada telur."])
+		return
+
+	if mine_spot and player.global_position.distance_to(mine_spot.global_position) <= INTERACT_RANGE:
+		if InventoryManager.consume_stamina(4) and mine_generator:
+			var floor_data: Dictionary = mine_generator.generate_floor(1)
+			var got_item: String = "ore_copper" if randf() < 0.35 else "res_stone"
+			InventoryManager.add_item(got_item, 1)
+			EventBus.dialog_requested.emit("Tambang", ["Menambang (%d batu di lantai 1): dapat %s!" % [floor_data.size(), got_item]])
 		return
 
 	var active_item: Dictionary = InventoryManager.get_active_item()
