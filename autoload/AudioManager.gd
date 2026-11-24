@@ -69,3 +69,22 @@ func play_tone(freq: float = 440.0, duration: float = 0.08, volume: float = 0.2)
 					var sample: float = sin(TAU * freq * t) * volume * env
 					playback.push_frame(Vector2(sample, sample))
 			return
+
+func play_sfx_named(event_name: String) -> void:
+	match event_name:
+		"till":
+			play_tone(180.0, 0.06, 0.18)
+		"water":
+			play_tone(480.0, 0.09, 0.15)
+		"plant":
+			play_tone(560.0, 0.07, 0.16)
+		"harvest":
+			play_tone(740.0, 0.11, 0.22)
+		"coin":
+			play_tone(880.0, 0.09, 0.20)
+		"quest_complete":
+			play_tone(980.0, 0.16, 0.24)
+		"ui_click":
+			play_tone(620.0, 0.04, 0.12)
+		_:
+			play_tone(440.0, 0.06, 0.15)

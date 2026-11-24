@@ -34,4 +34,4 @@ func _buy_item(item_id: String, price: int) -> void:
 	if InventoryManager.gold >= price:
 		if InventoryManager.add_item(item_id, 1):
 			InventoryManager.add_gold(-price)
-			AudioManager.play_tone(587.33, 0.08, 0.2)
+			AudioManager.play_sfx_named("coin")

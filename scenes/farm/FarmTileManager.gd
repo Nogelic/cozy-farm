@@ -59,15 +59,21 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	if item_id == "tool_hoe":
 		if state.is_empty() and InventoryManager.consume_stamina(2):
 			tiles[k] = { "tilled": true, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false }
+			AudioManager.play_sfx_named("till")
+			_spawn_vfx(grid_pos, Color(0.55, 0.35, 0.18))
 	elif item_id == "tool_watering_can":
 		if not state.is_empty() and state.get("tilled", false) and InventoryManager.consume_stamina(2):
 			state["watered"] = true
+			AudioManager.play_sfx_named("water")
+			_spawn_vfx(grid_pos, Color(0.35, 0.72, 0.98))
 	elif item_id == "tool_scythe":
 		if state.get("withered", false):
 			state["crop_id"] = ""
 			state["withered"] = false
 			state["days_grown"] = 0
 			state["ready"] = false
+			AudioManager.play_sfx_named("till")
+			_spawn_vfx(grid_pos, Color(0.55, 0.50, 0.42))
 	elif item_id.begins_with("seed_"):
 		if state.get("tilled", false) and state.get("crop_id", "") == "":
 			var crop_id := _find_crop_by_seed(item_id)
@@ -78,15 +84,19 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 						state["crop_id"] = crop_id
 						state["days_grown"] = 0
 						state["ready"] = false
+						AudioManager.play_sfx_named("plant")
+						_spawn_vfx(grid_pos, Color(0.40, 0.85, 0.40))
 	elif state.get("ready", false):
-		_harvest_tile(state)
+		_harvest_tile(state, grid_pos)
 
-func _harvest_tile(state: Dictionary) -> void:
+func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO) -> void:
 	var crop_def := GameData.get_crop(state["crop_id"])
 	if crop_def.is_empty():
 		return
 	var harvest_id: String = crop_def.get("harvest_item_id", "")
 	if InventoryManager.add_item(harvest_id, crop_def.get("harvest_min", 1)):
+		AudioManager.play_sfx_named("harvest")
+		_spawn_vfx(grid_pos, Color(0.98, 0.86, 0.25))
 		var regrow: int = crop_def.get("regrow_days", 0)
 		if regrow > 0:
 			state["ready"] = false
@@ -95,6 +105,25 @@ func _harvest_tile(state: Dictionary) -> void:
 			state["crop_id"] = ""
 			state["days_grown"] = 0
 			state["ready"] = false
+
+func _spawn_vfx(grid_pos: Vector2i, color: Color) -> void:
+	var p := CPUParticles2D.new()
+	p.position = Vector2(grid_pos.x * TILE_SIZE + TILE_SIZE * 0.5, grid_pos.y * TILE_SIZE + TILE_SIZE * 0.5)
+	p.emitting = true
+	p.one_shot = true
+	p.amount = 10
+	p.lifetime = 0.35
+	p.explosiveness = 0.9
+	p.direction = Vector2(0, -1)
+	p.spread = 110.0
+	p.initial_velocity_min = 18.0
+	p.initial_velocity_max = 38.0
+	p.gravity = Vector2(0, 90)
+	p.scale_amount_min = 1.5
+	p.scale_amount_max = 2.5
+	p.color = color
+	add_child(p)
+	get_tree().create_timer(0.45).timeout.connect(p.queue_free)
 
 func _on_day_started(_year: int, season: String, _day: int, weather: String) -> void:
 	var is_raining: bool = (weather == "rain" or weather == "storm")

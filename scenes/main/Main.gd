@@ -153,6 +153,7 @@ func _update_weather_particles(weather: String) -> void:
 
 func _on_day_started(_year: int, _season: String, _day: int, weather: String) -> void:
 	_update_weather_particles(weather)
+	SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items)
 	var festival: String = TimeManager.get_today_festival()
 	if festival != "":
 		AudioManager.play_tone(523.25, 0.15, 0.25)
