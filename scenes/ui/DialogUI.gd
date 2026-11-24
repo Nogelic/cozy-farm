@@ -24,7 +24,7 @@ func _on_dialog_requested(npc_id: String, lines: Array) -> void:
 func _input(event: InputEvent) -> void:
 	if not panel.visible:
 		return
-	if event is InputEventScreenTouch and event.pressed:
+	if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed):
 		_advance()
 
 func _advance() -> void:
