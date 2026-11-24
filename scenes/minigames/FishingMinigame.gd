@@ -31,7 +31,7 @@ func start_minigame(fish_id: String) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_active:
 		return
-	if event is InputEventScreenTouch:
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
 		_is_holding = event.pressed
 
 func _process(delta: float) -> void:
