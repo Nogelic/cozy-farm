@@ -13,5 +13,13 @@
   { "id": "ore_iron", "name": "Bijih Besi", "category": "mineral", "sell_price": 10, "stack_max": 999, "edible": false, "sprite_id": "spr_ore_iron" },
   { "id": "ore_gold", "name": "Bijih Emas", "category": "mineral", "sell_price": 25, "stack_max": 999, "edible": false, "sprite_id": "spr_ore_gold" },
   { "id": "prod_egg", "name": "Telur", "category": "animal_product", "sell_price": 50, "stack_max": 99, "edible": false, "sprite_id": "spr_prod_egg" },
-  { "id": "prod_milk", "name": "Susu", "category": "animal_product", "sell_price": 125, "stack_max": 99, "edible": false, "sprite_id": "spr_prod_milk" }
+  { "id": "prod_milk", "name": "Susu", "category": "animal_product", "sell_price": 125, "stack_max": 99, "edible": false, "sprite_id": "spr_prod_milk" },
+  { "id": "seed_strawberry", "name": "Benih Stroberi", "category": "seed", "sell_price": 20, "buy_price": 40, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_strawberry" },
+  { "id": "crop_strawberry", "name": "Stroberi", "category": "crop", "sell_price": 75, "stack_max": 99, "edible": true, "energy_restore": 35, "health_restore": 15, "sprite_id": "spr_crop_strawberry" },
+  { "id": "seed_melon", "name": "Benih Melon", "category": "seed", "sell_price": 25, "buy_price": 50, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_melon" },
+  { "id": "crop_melon", "name": "Melon", "category": "crop", "sell_price": 120, "stack_max": 99, "edible": true, "energy_restore": 50, "health_restore": 25, "sprite_id": "spr_crop_melon" },
+  { "id": "seed_pumpkin", "name": "Benih Labu", "category": "seed", "sell_price": 30, "buy_price": 60, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_pumpkin" },
+  { "id": "crop_pumpkin", "name": "Labu", "category": "crop", "sell_price": 150, "stack_max": 99, "edible": true, "energy_restore": 45, "health_restore": 20, "sprite_id": "spr_crop_pumpkin" },
+  { "id": "craft_scarecrow", "name": "Orang-orangan Sawah", "category": "craft", "sell_price": 25, "stack_max": 10, "edible": false, "sprite_id": "spr_craft_scarecrow" },
+  { "id": "craft_sprinkler", "name": "Sprinkler", "category": "craft", "sell_price": 60, "stack_max": 10, "edible": false, "sprite_id": "spr_craft_sprinkler" }
 ]

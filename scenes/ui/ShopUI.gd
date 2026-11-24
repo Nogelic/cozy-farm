@@ -3,7 +3,7 @@ extends CanvasLayer
 @onready var panel: PanelContainer = $Panel
 @onready var list_container: VBoxContainer = $Panel/VBox/Scroll/List
 
-var shop_items: Array[String] = ["seed_parsnip"]
+var shop_items: Array[String] = ["seed_parsnip", "seed_strawberry", "seed_melon", "seed_pumpkin"]
 
 func _ready() -> void:
 	panel.visible = false
@@ -34,3 +34,4 @@ func _buy_item(item_id: String, price: int) -> void:
 	if InventoryManager.gold >= price:
 		if InventoryManager.add_item(item_id, 1):
 			InventoryManager.add_gold(-price)
+			AudioManager.play_tone(587.33, 0.08, 0.2)

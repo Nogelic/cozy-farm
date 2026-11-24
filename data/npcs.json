@@ -18,5 +18,24 @@
         { "minute": 1260, "location": "loc_town", "x": 12, "y": 8 }
       ]
     }
+  },
+  {
+    "id": "npc_bima",
+    "name": "Bima",
+    "role": "Pandai Besi & Penambang",
+    "marriageable": false,
+    "birthday": { "season": "fall", "day": 8 },
+    "gifts": {
+      "loved": ["ore_gold", "ore_iron"],
+      "liked": ["ore_copper", "fish_carp"],
+      "disliked": ["res_wood"]
+    },
+    "schedules": {
+      "default": [
+        { "minute": 360, "location": "loc_town", "x": 18, "y": 6 },
+        { "minute": 600, "location": "loc_town", "x": 22, "y": 10 },
+        { "minute": 1080, "location": "loc_town", "x": 18, "y": 6 }
+      ]
+    }
   }
 ]

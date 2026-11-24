@@ -4,8 +4,11 @@ extends CharacterBody2D
 
 var facing_dir: Vector2 = Vector2.DOWN
 var joystick_vector: Vector2 = Vector2.ZERO
+var _walk_time: float = 0.0
 
-func _physics_process(_delta: float) -> void:
+@onready var sprite: ColorRect = $PlaceholderSprite
+
+func _physics_process(delta: float) -> void:
 	var input_dir: Vector2 = joystick_vector
 	if input_dir == Vector2.ZERO:
 		input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -13,8 +16,16 @@ func _physics_process(_delta: float) -> void:
 	if input_dir.length() > 0.15:
 		velocity = input_dir.normalized() * move_speed
 		facing_dir = input_dir.normalized()
+		_walk_time += delta * 12.0
+		if sprite:
+			sprite.position.y = -12.0 - abs(sin(_walk_time)) * 2.5
+			sprite.scale = Vector2(1.0 + sin(_walk_time) * 0.06, 1.0 - sin(_walk_time) * 0.06)
 	else:
 		velocity = Vector2.ZERO
+		_walk_time = 0.0
+		if sprite:
+			sprite.position.y = -12.0
+			sprite.scale = Vector2.ONE
 
 	move_and_slide()
 

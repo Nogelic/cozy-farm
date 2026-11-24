@@ -7,5 +7,14 @@
       { "item_id": "res_wood", "qty": 50 },
       { "item_id": "res_stone", "qty": 10 }
     ]
+  },
+  {
+    "id": "recipe_sprinkler",
+    "output_item_id": "craft_sprinkler",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "ore_copper", "qty": 2 },
+      { "item_id": "ore_iron", "qty": 1 }
+    ]
   }
 ]

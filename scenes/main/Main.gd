@@ -16,14 +16,17 @@ const INTERACT_RANGE: float = 28.0
 @onready var mine_generator: Node = $MineGenerator
 
 var _weather_particles: CPUParticles2D
+var npc_bima: CharacterBody2D
 
 func _ready() -> void:
 	EventBus.action_button_pressed.connect(_on_action_pressed)
 	EventBus.day_started.connect(_on_day_started)
 	_setup_weather_particles()
 	_update_weather_particles(TimeManager.weather_today)
+	_spawn_npc_bima()
 	if animal_manager and animal_manager.animals.is_empty():
 		animal_manager.add_animal("chicken", "Chicky")
+		animal_manager.add_animal("cow", "Moomoo")
 	if fishing_logic:
 		fishing_logic.fish_caught.connect(func(fid):
 			AudioManager.play_tone(660.0, 0.12)
@@ -56,6 +59,10 @@ func _on_action_pressed() -> void:
 		npc_aria.interact()
 		return
 
+	if npc_bima and player.global_position.distance_to(npc_bima.global_position) <= INTERACT_RANGE:
+		npc_bima.interact()
+		return
+
 	if shop_counter and player.global_position.distance_to(shop_counter.global_position) <= INTERACT_RANGE:
 		EventBus.shop_requested.emit("seed_shop")
 		return
@@ -67,9 +74,11 @@ func _on_action_pressed() -> void:
 
 	if coop_spot and player.global_position.distance_to(coop_spot.global_position) <= INTERACT_RANGE:
 		if animal_manager and animal_manager.animals.size() > 0:
-			animal_manager.pet_animal(0)
-			animal_manager.feed_animal(0)
-			EventBus.dialog_requested.emit("Kandang", ["Chicky sudah diberi makan & disayang! Besok pagi ada telur."])
+			for i in range(animal_manager.animals.size()):
+				animal_manager.pet_animal(i)
+				animal_manager.feed_animal(i)
+			AudioManager.play_tone(520.0, 0.08, 0.18)
+			EventBus.dialog_requested.emit("Kandang", ["Chicky & Moomoo sudah diberi makan & disayang! Besok pagi ada telur & susu."])
 		return
 
 	if mine_spot and player.global_position.distance_to(mine_spot.global_position) <= INTERACT_RANGE:
@@ -149,3 +158,13 @@ func _on_day_started(_year: int, _season: String, _day: int, weather: String) ->
 		AudioManager.play_tone(523.25, 0.15, 0.25)
 		InventoryManager.add_gold(50)
 		EventBus.dialog_requested.emit("Festival Hari Ini!", ["Selamat %s! Kamu mendapat bonus +50g dari warga desa." % festival])
+
+func _spawn_npc_bima() -> void:
+	var npc_scene := load("res://scenes/npc/NPCBase.tscn") as PackedScene
+	if npc_scene:
+		npc_bima = npc_scene.instantiate() as CharacterBody2D
+		npc_bima.name = "NPCBima"
+		npc_bima.npc_id = "npc_bima"
+		npc_bima.position = Vector2(288, 96)
+		npc_bima.modulate = Color(1.0, 0.72, 0.55, 1.0)
+		add_child(npc_bima)

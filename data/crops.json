@@ -11,5 +11,44 @@
     "harvest_max": 1,
     "requires_trellis": false,
     "scythe_harvest": false
+  },
+  {
+    "id": "crop_strawberry",
+    "seed_item_id": "seed_strawberry",
+    "harvest_item_id": "crop_strawberry",
+    "seasons": ["spring"],
+    "growth_stages_days": [1, 1, 2, 1],
+    "total_days": 5,
+    "regrow_days": 3,
+    "harvest_min": 1,
+    "harvest_max": 2,
+    "requires_trellis": false,
+    "scythe_harvest": false
+  },
+  {
+    "id": "crop_melon",
+    "seed_item_id": "seed_melon",
+    "harvest_item_id": "crop_melon",
+    "seasons": ["summer"],
+    "growth_stages_days": [1, 2, 2, 1],
+    "total_days": 6,
+    "regrow_days": 0,
+    "harvest_min": 1,
+    "harvest_max": 1,
+    "requires_trellis": false,
+    "scythe_harvest": false
+  },
+  {
+    "id": "crop_pumpkin",
+    "seed_item_id": "seed_pumpkin",
+    "harvest_item_id": "crop_pumpkin",
+    "seasons": ["fall"],
+    "growth_stages_days": [1, 2, 2, 1],
+    "total_days": 6,
+    "regrow_days": 0,
+    "harvest_min": 1,
+    "harvest_max": 1,
+    "requires_trellis": false,
+    "scythe_harvest": false
   }
 ]

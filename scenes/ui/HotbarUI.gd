@@ -3,11 +3,26 @@ extends CanvasLayer
 @onready var container: HBoxContainer = $HotbarContainer
 
 var _buttons: Array[Button] = []
+var _style_normal: StyleBoxFlat
+var _style_active: StyleBoxFlat
 
 func _ready() -> void:
+	_style_normal = StyleBoxFlat.new()
+	_style_normal.bg_color = Color(0.18, 0.14, 0.10, 0.85)
+	_style_normal.border_color = Color(0.45, 0.35, 0.25, 0.9)
+	_style_normal.set_border_width_all(2)
+	_style_normal.set_corner_radius_all(5)
+
+	_style_active = StyleBoxFlat.new()
+	_style_active.bg_color = Color(0.28, 0.22, 0.14, 0.95)
+	_style_active.border_color = Color(1.0, 0.82, 0.25, 1.0)
+	_style_active.set_border_width_all(2)
+	_style_active.set_corner_radius_all(5)
+
 	for i in range(InventoryManager.HOTBAR_SIZE):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(36, 36)
+		btn.custom_minimum_size = Vector2(40, 40)
+		btn.add_theme_font_size_override("font_size", 10)
 		btn.pressed.connect(func(): InventoryManager.set_active_slot(i))
 		container.add_child(btn)
 		_buttons.append(btn)
@@ -20,9 +35,13 @@ func _refresh() -> void:
 	for i in range(_buttons.size()):
 		var item: Dictionary = InventoryManager.slots[i]
 		var btn := _buttons[i]
+		var is_active: bool = (i == InventoryManager.active_slot)
+		btn.add_theme_stylebox_override("normal", _style_active if is_active else _style_normal)
 		if item.is_empty():
 			btn.text = "-"
+			btn.modulate = Color(1, 1, 1, 0.7)
 		else:
-			var short_name: String = item["item_id"].split("_")[-1].substr(0, 4)
-			btn.text = "%s\n%d" % [short_name, item["qty"]]
-		btn.modulate = Color(1, 0.9, 0.4) if i == InventoryManager.active_slot else Color(1, 1, 1)
+			var item_def: Dictionary = GameData.get_item(item["item_id"])
+			var display: String = item_def.get("name", item["item_id"]).substr(0, 5)
+			btn.text = "%s\n%d" % [display, item["qty"]]
+			btn.modulate = Color(1, 1, 1, 1)
