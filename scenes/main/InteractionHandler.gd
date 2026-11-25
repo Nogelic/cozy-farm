@@ -111,6 +111,13 @@ static func _handle_coop(main: Node2D) -> void:
 static func _handle_mine(main: Node2D) -> void:
 	var pick_lv2: bool = InventoryManager.get_meta("pickaxe_lv2", false)
 	var using_pickaxe: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_pickaxe"
+	if main.max_mine_floor >= 5 and not using_pickaxe and main.get("hud") != null and main.hud.has_method("show_mine_elevator"):
+		main.hud.show_mine_elevator(main.max_mine_floor, main.current_mine_floor, func(target_floor: int):
+			main.current_mine_floor = target_floor
+			main._cached_floor_layout.clear()
+			EventBus.toast_requested.emit("Elevator ke Lantai %d" % main.current_mine_floor)
+		)
+		return
 	var mine_cost: int = 2 if pick_lv2 else 4
 	if not InventoryManager.consume_stamina(mine_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
@@ -133,9 +140,3 @@ static func _handle_mine(main: Node2D) -> void:
 			main._cached_floor_layout.clear()
 			msg += " Menemukan tangga ke lantai %d!" % main.current_mine_floor
 		EventBus.dialog_requested.emit("Tambang", [msg])
-	elif main.max_mine_floor >= 5 and main.get("hud") != null and main.hud.has_method("show_mine_elevator"):
-		main.hud.show_mine_elevator(main.max_mine_floor, main.current_mine_floor, func(target_floor: int):
-			main.current_mine_floor = target_floor
-			main._cached_floor_layout.clear()
-			EventBus.toast_requested.emit("Elevator ke Lantai %d" % main.current_mine_floor)
-		)

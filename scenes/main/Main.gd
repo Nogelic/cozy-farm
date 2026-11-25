@@ -24,6 +24,7 @@ var _cached_floor_layout: Dictionary = {}
 var _low_stamina_warned: bool = false
 var _midnight_warned: bool = false
 @onready var touch_controls: CanvasLayer = get_node_or_null("TouchControls")
+@onready var hud: CanvasLayer = get_node_or_null("HUD")
 
 func _ready() -> void:
 	EventBus.action_button_pressed.connect(_on_action_pressed)
