@@ -17,13 +17,11 @@ var _bloom_btn: Button
 var _return_btn: Button
 var _tree_btn: Button
 var _tree_panel: PanelContainer
-var _tree_list: VBoxContainer
 var _save_btn: Button
 var _save_panel: PanelContainer
 var _elevator_panel: PanelContainer
 var _sleep_fade: ColorRect
 var _recap_panel: PanelContainer
-var _recap_list: VBoxContainer
 var _stamina_bar: ProgressBar
 var _stamina_label: Label
 var _mana_bar: ProgressBar
@@ -31,7 +29,6 @@ var _mana_label: Label
 var _toast_label: Label
 var _toast_tween: Tween
 var _minimap_panel: PanelContainer
-var _player_dot: ColorRect
 var _quest_label: Label
 var _quest_progress: int = 0
 const QUEST_TARGET: int = 2
@@ -345,103 +342,22 @@ func _cast_forest_return() -> void:
 	EventBus.toast_requested.emit("Forest Return! Kembali ke rumah (Mana: %d/%d)" % [InventoryManager.mana, InventoryManager.max_mana])
 
 func _setup_tree_panel() -> void:
-	_tree_panel = PanelContainer.new()
-	_tree_panel.visible = false
-	_tree_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_tree_panel.custom_minimum_size = Vector2(300, 230)
-	_tree_panel.position = Vector2(-150, -115)
-	var vbox := VBoxContainer.new()
-	var title := Label.new()
-	title.text = "Pohon Induk (Ancient Tree)"
-	vbox.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(280, 165)
-	_tree_list = VBoxContainer.new()
-	scroll.add_child(_tree_list)
-	vbox.add_child(scroll)
-	var close_btn := Button.new()
-	close_btn.text = "Tutup"
-	close_btn.pressed.connect(_toggle_tree)
-	vbox.add_child(close_btn)
-	_tree_panel.add_child(vbox)
+	_tree_panel = load("res://scenes/ui/panels/TreePanel.gd").new()
+	_tree_panel.closed.connect(_sync_pause_state)
 	add_child(_tree_panel)
 
 func _toggle_tree() -> void:
 	AudioManager.play_sfx_named("ui_click")
-	_tree_panel.visible = not _tree_panel.visible
+	var show: bool = not _tree_panel.visible
+	_close_all_panels()
+	_tree_panel.visible = show
 	if _tree_panel.visible:
-		_bag_panel.visible = false
-		_craft_panel.visible = false
-		_catalog_panel.visible = false
-		_rebuild_tree()
+		_tree_panel.rebuild()
 	_sync_pause_state()
 
-func _rebuild_tree() -> void:
-	for c in _tree_list.get_children():
-		c.queue_free()
-	var lvl: int = int(InventoryManager.get_meta("ancient_tree_level", 0))
-	var xp: int = int(InventoryManager.get_meta("ancient_tree_xp", 0))
-	var req: int = (lvl + 1) * 3
-	var info := Label.new()
-	info.text = "Level %d (XP: %d/%d) | Max Mana: %d" % [lvl, xp, req, InventoryManager.max_mana]
-	_tree_list.add_child(info)
-	var added: int = 0
-	for i in range(InventoryManager.slots.size()):
-		var slot: Dictionary = InventoryManager.slots[i]
-		if slot.is_empty():
-			continue
-		var item_id: String = slot.get("item_id", "")
-		var item_def := GameData.get_item(item_id)
-		var cat: String = item_def.get("category", "")
-		if cat in ["crop", "fish", "food", "animal_product"]:
-			var btn := Button.new()
-			btn.text = "Persembahkan %s (x%d)" % [item_def.get("name", item_id), slot.get("qty", 1)]
-			btn.pressed.connect(func():
-				if InventoryManager.remove_item_at(i, 1):
-					var cur_lvl: int = int(InventoryManager.get_meta("ancient_tree_level", 0))
-					var cur_xp: int = int(InventoryManager.get_meta("ancient_tree_xp", 0)) + 1
-					var need: int = (cur_lvl + 1) * 3
-					if cur_xp >= need:
-						cur_xp -= need
-						cur_lvl += 1
-						InventoryManager.max_mana += 20
-						InventoryManager.restore_mana(20)
-						AudioManager.play_sfx_named("quest_complete")
-						EventBus.toast_requested.emit("Pohon Induk naik ke Level %d! Max Mana +20" % cur_lvl)
-					else:
-						AudioManager.play_tone(620.0, 0.08)
-					InventoryManager.set_meta("ancient_tree_level", cur_lvl)
-					InventoryManager.set_meta("ancient_tree_xp", cur_xp)
-					_rebuild_tree())
-			_tree_list.add_child(btn)
-			added += 1
-	if added == 0:
-		var empty_lbl := Label.new()
-		empty_lbl.text = "(Bawa hasil panen/ikan/masakan untuk dipersembahkan)"
-		_tree_list.add_child(empty_lbl)
-
 func _setup_minimap() -> void:
-	_minimap_panel = PanelContainer.new()
-	_minimap_panel.position = Vector2(560, 44)
-	_minimap_panel.custom_minimum_size = Vector2(70, 56)
-	var bg := ColorRect.new()
-	bg.color = Color(0.12, 0.22, 0.14, 0.85)
-	bg.custom_minimum_size = Vector2(66, 52)
-	_minimap_panel.add_child(bg)
-	_player_dot = ColorRect.new()
-	_player_dot.color = Color(1.0, 0.95, 0.3)
-	_player_dot.size = Vector2(4, 4)
-	bg.add_child(_player_dot)
+	_minimap_panel = load("res://scenes/ui/panels/MinimapPanel.gd").new()
 	add_child(_minimap_panel)
-
-func _process(_delta: float) -> void:
-	if _player_dot == null:
-		return
-	var player := get_tree().current_scene.get_node_or_null("Player") as Node2D
-	if player:
-		var nx: float = clampf(player.global_position.x / 640.0, 0.0, 1.0)
-		var ny: float = clampf(player.global_position.y / 360.0, 0.0, 1.0)
-		_player_dot.position = Vector2(nx * 60.0, ny * 46.0)
 
 func _setup_craft_panel() -> void:
 	_craft_panel = load("res://scenes/ui/panels/CraftPanel.gd").new()
@@ -479,21 +395,8 @@ func _setup_sleep_recap_ui() -> void:
 	_sleep_fade.visible = false
 	add_child(_sleep_fade)
 
-	_recap_panel = PanelContainer.new()
-	_recap_panel.visible = false
-	_recap_panel.position = Vector2(170, 70)
-	_recap_panel.custom_minimum_size = Vector2(300, 200)
-	var vbox := VBoxContainer.new()
-	_recap_list = VBoxContainer.new()
-	vbox.add_child(_recap_list)
-	var ok_btn := Button.new()
-	ok_btn.text = "Mulai Hari Baru"
-	ok_btn.pressed.connect(func():
-		AudioManager.play_sfx_named("ui_click")
-		_recap_panel.visible = false
-		_sync_pause_state())
-	vbox.add_child(ok_btn)
-	_recap_panel.add_child(vbox)
+	_recap_panel = load("res://scenes/ui/panels/SleepRecapPanel.gd").new()
+	_recap_panel.closed.connect(_sync_pause_state)
 	add_child(_recap_panel)
 
 func _on_sleep_recap_ready(total_gold: int, items: Array) -> void:
@@ -505,24 +408,7 @@ func _on_sleep_recap_ready(total_gold: int, items: Array) -> void:
 	tw.tween_property(_sleep_fade, "color:a", 0.0, 0.4)
 	tw.tween_callback(func(): _sleep_fade.visible = false)
 
-	for c in _recap_list.get_children():
-		c.queue_free()
-	var header := Label.new()
-	header.text = "Rekap Penjualan Semalam (Hari %d)" % TimeManager.day
-	_recap_list.add_child(header)
-	if items.is_empty():
-		var empty_lbl := Label.new()
-		empty_lbl.text = "Tidak ada barang terjual semalam."
-		_recap_list.add_child(empty_lbl)
-	else:
-		for entry in items:
-			var row := Label.new()
-			row.text = "- %s x%d : +%dg" % [entry.get("name", "?"), entry.get("qty", 1), entry.get("subtotal", 0)]
-			_recap_list.add_child(row)
-	var total_lbl := Label.new()
-	total_lbl.text = "Total Pendapatan: +%dg" % total_gold
-	_recap_list.add_child(total_lbl)
-	_recap_panel.visible = true
+	_recap_panel.show_recap(total_gold, items)
 	_sync_pause_state()
 
 func _setup_save_panel() -> void:
