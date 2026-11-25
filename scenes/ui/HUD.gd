@@ -130,6 +130,12 @@ func _setup_hud_extras() -> void:
 	_save_btn.pressed.connect(_toggle_save)
 	top_bar.add_child(_save_btn)
 
+	var cal_btn := Button.new()
+	cal_btn.text = "Kalender"
+	cal_btn.custom_minimum_size = Vector2(62, 24)
+	cal_btn.pressed.connect(_show_calendar)
+	top_bar.add_child(cal_btn)
+
 	_setup_bag_panel()
 	_setup_craft_panel()
 	_setup_catalog_panel()
@@ -379,3 +385,16 @@ func show_mine_elevator(max_floor: int, current_floor: int, on_select: Callable)
 	_close_all_panels()
 	_elevator_panel.open_floors(max_floor, current_floor, on_select)
 	_sync_pause_state()
+
+func _show_calendar() -> void:
+	var season: String = TimeManager.get_season()
+	var lines: Array[String] = [
+		"%s Hari %d, Tahun %d" % [season.capitalize(), TimeManager.day, TimeManager.year],
+		"Cuaca hari ini: %s | Ramalan besok: %s" % [TimeManager.weather_today, TimeManager.weather_tomorrow]
+	]
+	var fests: Array[String] = TimeManager.get_season_festivals(season)
+	if fests.is_empty():
+		lines.append("Tidak ada festival di musim ini.")
+	else:
+		lines.append("Festival musim %s: %s" % [season.capitalize(), ", ".join(fests)])
+	EventBus.dialog_requested.emit("Kalender & Cuaca", lines)

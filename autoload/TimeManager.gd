@@ -70,6 +70,17 @@ func get_today_festival() -> String:
 	var key: String = "%s_%d" % [get_season(), day]
 	return str(FESTIVALS.get(key, ""))
 
+func get_season_festivals(season: String = "") -> Array[String]:
+	var target: String = season if season != "" else get_season()
+	var prefix: String = target + "_"
+	var list: Array[String] = []
+	for k in FESTIVALS.keys():
+		if str(k).begins_with(prefix):
+			var d_str: String = str(k).substr(prefix.length())
+			list.append("Hari %s: %s" % [d_str, str(FESTIVALS[k])])
+	list.sort()
+	return list
+
 func format_time() -> String:
 	var normalized: int = minute_of_day % 1440
 	var hour24: int = normalized / 60
