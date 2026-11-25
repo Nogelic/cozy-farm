@@ -21,7 +21,7 @@ func _ready() -> void:
 
 	for i in range(InventoryManager.HOTBAR_SIZE):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(40, 40)
+		btn.custom_minimum_size = Vector2(44, 44)
 		btn.add_theme_font_size_override("font_size", 10)
 		btn.pressed.connect(func():
 			AudioManager.play_sfx_named("ui_click")

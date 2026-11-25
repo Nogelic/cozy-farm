@@ -11,6 +11,8 @@ var _quest_done: bool = false
 
 func setup(parent: CanvasLayer, quest_label: Label) -> void:
 	_quest_label = quest_label
+	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
+	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
 	_toast_label = Label.new()
 	_toast_label.position = Vector2(180, 82)
 	_toast_label.visible = false
@@ -33,8 +35,10 @@ func show_toast(msg: String) -> void:
 	_toast_tween.tween_callback(func(): _toast_label.visible = false)
 
 func on_day_started() -> void:
-	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
-	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
+	_quest_progress = 0
+	_quest_done = false
+	InventoryManager.set_meta("quest_progress", 0)
+	InventoryManager.set_meta("quest_done", false)
 	update_quest_text()
 
 func on_item_shipped(qty: int) -> void:
@@ -45,8 +49,8 @@ func on_item_shipped(qty: int) -> void:
 		_quest_done = true
 		InventoryManager.add_gold(QUEST_REWARD)
 		AudioManager.play_sfx_named("quest_complete")
-	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
-	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
+	InventoryManager.set_meta("quest_progress", _quest_progress)
+	InventoryManager.set_meta("quest_done", _quest_done)
 	update_quest_text()
 
 func update_quest_text() -> void:

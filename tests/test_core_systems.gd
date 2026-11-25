@@ -49,7 +49,7 @@ func test_batch4_items_and_buff_expiration() -> void:
 	assert_eq(int(GameData.get_item("prod_mana_dew").get("mana_restore", 0)), 40)
 	assert_true(not GameData.get_item("fish_legend_spring").is_empty())
 	InventoryManager.set_meta("active_buff", {"type": "speed", "label": "+Speed"})
-	EventBus.day_started.emit(2, "spring", 1)
+	EventBus.day_started.emit(2, "spring", 1, "sunny")
 	assert_true(not InventoryManager.has_meta("active_buff"), "active_buff should expire on day_started")
 
 func test_weekly_npc_quest() -> void:
@@ -90,7 +90,26 @@ func test_inventory_full_bag_returns_false() -> void:
 
 func test_save_manager_roundtrip_slot_99() -> void:
 	InventoryManager.gold = 777
-	assert_true(SaveManager.save_game(99))
+	InventoryManager.set_meta("hoe_lv3", true)
+	InventoryManager.set_meta("watering_lv3", true)
+	InventoryManager.set_meta("pickaxe_lv3", true)
+	InventoryManager.set_meta("rod_lv3", true)
+	InventoryManager.set_meta("catalog_claimed_25", true)
+	assert_true(SaveManager.save_game({}, [], {}, 99))
 	InventoryManager.gold = 0
-	assert_true(SaveManager.load_game(99))
+	InventoryManager.set_meta("hoe_lv3", false)
+	InventoryManager.set_meta("catalog_claimed_25", false)
+	var loaded: Dictionary = SaveManager.load_game(99)
+	assert_false(loaded.is_empty())
 	assert_eq(InventoryManager.gold, 777)
+	assert_true(InventoryManager.get_meta("hoe_lv3", false))
+	assert_true(InventoryManager.get_meta("watering_lv3", false))
+	assert_true(InventoryManager.get_meta("pickaxe_lv3", false))
+	assert_true(InventoryManager.get_meta("rod_lv3", false))
+	assert_true(InventoryManager.get_meta("catalog_claimed_25", false))
+
+func test_new_elixir_and_pie_items() -> void:
+	assert_false(GameData.get_item("food_mana_elixir").is_empty())
+	assert_false(GameData.get_item("food_moonberry_pie").is_empty())
+	assert_false(GameData.get_item("food_slime_candy").is_empty())
+	assert_eq(int(GameData.get_item("food_mana_elixir").get("mana_restore", 0)), 80)

@@ -27,7 +27,7 @@ func _ready() -> void:
 	if EventBus.has_signal("day_started"):
 		EventBus.day_started.connect(_on_day_started)
 
-func _on_day_started(_day: int, _season: String, _year: int) -> void:
+func _on_day_started(_year: int, _season: String, _day: int, _weather: String = "") -> void:
 	if has_meta("active_buff"):
 		remove_meta("active_buff")
 

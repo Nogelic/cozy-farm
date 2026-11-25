@@ -46,5 +46,8 @@
   { "id": "fish_legend_winter", "name": "Ikan Kristal Salju", "category": "fish", "sell_price": 600, "stack_max": 99, "edible": true, "energy_restore": 75, "health_restore": 40, "sprite_id": "spr_fish_legend_winter" },
   { "id": "bar_copper", "name": "Batang Tembaga", "category": "mineral", "sell_price": 25, "stack_max": 999, "edible": false, "sprite_id": "spr_bar_copper" },
   { "id": "bar_iron", "name": "Batang Besi", "category": "mineral", "sell_price": 50, "stack_max": 999, "edible": false, "sprite_id": "spr_bar_iron" },
-  { "id": "bar_gold", "name": "Batang Emas", "category": "mineral", "sell_price": 120, "stack_max": 999, "edible": false, "sprite_id": "spr_bar_gold" }
+  { "id": "bar_gold", "name": "Batang Emas", "category": "mineral", "sell_price": 120, "stack_max": 999, "edible": false, "sprite_id": "spr_bar_gold" },
+  { "id": "food_mana_elixir", "name": "Eliksir Mana", "category": "food", "sell_price": 220, "stack_max": 99, "edible": true, "energy_restore": 80, "health_restore": 35, "mana_restore": 80, "buff": { "type": "mining", "label": "+Mining" }, "sprite_id": "spr_food_mana_elixir" },
+  { "id": "food_moonberry_pie", "name": "Pai Moonberry", "category": "food", "sell_price": 280, "stack_max": 99, "edible": true, "energy_restore": 95, "health_restore": 40, "mana_restore": 30, "buff": { "type": "fishing", "label": "+Fishing" }, "sprite_id": "spr_food_moonberry_pie" },
+  { "id": "food_slime_candy", "name": "Permen Slime", "category": "food", "sell_price": 150, "stack_max": 99, "edible": true, "energy_restore": 50, "health_restore": 20, "mana_restore": 25, "buff": { "type": "speed", "label": "+Speed" }, "sprite_id": "spr_food_slime_candy" }
 ]

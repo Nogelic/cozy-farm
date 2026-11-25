@@ -138,5 +138,33 @@
       { "item_id": "prod_slime_jelly", "qty": 2 },
       { "item_id": "res_wood", "qty": 1 }
     ]
+  },
+  {
+    "id": "recipe_mana_elixir",
+    "output_item_id": "food_mana_elixir",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_mana_dew", "qty": 1 },
+      { "item_id": "crop_glowshroom", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_moonberry_pie",
+    "output_item_id": "food_moonberry_pie",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "crop_moonberry", "qty": 1 },
+      { "item_id": "prod_egg", "qty": 1 },
+      { "item_id": "prod_milk", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_slime_candy",
+    "output_item_id": "food_slime_candy",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_slime_jelly", "qty": 1 },
+      { "item_id": "crop_strawberry", "qty": 1 }
+    ]
   }
 ]

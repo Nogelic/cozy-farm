@@ -104,6 +104,10 @@ func play_sfx_named(event_name: String) -> void:
 			play_tone(880.0, 0.09, 0.20)
 		"quest_complete":
 			play_tone(980.0, 0.16, 0.24)
+		"bonus":
+			play_tone(1046.5, 0.14, 0.22)
+		"upgrade":
+			play_tone(880.0, 0.15, 0.22)
 		"ui_click":
 			play_tone(620.0, 0.04, 0.12)
 		_:

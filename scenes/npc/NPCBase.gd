@@ -70,13 +70,32 @@ func interact() -> void:
 
 	FriendshipManager.talk_to_npc(npc_id)
 	var fest: String = TimeManager.get_today_festival()
+	var contest_msg: String = ""
 	if fest != "":
 		FriendshipManager.add_points(npc_id, 10)
 		var gift_key: String = "fest_gift_%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
 		if not InventoryManager.get_meta(gift_key, false):
 			InventoryManager.set_meta(gift_key, true)
 			InventoryManager.add_gold(25)
+			AudioManager.play_sfx_named("coin")
 			EventBus.toast_requested.emit("Hadiah Festival: +25g!")
+		var contest_key: String = "fest_contest_%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
+		if not InventoryManager.get_meta(contest_key, false):
+			InventoryManager.set_meta(contest_key, true)
+			var best_score: int = FriendshipManager.get_hearts(npc_id) * 15
+			for slot in InventoryManager.slots:
+				if not slot.is_empty():
+					var def := GameData.get_item(slot.get("item_id", ""))
+					var cat: String = str(def.get("category", ""))
+					if cat in ["crop", "fish", "animal_product", "food"]:
+						var score: int = int(def.get("sell_price", 0)) + int(slot.get("quality", 0)) * 50
+						best_score = maxi(best_score, score)
+			var prize: int = 150 if best_score >= 150 else (90 if best_score >= 70 else 45)
+			var rank: String = "Juara 1" if prize == 150 else ("Juara 2" if prize == 90 else "Harapan")
+			InventoryManager.add_gold(prize)
+			FriendshipManager.add_points(npc_id, 20)
+			AudioManager.play_sfx_named("quest_complete")
+			contest_msg = "Kontes %s: %s! Hadiah +%dg & +20 Persahabatan!" % [fest, rank, prize]
 	var hearts: int = FriendshipManager.get_hearts(npc_id)
 	var greeting: String = "Halo! Semoga panenmu hari ini melimpah, ya!"
 	if fest != "":
@@ -89,7 +108,8 @@ func interact() -> void:
 		greeting = "Hujan turun deras hari ini, cocok untuk memancing atau menambang!"
 	elif hearts >= 2:
 		greeting = "Senang melihatmu lagi, sahabat! Ini sedikit tips: masak hasil panenmu untuk stamina ekstra!"
-	EventBus.dialog_requested.emit(npc_id, [
-		greeting,
-		"(%s — %d Hati)" % [npc_name, hearts]
-	])
+	var dialog_lines: Array[String] = [greeting]
+	if contest_msg != "":
+		dialog_lines.append(contest_msg)
+	dialog_lines.append("(%s — %d Hati)" % [npc_name, hearts])
+	EventBus.dialog_requested.emit(npc_id, dialog_lines)

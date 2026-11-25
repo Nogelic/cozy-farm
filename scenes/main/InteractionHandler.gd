@@ -129,11 +129,14 @@ static func _handle_mine(main: Node2D) -> void:
 			main._cached_floor_layout = main.mine_generator.generate_floor(main.current_mine_floor)
 		var mine_res: Dictionary = main.mine_generator.mine_from_layout(main._cached_floor_layout, main.current_mine_floor)
 		var got_item: String = mine_res["item_id"]
-		var qty: int = 3 if (pick_lv3 and randf() < 0.5) else (2 if (using_pickaxe or pick_lv2 or pick_lv3) else 1)
+		var bonus_ore: bool = pick_lv3 and randf() < 0.5
+		var qty: int = 3 if bonus_ore else (2 if (using_pickaxe or pick_lv2 or pick_lv3) else 1)
 		if not InventoryManager.add_item(got_item, qty):
 			EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
 			return
-		AudioManager.play_sfx_named("till")
+		AudioManager.play_sfx_named("bonus" if bonus_ore else "till")
+		if bonus_ore:
+			EventBus.toast_requested.emit("★ Beliung Lv.3: Bonus Bijih!")
 		var item_def := GameData.get_item(got_item)
 		var msg := "Lantai %d (%d batu tersisa): dapat %s x%d!" % [main.current_mine_floor, main._cached_floor_layout.size(), item_def.get("name", got_item), qty]
 		if mine_res["found_ladder"]:

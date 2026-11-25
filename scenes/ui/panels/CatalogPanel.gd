@@ -23,14 +23,44 @@ func _ready() -> void:
 	wrapper.add_child(scroll)
 	add_child(wrapper)
 
+const MILESTONES: Array[Dictionary] = [
+	{ "pct": 25, "reward": 100, "meta": "catalog_claimed_25" },
+	{ "pct": 50, "reward": 250, "meta": "catalog_claimed_50" },
+	{ "pct": 75, "reward": 500, "meta": "catalog_claimed_75" },
+	{ "pct": 100, "reward": 1000, "meta": "catalog_claimed_100" }
+]
+
 func rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
 	var total: int = GameData.items.size()
 	var found: int = InventoryManager.discovered_items.size()
+	var pct: int = int(floor((float(found) / maxf(1.0, float(total))) * 100.0))
 	var title := Label.new()
-	title.text = "Koleksi Item (%d / %d)" % [found, total]
+	title.text = "Koleksi Item (%d / %d — %d%%)" % [found, total, pct]
 	_list.add_child(title)
+	for m in MILESTONES:
+		var m_pct: int = int(m["pct"])
+		var m_reward: int = int(m["reward"])
+		var m_key: String = str(m["meta"])
+		var claimed: bool = bool(InventoryManager.get_meta(m_key, false))
+		var m_btn := Button.new()
+		if claimed:
+			m_btn.text = "Milestone %d%% (+%dg) [Sudah Diklaim]" % [m_pct, m_reward]
+			m_btn.disabled = true
+		elif pct >= m_pct:
+			m_btn.text = "Klaim Milestone %d%% (+%dg)!" % [m_pct, m_reward]
+			m_btn.pressed.connect(func():
+				InventoryManager.set_meta(m_key, true)
+				InventoryManager.add_gold(m_reward)
+				AudioManager.play_sfx_named("quest_complete")
+				EventBus.toast_requested.emit("Milestone Koleksi %d%%: +%dg!" % [m_pct, m_reward])
+				rebuild()
+			)
+		else:
+			m_btn.text = "Milestone %d%% (+%dg) [Terkunci]" % [m_pct, m_reward]
+			m_btn.disabled = true
+		_list.add_child(m_btn)
 	for item_id in GameData.items.keys():
 		var item_def: Dictionary = GameData.items[item_id]
 		var known: bool = InventoryManager.discovered_items.has(item_id)

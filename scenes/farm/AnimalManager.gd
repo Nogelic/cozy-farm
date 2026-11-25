@@ -28,6 +28,7 @@ func feed_animal(index: int) -> void:
 		animals[index]["fed_today"] = true
 
 func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -> void:
+	var fox_mana_bonus: int = 0
 	for a in animals:
 		if a["fed_today"]:
 			var prod_id: String = "prod_egg"
@@ -36,6 +37,8 @@ func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -
 					prod_id = "prod_milk"
 				"spirit_fox":
 					prod_id = "prod_mana_dew"
+					if int(a.get("friendship", 0)) >= 200:
+						fox_mana_bonus += 15
 				"slime":
 					prod_id = "prod_slime_jelly"
 			var fr: int = a.get("friendship", 0)
@@ -44,3 +47,6 @@ func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -
 				EventBus.toast_requested.emit("Tas penuh! Hasil ternak tidak muat.")
 		a["fed_today"] = false
 		a["petted_today"] = false
+	if fox_mana_bonus > 0:
+		InventoryManager.restore_mana(fox_mana_bonus)
+		EventBus.toast_requested.emit("Spirit Fox memberi +%d Mana pagi!" % fox_mana_bonus)

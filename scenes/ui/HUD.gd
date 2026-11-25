@@ -69,7 +69,7 @@ func _on_gold_changed(new_gold: int, _delta: int) -> void:
 func _setup_hud_extras() -> void:
 	_mute_btn = Button.new()
 	_mute_btn.text = "SFX: ON"
-	_mute_btn.custom_minimum_size = Vector2(64, 24)
+	_mute_btn.custom_minimum_size = Vector2(64, 30)
 	_mute_btn.pressed.connect(func():
 		AudioManager.set_muted(not AudioManager.muted)
 		_mute_btn.text = "SFX: OFF" if AudioManager.muted else "SFX: ON"
@@ -79,55 +79,55 @@ func _setup_hud_extras() -> void:
 
 	_bag_btn = Button.new()
 	_bag_btn.text = "Tas"
-	_bag_btn.custom_minimum_size = Vector2(44, 24)
+	_bag_btn.custom_minimum_size = Vector2(48, 30)
 	_bag_btn.pressed.connect(_toggle_bag)
 	top_bar.add_child(_bag_btn)
 
 	_craft_btn = Button.new()
 	_craft_btn.text = "Masak"
-	_craft_btn.custom_minimum_size = Vector2(54, 24)
+	_craft_btn.custom_minimum_size = Vector2(56, 30)
 	_craft_btn.pressed.connect(_toggle_craft)
 	top_bar.add_child(_craft_btn)
 
 	_catalog_btn = Button.new()
 	_catalog_btn.text = "Koleksi"
-	_catalog_btn.custom_minimum_size = Vector2(56, 24)
+	_catalog_btn.custom_minimum_size = Vector2(58, 30)
 	_catalog_btn.pressed.connect(_toggle_catalog)
 	top_bar.add_child(_catalog_btn)
 
 	_rain_btn = Button.new()
 	_rain_btn.text = "Hujan"
-	_rain_btn.custom_minimum_size = Vector2(48, 24)
+	_rain_btn.custom_minimum_size = Vector2(50, 30)
 	_rain_btn.pressed.connect(_cast_rain_chant)
 	top_bar.add_child(_rain_btn)
 
 	_bloom_btn = Button.new()
 	_bloom_btn.text = "Mekar"
-	_bloom_btn.custom_minimum_size = Vector2(48, 24)
+	_bloom_btn.custom_minimum_size = Vector2(50, 30)
 	_bloom_btn.pressed.connect(_cast_bloom_song)
 	top_bar.add_child(_bloom_btn)
 
 	_return_btn = Button.new()
 	_return_btn.text = "Pulang"
-	_return_btn.custom_minimum_size = Vector2(52, 24)
+	_return_btn.custom_minimum_size = Vector2(54, 30)
 	_return_btn.pressed.connect(_cast_forest_return)
 	top_bar.add_child(_return_btn)
 
 	_tree_btn = Button.new()
 	_tree_btn.text = "Pohon"
-	_tree_btn.custom_minimum_size = Vector2(48, 24)
+	_tree_btn.custom_minimum_size = Vector2(50, 30)
 	_tree_btn.pressed.connect(_toggle_tree)
 	top_bar.add_child(_tree_btn)
 
 	_save_btn = Button.new()
 	_save_btn.text = "Save"
-	_save_btn.custom_minimum_size = Vector2(46, 24)
+	_save_btn.custom_minimum_size = Vector2(48, 30)
 	_save_btn.pressed.connect(_toggle_save)
 	top_bar.add_child(_save_btn)
 
 	var cal_btn := Button.new()
 	cal_btn.text = "Kalender"
-	cal_btn.custom_minimum_size = Vector2(62, 24)
+	cal_btn.custom_minimum_size = Vector2(64, 30)
 	cal_btn.pressed.connect(_show_calendar)
 	top_bar.add_child(cal_btn)
 
@@ -145,9 +145,6 @@ func _setup_hud_extras() -> void:
 	_quest_label.add_theme_font_size_override("font_size", 11)
 	_quest_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
 	add_child(_quest_label)
-	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
-	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
-	_update_quest_text()
 
 	_stamina_bar = ProgressBar.new()
 	_stamina_bar.position = Vector2(10, 62)
