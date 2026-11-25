@@ -35,7 +35,10 @@ func advance_minutes(mins: int) -> void:
 	minute_of_day += mins
 	EventBus.minute_changed.emit(year, get_season(), day, minute_of_day)
 	if minute_of_day >= PASS_OUT_MINUTE:
-		advance_day(true)
+		if EventBus.passed_out_overnight.get_connections().size() > 0:
+			EventBus.passed_out_overnight.emit()
+		else:
+			advance_day(true)
 
 func advance_day(passed_out: bool = false) -> void:
 	day += 1
@@ -50,11 +53,15 @@ func advance_day(passed_out: bool = false) -> void:
 	weather_today = weather_tomorrow
 	weather_tomorrow = _roll_weather(get_season())
 
+	if passed_out:
+		var fee: int = mini(50, int(InventoryManager.gold * 0.1))
+		if fee > 0:
+			InventoryManager.add_gold(-fee)
+		InventoryManager.stamina = maxi(1, InventoryManager.max_stamina / 2)
+		EventBus.stamina_changed.emit(InventoryManager.stamina, InventoryManager.max_stamina)
+
 	EventBus.day_started.emit(year, get_season(), day, weather_today)
 	EventBus.minute_changed.emit(year, get_season(), day, minute_of_day)
-	if passed_out:
-		# Phase 1 will hook medical fee & 50% stamina penalty here
-		pass
 
 func get_season() -> String:
 	return SEASONS[season_index]

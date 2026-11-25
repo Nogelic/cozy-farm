@@ -1,8 +1,8 @@
 [
   {
     "id": "npc_aria",
-    "name": "Aria",
-    "role": "Pemilik Toko Benih",
+    "name": "Aria (Dryad)",
+    "role": "Roh Pohon & Penjaga Benih",
     "marriageable": true,
     "birthday": { "season": "spring", "day": 12 },
     "gifts": {
@@ -21,8 +21,8 @@
   },
   {
     "id": "npc_bima",
-    "name": "Bima",
-    "role": "Pandai Besi & Penambang",
+    "name": "Bima (Dwarf)",
+    "role": "Pandai Besi & Penambang Dwarf",
     "marriageable": false,
     "birthday": { "season": "fall", "day": 8 },
     "gifts": {

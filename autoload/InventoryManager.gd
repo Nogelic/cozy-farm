@@ -6,8 +6,11 @@ const MAX_SLOTS: int = 24
 var gold: int = 500
 var stamina: int = 270
 var max_stamina: int = 270
+var mana: int = 100
+var max_mana: int = 100
 var active_slot: int = 0
 var slots: Array[Dictionary] = [] # [{ "item_id": String, "qty": int }]
+var discovered_items: Dictionary = {}
 
 func _ready() -> void:
 	slots.resize(MAX_SLOTS)
@@ -17,6 +20,9 @@ func _ready() -> void:
 	add_item("tool_hoe", 1)
 	add_item("tool_watering_can", 1)
 	add_item("tool_scythe", 1)
+	add_item("tool_axe", 1)
+	add_item("tool_pickaxe", 1)
+	add_item("tool_rod", 1)
 	add_item("seed_parsnip", 15)
 
 func get_active_item() -> Dictionary:
@@ -29,15 +35,16 @@ func set_active_slot(index: int) -> void:
 		active_slot = index
 		EventBus.active_hotbar_changed.emit(active_slot)
 
-func add_item(item_id: String, qty: int) -> bool:
+func add_item(item_id: String, qty: int, quality: int = 0) -> bool:
 	var item_def: Dictionary = GameData.get_item(item_id)
 	if item_def.is_empty() or qty <= 0:
 		return false
+	discovered_items[item_id] = true
 	var stack_max: int = item_def.get("stack_max", 99)
 
 	# Stack onto existing slots first
-	for i in range(MAX_SLOTS):
-		if slots[i].get("item_id", "") == item_id and slots[i].get("qty", 0) < stack_max:
+	for i in range(slots.size()):
+		if slots[i].get("item_id", "") == item_id and slots[i].get("quality", 0) == quality and slots[i].get("qty", 0) < stack_max:
 			var space: int = stack_max - slots[i]["qty"]
 			var to_add: int = mini(space, qty)
 			slots[i]["qty"] += to_add
@@ -47,10 +54,10 @@ func add_item(item_id: String, qty: int) -> bool:
 				return true
 
 	# Place in empty slots
-	for i in range(MAX_SLOTS):
+	for i in range(slots.size()):
 		if slots[i].is_empty():
 			var to_add: int = mini(stack_max, qty)
-			slots[i] = { "item_id": item_id, "qty": to_add }
+			slots[i] = { "item_id": item_id, "qty": to_add, "quality": quality }
 			qty -= to_add
 			if qty == 0:
 				EventBus.inventory_updated.emit()
@@ -60,7 +67,7 @@ func add_item(item_id: String, qty: int) -> bool:
 	return qty == 0
 
 func remove_item_at(slot_index: int, qty: int = 1) -> bool:
-	if slot_index < 0 or slot_index >= MAX_SLOTS or slots[slot_index].is_empty():
+	if slot_index < 0 or slot_index >= slots.size() or slots[slot_index].is_empty():
 		return false
 	if slots[slot_index]["qty"] < qty:
 		return false
@@ -77,9 +84,43 @@ func consume_stamina(amount: int) -> bool:
 	EventBus.stamina_changed.emit(stamina, max_stamina)
 	return true
 
+func restore_stamina(amount: int) -> void:
+	stamina = mini(max_stamina, stamina + amount)
+	EventBus.stamina_changed.emit(stamina, max_stamina)
+
+func eat_item_at(slot_index: int) -> bool:
+	if slot_index < 0 or slot_index >= slots.size() or slots[slot_index].is_empty():
+		return false
+	var item_id: String = slots[slot_index].get("item_id", "")
+	var item_def: Dictionary = GameData.get_item(item_id)
+	if not item_def.get("edible", false):
+		return false
+	var energy: int = item_def.get("energy_restore", 0)
+	var mana_gain: int = item_def.get("mana_restore", 0)
+	if remove_item_at(slot_index, 1):
+		if energy > 0:
+			restore_stamina(energy)
+		if mana_gain > 0:
+			restore_mana(mana_gain)
+		return true
+	return false
+
 func restore_full_stamina() -> void:
 	stamina = max_stamina
+	mana = max_mana
 	EventBus.stamina_changed.emit(stamina, max_stamina)
+	EventBus.mana_changed.emit(mana, max_mana)
+
+func consume_mana(amount: int) -> bool:
+	if mana < amount:
+		return false
+	mana = maxi(0, mana - amount)
+	EventBus.mana_changed.emit(mana, max_mana)
+	return true
+
+func restore_mana(amount: int) -> void:
+	mana = mini(max_mana, mana + amount)
+	EventBus.mana_changed.emit(mana, max_mana)
 
 func add_gold(delta: int) -> void:
 	gold = maxi(0, gold + delta)

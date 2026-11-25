@@ -9,6 +9,13 @@ var _walk_time: float = 0.0
 @onready var sprite: ColorRect = $PlaceholderSprite
 
 func _physics_process(delta: float) -> void:
+	if TimeManager.is_paused:
+		velocity = Vector2.ZERO
+		_walk_time = 0.0
+		if sprite:
+			sprite.position.y = -12.0
+			sprite.scale = Vector2.ONE
+		return
 	var input_dir: Vector2 = joystick_vector
 	if input_dir == Vector2.ZERO:
 		input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")

@@ -1,0 +1,35 @@
+extends GutTest
+
+func test_inventory_bag_lv2_remove_beyond_24() -> void:
+	InventoryManager.slots.resize(36)
+	for i in range(36):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[25] = { "item_id": "crop_parsnip", "qty": 3, "quality": 0 }
+	var ok: bool = InventoryManager.remove_item_at(25, 2)
+	assert_true(ok)
+	assert_eq(InventoryManager.slots[25].get("qty", 0), 1)
+
+func test_shipping_bin_groups_identical_items() -> void:
+	var bin_script := load("res://scenes/objects/ShippingBin.gd")
+	var bin = bin_script.new()
+	bin.queued_items.append({ "item_id": "crop_parsnip", "qty": 2, "quality": 0 })
+	bin.queued_items.append({ "item_id": "crop_parsnip", "qty": 3, "quality": 0 })
+	var recap: Dictionary = bin.process_overnight_sales_detailed()
+	assert_eq(recap["items"].size(), 1)
+	assert_eq(recap["items"][0]["qty"], 5)
+	bin.free()
+
+func test_friendship_weekly_gift_limit() -> void:
+	var npc_def := { "birthday": { "season": "winter", "day": 28 }, "gifts": { "loved": ["crop_parsnip"] } }
+	assert_true(FriendshipManager.give_gift("npc_test", "crop_parsnip", npc_def))
+	assert_true(FriendshipManager.give_gift("npc_test", "crop_parsnip", npc_def))
+	assert_false(FriendshipManager.give_gift("npc_test", "crop_parsnip", npc_def))
+
+func test_farm_sprinkler_waters_3x3() -> void:
+	var ft_script := load("res://scenes/farm/FarmTileManager.gd")
+	var ft = ft_script.new()
+	ft.tiles["5,5"] = { "tilled": true, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false, "sprinkler": true }
+	ft.tiles["6,6"] = { "tilled": true, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false }
+	ft._on_day_started(1, "spring", 2, "sunny")
+	assert_true(ft.tiles["6,6"]["watered"])
+	ft.free()

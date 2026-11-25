@@ -17,10 +17,14 @@ func _ready() -> void:
 	action_btn.pressed.connect(func(): EventBus.action_button_pressed.emit())
 
 func _input(event: InputEvent) -> void:
+	if TimeManager.is_paused:
+		if _touch_index != -1:
+			_reset_joystick()
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _touch_index == -1:
-			# Left half of screen = floating joystick
-			if event.position.x < get_viewport().get_visible_rect().size.x * 0.45:
+			# Left half of screen (below top HUD bar) = floating joystick
+			if event.position.x < get_viewport().get_visible_rect().size.x * 0.45 and event.position.y >= 96.0:
 				_touch_index = event.index
 				_origin = event.position
 				joystick_base.global_position = _origin - (joystick_base.size * 0.5)
@@ -47,3 +51,7 @@ func _reset_joystick() -> void:
 	_touch_index = -1
 	joystick_base.visible = false
 	joystick_moved.emit(Vector2.ZERO)
+
+func set_action_label(text: String) -> void:
+	if action_btn and action_btn.text != text:
+		action_btn.text = text

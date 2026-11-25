@@ -10,9 +10,15 @@ var has_target: bool = false
 func _ready() -> void:
 	npc_def = GameData.npcs.get(npc_id, {})
 	EventBus.minute_changed.connect(_on_minute_changed)
+	var name_lbl := Label.new()
+	name_lbl.text = str(npc_def.get("name", npc_id))
+	name_lbl.position = Vector2(-24, -28)
+	name_lbl.add_theme_font_size_override("font_size", 10)
+	add_child(name_lbl)
 
 func _physics_process(_delta: float) -> void:
-	if not has_target:
+	if TimeManager.is_paused or not has_target:
+		velocity = Vector2.ZERO
 		return
 	var diff: Vector2 = target_pos - global_position
 	if diff.length() <= 4.0:
@@ -31,9 +37,38 @@ func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> 
 
 func interact() -> void:
 	var npc_name: String = npc_def.get("name", npc_id)
+	var active: Dictionary = InventoryManager.get_active_item()
+	var item_id: String = active.get("item_id", "")
+	if item_id != "" and not item_id.begins_with("tool_"):
+		if FriendshipManager.give_gift(npc_id, item_id, npc_def):
+			InventoryManager.remove_item_at(InventoryManager.active_slot, 1)
+			AudioManager.play_sfx_named("quest_complete")
+			var hearts_after: int = FriendshipManager.get_hearts(npc_id)
+			var item_name: String = GameData.get_item(item_id).get("name", item_id)
+			var gifts: Dictionary = npc_def.get("gifts", {})
+			var reaction: String = "Terima kasih untuk %s-nya!" % item_name
+			if item_id in gifts.get("loved", []):
+				reaction = "Wah! %s adalah kesukaanku! Terima kasih banyak!" % item_name
+			elif item_id in gifts.get("liked", []):
+				reaction = "Wah, terima kasih untuk %s-nya!" % item_name
+			elif item_id in gifts.get("disliked", []):
+				reaction = "Hmm... aku kurang suka %s, tapi tetap kuhargai niatmu." % item_name
+			EventBus.dialog_requested.emit(npc_id, [
+				reaction,
+				"(%s — %d Hati)" % [npc_name, hearts_after]
+			])
+			return
+		else:
+			EventBus.dialog_requested.emit(npc_id, [
+				"Maaf, aku sudah menerima cukup banyak hadiah minggu ini!",
+				"(%s — %d Hati)" % [npc_name, FriendshipManager.get_hearts(npc_id)]
+			])
+			return
+
 	FriendshipManager.talk_to_npc(npc_id)
 	var hearts: int = FriendshipManager.get_hearts(npc_id)
+	var greeting: String = "Senang melihatmu lagi, sahabat! Ini sedikit tips: masak hasil panenmu untuk stamina ekstra!" if hearts >= 2 else "Halo! Semoga panenmu hari ini melimpah, ya!"
 	EventBus.dialog_requested.emit(npc_id, [
-		"Halo! Semoga panenmu hari ini melimpah, ya!",
+		greeting,
 		"(%s — %d Hati)" % [npc_name, hearts]
 	])

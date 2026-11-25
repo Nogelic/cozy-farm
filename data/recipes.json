@@ -16,5 +16,91 @@
       { "item_id": "ore_copper", "qty": 2 },
       { "item_id": "ore_iron", "qty": 1 }
     ]
+  },
+  {
+    "id": "recipe_fried_egg",
+    "output_item_id": "food_fried_egg",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_egg", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_omelette",
+    "output_item_id": "food_omelette",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_egg", "qty": 1 },
+      { "item_id": "prod_milk", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_pumpkin_soup",
+    "output_item_id": "food_pumpkin_soup",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "crop_pumpkin", "qty": 1 },
+      { "item_id": "prod_milk", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_strawberry_jam",
+    "output_item_id": "food_strawberry_jam",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "crop_strawberry", "qty": 2 }
+    ]
+  },
+  {
+    "id": "recipe_grilled_fish",
+    "output_item_id": "food_grilled_fish",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "fish_carp", "qty": 1 },
+      { "item_id": "res_wood", "qty": 2 }
+    ]
+  },
+  {
+    "id": "recipe_grilled_salmon",
+    "output_item_id": "food_grilled_fish",
+    "output_qty": 2,
+    "ingredients": [
+      { "item_id": "fish_salmon", "qty": 1 },
+      { "item_id": "res_wood", "qty": 2 }
+    ]
+  },
+  {
+    "id": "recipe_grilled_tuna",
+    "output_item_id": "food_grilled_fish",
+    "output_qty": 2,
+    "ingredients": [
+      { "item_id": "fish_tuna", "qty": 1 },
+      { "item_id": "res_wood", "qty": 2 }
+    ]
+  },
+  {
+    "id": "recipe_gold_sprinkler_pack",
+    "output_item_id": "craft_sprinkler",
+    "output_qty": 2,
+    "ingredients": [
+      { "item_id": "ore_gold", "qty": 1 },
+      { "item_id": "ore_iron", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_cheese",
+    "output_item_id": "food_cheese",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_milk", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_mayo",
+    "output_item_id": "food_mayo",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_egg", "qty": 1 }
+    ]
   }
 ]

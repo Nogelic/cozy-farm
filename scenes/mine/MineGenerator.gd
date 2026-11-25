@@ -27,3 +27,17 @@ func _roll_node(floor_num: int) -> Dictionary:
 	elif r < 0.30:
 		return { "type": "copper", "hp": 2 }
 	return { "type": "rock", "hp": 1 }
+
+func mine_at_floor(floor_num: int) -> Dictionary:
+	var r: float = randf()
+	var item_id: String = "res_stone"
+	if floor_num >= 20 and r < 0.35:
+		item_id = "ore_gold"
+	elif floor_num >= 15 and r < 0.20:
+		item_id = "ore_gold"
+	elif floor_num >= 5 and r < 0.35:
+		item_id = "ore_iron"
+	elif r < 0.55:
+		item_id = "ore_copper"
+	var found_ladder: bool = randf() < 0.35
+	return { "item_id": item_id, "found_ladder": found_ladder }

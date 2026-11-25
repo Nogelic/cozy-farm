@@ -50,5 +50,31 @@
     "harvest_max": 1,
     "requires_trellis": false,
     "scythe_harvest": false
+  },
+  {
+    "id": "crop_moonberry",
+    "seed_item_id": "seed_moonberry",
+    "harvest_item_id": "crop_moonberry",
+    "seasons": ["spring", "fall"],
+    "growth_stages_days": [1, 1, 1, 1],
+    "total_days": 4,
+    "regrow_days": 2,
+    "harvest_min": 1,
+    "harvest_max": 2,
+    "requires_trellis": false,
+    "scythe_harvest": false
+  },
+  {
+    "id": "crop_glowshroom",
+    "seed_item_id": "seed_glowshroom",
+    "harvest_item_id": "crop_glowshroom",
+    "seasons": ["spring", "summer", "fall", "winter"],
+    "growth_stages_days": [1, 1, 1],
+    "total_days": 3,
+    "regrow_days": 0,
+    "harvest_min": 1,
+    "harvest_max": 2,
+    "requires_trellis": false,
+    "scythe_harvest": false
   }
 ]

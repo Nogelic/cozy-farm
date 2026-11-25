@@ -7,6 +7,7 @@ signal location_change_requested(target_loc: String, spawn_x: int, spawn_y: int)
 
 # Player & Inventory
 signal stamina_changed(current: int, max_val: int)
+signal mana_changed(current: int, max_val: int)
 signal gold_changed(new_gold: int, delta: int)
 signal inventory_updated()
 signal active_hotbar_changed(slot_index: int)
@@ -17,6 +18,9 @@ signal item_shipped(item_id: String, qty: int, quality: int)
 
 # UI & Dialog
 signal dialog_requested(npc_id: String, lines: Array)
+signal toast_requested(message: String)
 signal shop_requested(shop_id: String)
 signal sleep_requested()
+signal passed_out_overnight()
+signal sleep_recap_ready(total_gold: int, items: Array)
 signal action_button_pressed()

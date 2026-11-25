@@ -21,5 +21,22 @@
   { "id": "seed_pumpkin", "name": "Benih Labu", "category": "seed", "sell_price": 30, "buy_price": 60, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_pumpkin" },
   { "id": "crop_pumpkin", "name": "Labu", "category": "crop", "sell_price": 150, "stack_max": 99, "edible": true, "energy_restore": 45, "health_restore": 20, "sprite_id": "spr_crop_pumpkin" },
   { "id": "craft_scarecrow", "name": "Orang-orangan Sawah", "category": "craft", "sell_price": 25, "stack_max": 10, "edible": false, "sprite_id": "spr_craft_scarecrow" },
-  { "id": "craft_sprinkler", "name": "Sprinkler", "category": "craft", "sell_price": 60, "stack_max": 10, "edible": false, "sprite_id": "spr_craft_sprinkler" }
+  { "id": "craft_sprinkler", "name": "Sprinkler", "category": "craft", "sell_price": 60, "stack_max": 10, "edible": false, "sprite_id": "spr_craft_sprinkler" },
+  { "id": "food_fried_egg", "name": "Telur Goreng", "category": "food", "sell_price": 75, "stack_max": 99, "edible": true, "energy_restore": 40, "health_restore": 15, "sprite_id": "spr_food_fried_egg" },
+  { "id": "food_omelette", "name": "Omelet Susu", "category": "food", "sell_price": 210, "stack_max": 99, "edible": true, "energy_restore": 75, "health_restore": 30, "sprite_id": "spr_food_omelette" },
+  { "id": "food_pumpkin_soup", "name": "Sup Labu", "category": "food", "sell_price": 240, "stack_max": 99, "edible": true, "energy_restore": 85, "health_restore": 35, "sprite_id": "spr_food_pumpkin_soup" },
+  { "id": "food_strawberry_jam", "name": "Selai Stroberi", "category": "food", "sell_price": 160, "stack_max": 99, "edible": true, "energy_restore": 60, "health_restore": 25, "sprite_id": "spr_food_strawberry_jam" },
+  { "id": "food_grilled_fish", "name": "Ikan Bakar", "category": "food", "sell_price": 65, "stack_max": 99, "edible": true, "energy_restore": 35, "health_restore": 15, "sprite_id": "spr_food_grilled_fish" },
+  { "id": "fish_catfish", "name": "Lele Hujan", "category": "fish", "sell_price": 60, "stack_max": 99, "edible": true, "energy_restore": 25, "health_restore": 10, "sprite_id": "spr_fish_catfish" },
+  { "id": "fish_salmon", "name": "Salmon", "category": "fish", "sell_price": 85, "stack_max": 99, "edible": true, "energy_restore": 35, "health_restore": 15, "sprite_id": "spr_fish_salmon" },
+  { "id": "fish_ice_perch", "name": "Ikan Es", "category": "fish", "sell_price": 95, "stack_max": 99, "edible": true, "energy_restore": 30, "health_restore": 12, "sprite_id": "spr_fish_ice_perch" },
+  { "id": "fish_tuna", "name": "Tuna", "category": "fish", "sell_price": 110, "stack_max": 99, "edible": true, "energy_restore": 40, "health_restore": 18, "sprite_id": "spr_fish_tuna" },
+  { "id": "food_cheese", "name": "Keju", "category": "food", "sell_price": 200, "stack_max": 99, "edible": true, "energy_restore": 65, "health_restore": 25, "sprite_id": "spr_food_cheese" },
+  { "id": "food_mayo", "name": "Mayones", "category": "food", "sell_price": 110, "stack_max": 99, "edible": true, "energy_restore": 45, "health_restore": 18, "sprite_id": "spr_food_mayo" },
+  { "id": "seed_moonberry", "name": "Benih Moonberry", "category": "seed", "sell_price": 35, "buy_price": 70, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_moonberry" },
+  { "id": "crop_moonberry", "name": "Moonberry", "category": "crop", "sell_price": 165, "stack_max": 99, "edible": true, "energy_restore": 55, "health_restore": 25, "sprite_id": "spr_crop_moonberry" },
+  { "id": "seed_glowshroom", "name": "Spora Glowshroom", "category": "seed", "sell_price": 25, "buy_price": 50, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_glowshroom" },
+  { "id": "crop_glowshroom", "name": "Glowshroom", "category": "crop", "sell_price": 95, "stack_max": 99, "edible": true, "energy_restore": 40, "health_restore": 20, "sprite_id": "spr_crop_glowshroom" },
+  { "id": "prod_mana_dew", "name": "Embun Mana", "category": "animal_product", "sell_price": 140, "stack_max": 99, "edible": true, "energy_restore": 60, "health_restore": 30, "sprite_id": "spr_prod_mana_dew" },
+  { "id": "prod_slime_jelly", "name": "Jeli Slime", "category": "animal_product", "sell_price": 90, "stack_max": 99, "edible": true, "energy_restore": 35, "health_restore": 15, "sprite_id": "spr_prod_slime_jelly" }
 ]

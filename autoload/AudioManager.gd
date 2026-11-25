@@ -2,11 +2,15 @@ extends Node
 
 var _bgm_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
+var _tone_generators: Array[AudioStreamGenerator] = []
 const MAX_SFX_PLAYERS := 8
 
 var bgm_volume_db: float = -6.0
 var sfx_volume_db: float = 0.0
 var muted: bool = false
+var _bgm_timer: Timer
+var _bgm_step: int = 0
+const COZY_NOTES: Array[float] = [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66]
 
 func _ready() -> void:
 	_bgm_player = AudioStreamPlayer.new()
@@ -18,6 +22,23 @@ func _ready() -> void:
 		p.bus = "Master"
 		add_child(p)
 		_sfx_players.append(p)
+		var gen := AudioStreamGenerator.new()
+		gen.mix_rate = 22050.0
+		gen.buffer_length = 0.45
+		_tone_generators.append(gen)
+
+	_bgm_timer = Timer.new()
+	_bgm_timer.wait_time = 0.85
+	_bgm_timer.autostart = true
+	_bgm_timer.timeout.connect(_on_bgm_tick)
+	add_child(_bgm_timer)
+
+func _on_bgm_tick() -> void:
+	if muted:
+		return
+	var freq: float = COZY_NOTES[_bgm_step % COZY_NOTES.size()]
+	_bgm_step += 1
+	play_tone(freq, 0.35, 0.045)
 
 func play_bgm(stream: AudioStream, loop: bool = true) -> void:
 	if stream == null:
@@ -51,18 +72,17 @@ func set_muted(value: bool) -> void:
 func play_tone(freq: float = 440.0, duration: float = 0.08, volume: float = 0.2) -> void:
 	if muted:
 		return
-	for p in _sfx_players:
+	for idx in range(_sfx_players.size()):
+		var p := _sfx_players[idx]
 		if not p.playing:
-			var gen := AudioStreamGenerator.new()
-			gen.mix_rate = 22050.0
-			gen.buffer_length = duration + 0.02
+			var gen := _tone_generators[idx]
 			p.stream = gen
 			p.volume_db = sfx_volume_db
 			p.pitch_scale = 1.0
 			p.play()
 			var playback := p.get_stream_playback() as AudioStreamGeneratorPlayback
 			if playback:
-				var frames: int = int(gen.mix_rate * duration)
+				var frames: int = mini(int(gen.mix_rate * duration), int(gen.mix_rate * gen.buffer_length))
 				for i in range(frames):
 					var t: float = float(i) / gen.mix_rate
 					var env: float = 1.0 - (float(i) / float(frames))

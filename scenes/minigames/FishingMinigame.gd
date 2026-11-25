@@ -17,22 +17,102 @@ var fish_target_y: float = 100.0
 var progress: float = 0.35
 var _is_holding: bool = false
 var _fish_timer: float = 0.0
+var _base_bar_height: float = 60.0
 
-func start_minigame(fish_id: String) -> void:
+var _ui_root: Control
+var _catch_bar: ColorRect
+var _fish_icon: ColorRect
+var _progress_fill: ColorRect
+
+func _ready() -> void:
+	_base_bar_height = bar_height
+	_build_ui()
+
+func _build_ui() -> void:
+	var host: Node = get_parent() if get_parent() else self
+	_ui_root = Control.new()
+	_ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui_root.visible = false
+	host.add_child(_ui_root)
+
+	var panel := Panel.new()
+	panel.size = Vector2(150, 270)
+	panel.position = Vector2(20, 45)
+	_ui_root.add_child(panel)
+
+	var title := Label.new()
+	title.text = "Tahan layar!"
+	title.position = Vector2(10, 8)
+	panel.add_child(title)
+
+	var track := ColorRect.new()
+	track.color = Color(0.12, 0.2, 0.32, 0.95)
+	track.position = Vector2(28, 36)
+	track.size = Vector2(34, track_height)
+	panel.add_child(track)
+
+	_catch_bar = ColorRect.new()
+	_catch_bar.color = Color(0.25, 0.85, 0.4, 0.85)
+	_catch_bar.position = Vector2(2, bar_y)
+	_catch_bar.size = Vector2(30, bar_height)
+	track.add_child(_catch_bar)
+
+	_fish_icon = ColorRect.new()
+	_fish_icon.color = Color(1.0, 0.75, 0.2, 1.0)
+	_fish_icon.position = Vector2(9, fish_y - 6.0)
+	_fish_icon.size = Vector2(16, 12)
+	track.add_child(_fish_icon)
+
+	var prog_bg := ColorRect.new()
+	prog_bg.color = Color(0.15, 0.15, 0.18, 0.95)
+	prog_bg.position = Vector2(82, 36)
+	prog_bg.size = Vector2(16, track_height)
+	panel.add_child(prog_bg)
+
+	_progress_fill = ColorRect.new()
+	_progress_fill.color = Color(0.3, 0.9, 0.55, 1.0)
+	_progress_fill.position = Vector2(0, track_height * (1.0 - progress))
+	_progress_fill.size = Vector2(16, track_height * progress)
+	prog_bg.add_child(_progress_fill)
+
+func pick_fish_for_conditions(season: String, weather: String) -> String:
+	var s: String = season.to_lower()
+	var w: String = weather.to_lower()
+	var pool: Array[String] = ["fish_carp"]
+	if w == "rain" or w == "storm":
+		pool.append("fish_catfish")
+		pool.append("fish_catfish")
+	match s:
+		"spring", "fall":
+			pool.append("fish_salmon")
+		"summer":
+			pool.append("fish_tuna")
+		"winter":
+			pool.append("fish_ice_perch")
+	return pool[randi() % pool.size()]
+
+func start_minigame(fish_id: String, extra_bar_height: float = 0.0) -> void:
 	target_fish_id = fish_id
+	bar_height = _base_bar_height + extra_bar_height
 	is_active = true
+	_is_holding = false
 	bar_y = track_height * 0.5
 	bar_vel = 0.0
 	fish_y = track_height * 0.5
 	fish_target_y = randf_range(16.0, track_height - 16.0)
 	progress = 0.35
 	TimeManager.is_paused = true
+	if _catch_bar:
+		_catch_bar.size.y = bar_height
+	if _ui_root:
+		_ui_root.visible = true
 
 func _input(event: InputEvent) -> void:
 	if not is_active:
 		return
 	if event is InputEventScreenTouch or event is InputEventMouseButton:
 		_is_holding = event.pressed
+		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
 	if not is_active:
@@ -56,6 +136,15 @@ func _process(delta: float) -> void:
 		progress += 0.28 * delta
 	else:
 		progress -= 0.18 * delta
+	progress = clampf(progress, 0.0, 1.0)
+
+	if _catch_bar:
+		_catch_bar.position.y = bar_y
+	if _fish_icon:
+		_fish_icon.position.y = clampf(fish_y - 6.0, 0.0, track_height - 12.0)
+	if _progress_fill:
+		_progress_fill.position.y = track_height * (1.0 - progress)
+		_progress_fill.size.y = track_height * progress
 
 	if progress >= 1.0:
 		_finish(true)
@@ -64,7 +153,10 @@ func _process(delta: float) -> void:
 
 func _finish(won: bool) -> void:
 	is_active = false
+	_is_holding = false
 	TimeManager.is_paused = false
+	if _ui_root:
+		_ui_root.visible = false
 	if won:
 		InventoryManager.add_item(target_fish_id, 1)
 		fish_caught.emit(target_fish_id)

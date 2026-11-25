@@ -17,14 +17,15 @@ func _count_item(item_id: String) -> int:
 	var total: int = 0
 	for slot in InventoryManager.slots:
 		if slot.get("item_id", "") == item_id:
-			total += slot.get("qty", 0)
+			total += slot.get("quantity", slot.get("qty", 0))
 	return total
 
 func _consume_item(item_id: String, qty: int) -> void:
 	var remaining: int = qty
 	for i in range(InventoryManager.slots.size()):
 		if InventoryManager.slots[i].get("item_id", "") == item_id:
-			var take: int = mini(remaining, InventoryManager.slots[i]["qty"])
+			var slot_qty: int = InventoryManager.slots[i].get("quantity", InventoryManager.slots[i].get("qty", 0))
+			var take: int = mini(remaining, slot_qty)
 			InventoryManager.remove_item_at(i, take)
 			remaining -= take
 			if remaining <= 0:

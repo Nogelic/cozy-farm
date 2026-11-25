@@ -23,7 +23,9 @@ func _ready() -> void:
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(40, 40)
 		btn.add_theme_font_size_override("font_size", 10)
-		btn.pressed.connect(func(): InventoryManager.set_active_slot(i))
+		btn.pressed.connect(func():
+			AudioManager.play_sfx_named("ui_click")
+			InventoryManager.set_active_slot(i))
 		container.add_child(btn)
 		_buttons.append(btn)
 
@@ -43,5 +45,7 @@ func _refresh() -> void:
 		else:
 			var item_def: Dictionary = GameData.get_item(item["item_id"])
 			var display: String = item_def.get("name", item["item_id"]).substr(0, 5)
-			btn.text = "%s\n%d" % [display, item["qty"]]
+			var q: int = item.get("quality", 0)
+			var q_tag: String = "★★" if q == 2 else ("★" if q == 1 else "")
+			btn.text = "%s%s\n%d" % [display, q_tag, item["qty"]]
 			btn.modulate = Color(1, 1, 1, 1)

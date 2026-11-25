@@ -30,7 +30,17 @@ func feed_animal(index: int) -> void:
 func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -> void:
 	for a in animals:
 		if a["fed_today"]:
-			var prod_id: String = "prod_egg" if a["type"] == "chicken" else "prod_milk"
-			InventoryManager.add_item(prod_id, 1)
+			var prod_id: String = "prod_egg"
+			match a.get("type", "chicken"):
+				"cow":
+					prod_id = "prod_milk"
+				"spirit_fox":
+					prod_id = "prod_mana_dew"
+				"slime":
+					prod_id = "prod_slime_jelly"
+			var fr: int = a.get("friendship", 0)
+			var quality: int = 2 if fr >= 500 else (1 if fr >= 200 else 0)
+			if not InventoryManager.add_item(prod_id, 1, quality):
+				EventBus.toast_requested.emit("Tas penuh! Hasil ternak tidak muat.")
 		a["fed_today"] = false
 		a["petted_today"] = false

@@ -3,20 +3,22 @@ extends CanvasLayer
 @onready var panel: PanelContainer = $Panel
 @onready var list_container: VBoxContainer = $Panel/VBox/Scroll/List
 
-var shop_items: Array[String] = ["seed_parsnip", "seed_strawberry", "seed_melon", "seed_pumpkin"]
+var shop_items: Array[String] = ["seed_parsnip", "seed_strawberry", "seed_melon", "seed_pumpkin", "seed_moonberry", "seed_glowshroom"]
+var _was_paused_before: bool = false
 
 func _ready() -> void:
 	panel.visible = false
 	EventBus.shop_requested.connect(_on_shop_requested)
 
 func _on_shop_requested(_shop_id: String) -> void:
+	_was_paused_before = TimeManager.is_paused
 	_rebuild_list()
 	panel.visible = true
 	TimeManager.is_paused = true
 
 func close_shop() -> void:
 	panel.visible = false
-	TimeManager.is_paused = false
+	TimeManager.is_paused = _was_paused_before
 
 func _rebuild_list() -> void:
 	for child in list_container.get_children():
@@ -25,13 +27,142 @@ func _rebuild_list() -> void:
 	for item_id in shop_items:
 		var item_def := GameData.get_item(item_id)
 		var price: int = item_def.get("buy_price", 0)
+		var season_tag: String = ""
+		if item_id.begins_with("seed_"):
+			for cid in GameData.crops.keys():
+				if GameData.crops[cid].get("seed_item_id", "") == item_id:
+					var ok: bool = TimeManager.get_season() in GameData.crops[cid].get("seasons", [])
+					season_tag = " [Musim ini]" if ok else " [Beda musim]"
+					break
+		var row := HBoxContainer.new()
 		var btn := Button.new()
-		btn.text = "%s - %dg" % [item_def.get("name", item_id), price]
-		btn.pressed.connect(func(): _buy_item(item_id, price))
-		list_container.add_child(btn)
+		btn.text = "%s%s - %dg" % [item_def.get("name", item_id), season_tag, price]
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func(): _buy_item(item_id, price, 1))
+		row.add_child(btn)
+		var btn5 := Button.new()
+		btn5.text = "x5 (%dg)" % (price * 5)
+		btn5.pressed.connect(func(): _buy_item(item_id, price, 5))
+		row.add_child(btn5)
+		list_container.add_child(row)
 
-func _buy_item(item_id: String, price: int) -> void:
-	if InventoryManager.gold >= price:
-		if InventoryManager.add_item(item_id, 1):
-			InventoryManager.add_gold(-price)
-			AudioManager.play_sfx_named("coin")
+	if not InventoryManager.get_meta("watering_lv2", false):
+		var upg_btn := Button.new()
+		upg_btn.text = "Upgrade Penyiram Lv.2 (3 petak) - 150g"
+		upg_btn.pressed.connect(func(): _try_buy_upgrade("watering_lv2", 150))
+		list_container.add_child(upg_btn)
+
+	if not InventoryManager.get_meta("hoe_lv2", false):
+		var hoe_btn := Button.new()
+		hoe_btn.text = "Upgrade Cangkul Lv.2 (3 petak) - 200g"
+		hoe_btn.pressed.connect(func(): _try_buy_upgrade("hoe_lv2", 200))
+		list_container.add_child(hoe_btn)
+
+	if not InventoryManager.get_meta("bag_lv2", false):
+		var bag_btn := Button.new()
+		bag_btn.text = "Upgrade Tas (+12 Slot) - 250g"
+		bag_btn.pressed.connect(func():
+			_try_buy_upgrade("bag_lv2", 250, func():
+				for _k in range(12):
+					InventoryManager.slots.append({})
+				EventBus.inventory_updated.emit()))
+		list_container.add_child(bag_btn)
+
+	if not InventoryManager.get_meta("coop_lv2", false):
+		var coop_btn := Button.new()
+		coop_btn.text = "Perluas Kandang Lv.2 - 300g"
+		coop_btn.pressed.connect(func(): _try_buy_upgrade("coop_lv2", 300))
+		list_container.add_child(coop_btn)
+
+	if not InventoryManager.get_meta("pickaxe_lv2", false):
+		var pick_btn := Button.new()
+		pick_btn.text = "Upgrade Beliung Lv.2 (Tambang++) - 250g"
+		pick_btn.pressed.connect(func(): _try_buy_upgrade("pickaxe_lv2", 250))
+		list_container.add_child(pick_btn)
+
+	if not InventoryManager.get_meta("rod_lv2", false):
+		var rod_btn := Button.new()
+		rod_btn.text = "Upgrade Joran Lv.2 (Pancing++) - 250g"
+		rod_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv2", 250))
+		list_container.add_child(rod_btn)
+
+	if not InventoryManager.get_meta("wisp_helper", false):
+		var wisp_btn := Button.new()
+		wisp_btn.text = "Panggil Roh Wisp (Siram Otomatis) - 400g"
+		wisp_btn.pressed.connect(func(): _try_buy_upgrade("wisp_helper", 400))
+		list_container.add_child(wisp_btn)
+
+	var animal_mgr := get_tree().current_scene.get_node_or_null("AnimalManager")
+	if animal_mgr:
+		var max_animals: int = 6 if InventoryManager.get_meta("coop_lv2", false) else 2
+		var cur_count: int = animal_mgr.animals.size()
+		var can_buy_animal: bool = cur_count < max_animals
+		var chicken_btn := Button.new()
+		chicken_btn.text = "Beli Ayam (%d/%d) - 150g" % [cur_count, max_animals]
+		chicken_btn.disabled = not can_buy_animal
+		chicken_btn.pressed.connect(func():
+			if InventoryManager.gold >= 150 and animal_mgr.animals.size() < max_animals:
+				InventoryManager.add_gold(-150)
+				animal_mgr.add_animal("chicken", "Ayam-%d" % (animal_mgr.animals.size() + 1))
+				AudioManager.play_sfx_named("quest_complete")
+				_rebuild_list())
+		list_container.add_child(chicken_btn)
+
+		var cow_btn := Button.new()
+		cow_btn.text = "Beli Sapi (%d/%d) - 300g" % [cur_count, max_animals]
+		cow_btn.disabled = not can_buy_animal
+		cow_btn.pressed.connect(func():
+			if InventoryManager.gold >= 300 and animal_mgr.animals.size() < max_animals:
+				InventoryManager.add_gold(-300)
+				animal_mgr.add_animal("cow", "Sapi-%d" % (animal_mgr.animals.size() + 1))
+				AudioManager.play_sfx_named("quest_complete")
+				_rebuild_list())
+		list_container.add_child(cow_btn)
+
+		var fox_btn := Button.new()
+		fox_btn.text = "Beli Rubah Roh (%d/%d) - 350g" % [cur_count, max_animals]
+		fox_btn.disabled = not can_buy_animal
+		fox_btn.pressed.connect(func():
+			if InventoryManager.gold >= 350 and animal_mgr.animals.size() < max_animals:
+				InventoryManager.add_gold(-350)
+				animal_mgr.add_animal("spirit_fox", "Rubah-%d" % (animal_mgr.animals.size() + 1))
+				AudioManager.play_sfx_named("quest_complete")
+				_rebuild_list())
+		list_container.add_child(fox_btn)
+
+		var slime_btn := Button.new()
+		slime_btn.text = "Beli Slime Jinak (%d/%d) - 220g" % [cur_count, max_animals]
+		slime_btn.disabled = not can_buy_animal
+		slime_btn.pressed.connect(func():
+			if InventoryManager.gold >= 220 and animal_mgr.animals.size() < max_animals:
+				InventoryManager.add_gold(-220)
+				animal_mgr.add_animal("slime", "Slime-%d" % (animal_mgr.animals.size() + 1))
+				AudioManager.play_sfx_named("quest_complete")
+				_rebuild_list())
+		list_container.add_child(slime_btn)
+
+func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callable()) -> void:
+	if InventoryManager.gold < cost:
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Emas tidak cukup!")
+		return
+	InventoryManager.add_gold(-cost)
+	InventoryManager.set_meta(meta_key, true)
+	if on_success.is_valid():
+		on_success.call()
+	AudioManager.play_sfx_named("quest_complete")
+	_rebuild_list()
+
+func _buy_item(item_id: String, price: int, qty: int = 1) -> void:
+	var total_cost: int = price * qty
+	if InventoryManager.gold < total_cost:
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Emas tidak cukup!")
+		return
+	if InventoryManager.add_item(item_id, qty):
+		InventoryManager.add_gold(-total_cost)
+		AudioManager.play_sfx_named("coin")
+		var item_name: String = GameData.get_item(item_id).get("name", item_id)
+		EventBus.toast_requested.emit("Beli: %s x%d" % [item_name, qty])
+	else:
+		EventBus.toast_requested.emit("Tas penuh!")
