@@ -129,5 +129,14 @@
       { "item_id": "ore_gold", "qty": 3 },
       { "item_id": "res_wood", "qty": 2 }
     ]
+  },
+  {
+    "id": "recipe_slime_mana_dew",
+    "output_item_id": "prod_mana_dew",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_slime_jelly", "qty": 2 },
+      { "item_id": "res_wood", "qty": 1 }
+    ]
   }
 ]

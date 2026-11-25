@@ -48,15 +48,25 @@ func _rebuild_list() -> void:
 
 	if not InventoryManager.get_meta("watering_lv2", false):
 		var upg_btn := Button.new()
-		upg_btn.text = "Upgrade Penyiram Lv.2 (3 petak) - 150g"
+		upg_btn.text = "Upgrade Penyiram Lv.2 (3 petak) - 150g + 2x Copper Bar"
 		upg_btn.pressed.connect(func(): _try_buy_upgrade("watering_lv2", 150, Callable(), "bar_copper", 2))
 		list_container.add_child(upg_btn)
+	elif not InventoryManager.get_meta("watering_lv3", false):
+		var upg3_btn := Button.new()
+		upg3_btn.text = "Upgrade Penyiram Lv.3 (Hemat Stamina) - 400g + 2x Iron Bar"
+		upg3_btn.pressed.connect(func(): _try_buy_upgrade("watering_lv3", 400, Callable(), "bar_iron", 2))
+		list_container.add_child(upg3_btn)
 
 	if not InventoryManager.get_meta("hoe_lv2", false):
 		var hoe_btn := Button.new()
-		hoe_btn.text = "Upgrade Cangkul Lv.2 (3 petak) - 200g"
+		hoe_btn.text = "Upgrade Cangkul Lv.2 (3 petak) - 200g + 2x Copper Bar"
 		hoe_btn.pressed.connect(func(): _try_buy_upgrade("hoe_lv2", 200, Callable(), "bar_copper", 2))
 		list_container.add_child(hoe_btn)
+	elif not InventoryManager.get_meta("hoe_lv3", false):
+		var hoe3_btn := Button.new()
+		hoe3_btn.text = "Upgrade Cangkul Lv.3 (Hemat Stamina) - 450g + 2x Iron Bar"
+		hoe3_btn.pressed.connect(func(): _try_buy_upgrade("hoe_lv3", 450, Callable(), "bar_iron", 2))
+		list_container.add_child(hoe3_btn)
 
 	if not InventoryManager.get_meta("bag_lv2", false):
 		var bag_btn := Button.new()
@@ -76,15 +86,25 @@ func _rebuild_list() -> void:
 
 	if not InventoryManager.get_meta("pickaxe_lv2", false):
 		var pick_btn := Button.new()
-		pick_btn.text = "Upgrade Beliung Lv.2 (Tambang++) - 250g"
+		pick_btn.text = "Upgrade Beliung Lv.2 (Tambang++) - 250g + 2x Copper Bar"
 		pick_btn.pressed.connect(func(): _try_buy_upgrade("pickaxe_lv2", 250, Callable(), "bar_copper", 2))
 		list_container.add_child(pick_btn)
+	elif not InventoryManager.get_meta("pickaxe_lv3", false):
+		var pick3_btn := Button.new()
+		pick3_btn.text = "Upgrade Beliung Lv.3 (Tambang+++) - 450g + 2x Gold Bar"
+		pick3_btn.pressed.connect(func(): _try_buy_upgrade("pickaxe_lv3", 450, Callable(), "bar_gold", 2))
+		list_container.add_child(pick3_btn)
 
 	if not InventoryManager.get_meta("rod_lv2", false):
 		var rod_btn := Button.new()
-		rod_btn.text = "Upgrade Joran Lv.2 (Pancing++) - 250g"
+		rod_btn.text = "Upgrade Joran Lv.2 (Pancing++) - 250g + 2x Copper Bar"
 		rod_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv2", 250, Callable(), "bar_copper", 2))
 		list_container.add_child(rod_btn)
+	elif not InventoryManager.get_meta("rod_lv3", false):
+		var rod3_btn := Button.new()
+		rod3_btn.text = "Upgrade Joran Lv.3 (Pancing+++) - 450g + 2x Gold Bar"
+		rod3_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv3", 450, Callable(), "bar_gold", 2))
+		list_container.add_child(rod3_btn)
 
 	var main_node := get_tree().current_scene
 	var animal_mgr := main_node.get_node_or_null("AnimalManager") if main_node else null
@@ -189,7 +209,9 @@ func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callab
 	_rebuild_list()
 
 func _buy_item(item_id: String, price: int, qty: int = 1) -> void:
-	var total_cost: int = price * qty
+	var is_fest: bool = TimeManager.get_today_festival() != ""
+	var unit_price: int = int(round(price * 0.8)) if is_fest else price
+	var total_cost: int = unit_price * qty
 	if InventoryManager.gold < total_cost:
 		AudioManager.play_tone(220.0, 0.1)
 		EventBus.toast_requested.emit("Emas tidak cukup!")

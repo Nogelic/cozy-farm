@@ -55,3 +55,6 @@ func _reset_joystick() -> void:
 func set_action_label(text: String) -> void:
 	if action_btn and action_btn.text != text:
 		action_btn.text = text
+		action_btn.modulate = Color(1.0, 0.92, 0.55)
+		var tw := create_tween()
+		tw.tween_property(action_btn, "modulate", Color.WHITE, 0.2)
