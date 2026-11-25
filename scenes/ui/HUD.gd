@@ -27,14 +27,9 @@ var _stamina_bar: ProgressBar
 var _stamina_label: Label
 var _mana_bar: ProgressBar
 var _mana_label: Label
-var _toast_label: Label
-var _toast_tween: Tween
 var _minimap_panel: PanelContainer
 var _quest_label: Label
-var _quest_progress: int = 0
-const QUEST_TARGET: int = 2
-const QUEST_REWARD: int = 50
-var _quest_done: bool = false
+var _quest_toast: Node
 
 func _ready() -> void:
 	_apply_style()
@@ -179,25 +174,13 @@ func _setup_hud_extras() -> void:
 	_mana_label.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
 	add_child(_mana_label)
 
-	_toast_label = Label.new()
-	_toast_label.position = Vector2(180, 82)
-	_toast_label.visible = false
-	_toast_label.add_theme_font_size_override("font_size", 12)
-	_toast_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45))
-	add_child(_toast_label)
+	_quest_toast = load("res://scenes/ui/HUDQuestToast.gd").new()
+	add_child(_quest_toast)
+	_quest_toast.setup(self, _quest_label)
 
 func _show_toast(msg: String) -> void:
-	if _toast_label == null:
-		return
-	if _toast_tween and _toast_tween.is_valid():
-		_toast_tween.kill()
-	_toast_label.text = msg
-	_toast_label.modulate.a = 1.0
-	_toast_label.visible = true
-	_toast_tween = create_tween()
-	_toast_tween.tween_interval(1.6)
-	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, 0.4)
-	_toast_tween.tween_callback(func(): _toast_label.visible = false)
+	if _quest_toast:
+		_quest_toast.show_toast(msg)
 
 func _on_stamina_changed(current: int, max_val: int) -> void:
 	if _stamina_bar:
@@ -218,31 +201,12 @@ func _update_mana_bar() -> void:
 		_mana_label.text = "✦ %d/%d" % [InventoryManager.mana, InventoryManager.max_mana]
 
 func _on_day_started(_y: int, _s: String, _d: int, _w: String) -> void:
-	_quest_progress = 0
-	_quest_done = false
-	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
-	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
-	_update_quest_text()
+	if _quest_toast:
+		_quest_toast.on_day_started()
 
 func _on_item_shipped(_item_id: String, qty: int, _val: int) -> void:
-	if _quest_done:
-		return
-	_quest_progress = mini(_quest_progress + qty, QUEST_TARGET)
-	if _quest_progress >= QUEST_TARGET:
-		_quest_done = true
-		InventoryManager.add_gold(QUEST_REWARD)
-		AudioManager.play_sfx_named("quest_complete")
-	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
-	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
-	_update_quest_text()
-
-func _update_quest_text() -> void:
-	if _quest_label == null:
-		return
-	if _quest_done:
-		_quest_label.text = "Quest Harian: Selesai! (+%dg)" % QUEST_REWARD
-	else:
-		_quest_label.text = "Quest: Kirim %d/%d hasil (+%dg)" % [_quest_progress, QUEST_TARGET, QUEST_REWARD]
+	if _quest_toast:
+		_quest_toast.on_item_shipped(qty)
 
 func _setup_bag_panel() -> void:
 	_bag_panel = load("res://scenes/ui/panels/BagPanel.gd").new()

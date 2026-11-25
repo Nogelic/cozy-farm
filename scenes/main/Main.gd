@@ -79,6 +79,8 @@ func _get_save_extra() -> Dictionary:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
+		if what == NOTIFICATION_APPLICATION_PAUSED:
+			EventBus.toast_requested.emit("Auto-save tersimpan")
 
 func _on_action_pressed() -> void:
 	InteractionHandler.handle_action_pressed(self)

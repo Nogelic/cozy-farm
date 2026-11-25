@@ -81,3 +81,16 @@ func test_interaction_handler_context_labels() -> void:
 	dummy_main.add_child(bed)
 	assert_eq(handler.get_context_action_label(dummy_main), "Tidur")
 	dummy_main.free()
+
+func test_inventory_full_bag_returns_false() -> void:
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = { "item_id": "crop_parsnip", "qty": 99, "quality": 0 }
+	assert_false(InventoryManager.add_item("ore_copper", 1), "Adding new item to full bag must return false")
+
+func test_save_manager_roundtrip_slot_99() -> void:
+	InventoryManager.gold = 777
+	assert_true(SaveManager.save_game(99))
+	InventoryManager.gold = 0
+	assert_true(SaveManager.load_game(99))
+	assert_eq(InventoryManager.gold, 777)

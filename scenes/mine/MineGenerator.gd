@@ -20,11 +20,13 @@ func generate_floor(floor_num: int) -> Dictionary:
 
 func _roll_node(floor_num: int) -> Dictionary:
 	var r: float = randf()
-	if floor_num >= 25 and r < 0.18:
+	if floor_num >= 10 and r < 0.12:
+		return { "type": "slime", "hp": 2 }
+	elif floor_num >= 25 and r < 0.25:
 		return { "type": "gold", "hp": 4 }
-	elif floor_num >= 10 and r < 0.25:
+	elif floor_num >= 10 and r < 0.35:
 		return { "type": "iron", "hp": 3 }
-	elif r < 0.30:
+	elif r < 0.35:
 		return { "type": "copper", "hp": 2 }
 	return { "type": "rock", "hp": 1 }
 
@@ -51,6 +53,8 @@ func mine_from_layout(layout: Dictionary, floor_num: int) -> Dictionary:
 	layout.erase(k)
 	var item_id: String = "res_stone"
 	match node.get("type", "rock"):
+		"slime":
+			item_id = "prod_slime_jelly"
 		"copper":
 			item_id = "ore_copper"
 		"iron":

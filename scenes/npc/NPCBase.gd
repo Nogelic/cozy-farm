@@ -29,7 +29,9 @@ func _physics_process(_delta: float) -> void:
 		move_and_slide()
 
 func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> void:
-	var sched: Array = npc_def.get("schedules", {}).get("default", [])
+	var schedules: Dictionary = npc_def.get("schedules", {})
+	var sched_key: String = "rainy" if TimeManager.weather_today == "rainy" and schedules.has("rainy") else "default"
+	var sched: Array = schedules.get(sched_key, [])
 	for entry in sched:
 		if entry.get("minute", -1) == minute:
 			target_pos = Vector2(entry.get("x", 0) * 16, entry.get("y", 0) * 16)
@@ -68,11 +70,16 @@ func interact() -> void:
 
 	FriendshipManager.talk_to_npc(npc_id)
 	var hearts: int = FriendshipManager.get_hearts(npc_id)
+	var fest: String = TimeManager.get_today_festival()
 	var greeting: String = "Halo! Semoga panenmu hari ini melimpah, ya!"
-	if hearts >= 8:
+	if fest != "":
+		greeting = "Selamat %s! Senang sekali merayakan hari ini bersamamu." % fest
+	elif hearts >= 8:
 		greeting = "Kamu sudah seperti keluarga di desa ini. Terima kasih selalu menjaga ladang & warga!"
 	elif hearts >= 5:
 		greeting = "Aku selalu menantikan obrolan kita! Rahasia kecil: ikan legendaris muncul saat hujan dengan pancing Lv2."
+	elif TimeManager.weather_today == "rainy":
+		greeting = "Hujan turun deras hari ini, cocok untuk memancing atau menambang!"
 	elif hearts >= 2:
 		greeting = "Senang melihatmu lagi, sahabat! Ini sedikit tips: masak hasil panenmu untuk stamina ekstra!"
 	EventBus.dialog_requested.emit(npc_id, [

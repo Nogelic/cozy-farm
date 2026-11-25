@@ -49,13 +49,13 @@ func _rebuild_list() -> void:
 	if not InventoryManager.get_meta("watering_lv2", false):
 		var upg_btn := Button.new()
 		upg_btn.text = "Upgrade Penyiram Lv.2 (3 petak) - 150g"
-		upg_btn.pressed.connect(func(): _try_buy_upgrade("watering_lv2", 150))
+		upg_btn.pressed.connect(func(): _try_buy_upgrade("watering_lv2", 150, Callable(), "bar_copper", 2))
 		list_container.add_child(upg_btn)
 
 	if not InventoryManager.get_meta("hoe_lv2", false):
 		var hoe_btn := Button.new()
 		hoe_btn.text = "Upgrade Cangkul Lv.2 (3 petak) - 200g"
-		hoe_btn.pressed.connect(func(): _try_buy_upgrade("hoe_lv2", 200))
+		hoe_btn.pressed.connect(func(): _try_buy_upgrade("hoe_lv2", 200, Callable(), "bar_copper", 2))
 		list_container.add_child(hoe_btn)
 
 	if not InventoryManager.get_meta("bag_lv2", false):
@@ -77,13 +77,13 @@ func _rebuild_list() -> void:
 	if not InventoryManager.get_meta("pickaxe_lv2", false):
 		var pick_btn := Button.new()
 		pick_btn.text = "Upgrade Beliung Lv.2 (Tambang++) - 250g"
-		pick_btn.pressed.connect(func(): _try_buy_upgrade("pickaxe_lv2", 250))
+		pick_btn.pressed.connect(func(): _try_buy_upgrade("pickaxe_lv2", 250, Callable(), "bar_copper", 2))
 		list_container.add_child(pick_btn)
 
 	if not InventoryManager.get_meta("rod_lv2", false):
 		var rod_btn := Button.new()
 		rod_btn.text = "Upgrade Joran Lv.2 (Pancing++) - 250g"
-		rod_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv2", 250))
+		rod_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv2", 250, Callable(), "bar_copper", 2))
 		list_container.add_child(rod_btn)
 
 	var main_node := get_tree().current_scene
@@ -169,11 +169,18 @@ func _rebuild_list() -> void:
 				_rebuild_list())
 		list_container.add_child(slime_btn)
 
-func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callable()) -> void:
+func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callable(), req_item: String = "", req_qty: int = 0) -> void:
 	if InventoryManager.gold < cost:
 		AudioManager.play_tone(220.0, 0.1)
 		EventBus.toast_requested.emit("Emas tidak cukup!")
 		return
+	if req_item != "" and req_qty > 0:
+		if InventoryManager.count_item(req_item) < req_qty:
+			var item_name: String = GameData.get_item(req_item).get("name", req_item)
+			AudioManager.play_tone(220.0, 0.1)
+			EventBus.toast_requested.emit("Butuh %dx %s!" % [req_qty, item_name])
+			return
+		InventoryManager.remove_item(req_item, req_qty)
 	InventoryManager.add_gold(-cost)
 	InventoryManager.set_meta(meta_key, true)
 	if on_success.is_valid():
