@@ -8,10 +8,8 @@ extends CanvasLayer
 var _mute_btn: Button
 var _bag_btn: Button
 var _bag_panel: PanelContainer
-var _bag_list: VBoxContainer
 var _craft_btn: Button
 var _craft_panel: PanelContainer
-var _craft_list: VBoxContainer
 var _catalog_btn: Button
 var _catalog_panel: PanelContainer
 var _rain_btn: Button
@@ -39,7 +37,6 @@ var _quest_progress: int = 0
 const QUEST_TARGET: int = 2
 const QUEST_REWARD: int = 50
 var _quest_done: bool = false
-var _craft_filter: String = "all"
 
 func _ready() -> void:
 	_apply_style()
@@ -244,23 +241,8 @@ func _update_quest_text() -> void:
 		_quest_label.text = "Quest: Kirim %d/%d hasil (+%dg)" % [_quest_progress, QUEST_TARGET, QUEST_REWARD]
 
 func _setup_bag_panel() -> void:
-	_bag_panel = PanelContainer.new()
-	_bag_panel.visible = false
-	_bag_panel.position = Vector2(180, 54)
-	_bag_panel.custom_minimum_size = Vector2(280, 210)
-	var wrapper := VBoxContainer.new()
-	var close_btn := Button.new()
-	close_btn.text = "Tutup Tas (X)"
-	close_btn.pressed.connect(func():
-		_bag_panel.visible = false
-		_sync_pause_state())
-	wrapper.add_child(close_btn)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(260, 175)
-	_bag_list = VBoxContainer.new()
-	scroll.add_child(_bag_list)
-	wrapper.add_child(scroll)
-	_bag_panel.add_child(wrapper)
+	_bag_panel = load("res://scenes/ui/panels/BagPanel.gd").new()
+	_bag_panel.closed.connect(_sync_pause_state)
 	add_child(_bag_panel)
 
 func _sync_pause_state() -> void:
@@ -283,7 +265,7 @@ func _toggle_bag() -> void:
 	_close_all_panels()
 	_bag_panel.visible = show
 	if _bag_panel.visible:
-		_rebuild_bag()
+		_bag_panel.rebuild()
 	_sync_pause_state()
 
 func _cast_rain_chant() -> void:
@@ -438,51 +420,6 @@ func _rebuild_tree() -> void:
 		empty_lbl.text = "(Bawa hasil panen/ikan/masakan untuk dipersembahkan)"
 		_tree_list.add_child(empty_lbl)
 
-func _rebuild_bag() -> void:
-	for c in _bag_list.get_children():
-		c.queue_free()
-	var title := Label.new()
-	title.text = "Isi Tas (Klik untuk jual 1)"
-	_bag_list.add_child(title)
-	for i in range(InventoryManager.slots.size()):
-		var slot: Dictionary = InventoryManager.slots[i]
-		var item_id: String = slot.get("item_id", "")
-		var qty: int = slot.get("qty", slot.get("quantity", 0))
-		if item_id == "" or qty <= 0:
-			continue
-		var item_def := GameData.get_item(item_id)
-		var q: int = slot.get("quality", 0)
-		var q_tag: String = " ★★" if q == 2 else (" ★" if q == 1 else "")
-		var base_price: int = item_def.get("sell_price", 0)
-		var mult: float = 1.5 if q == 2 else (1.25 if q == 1 else 1.0)
-		var sell_price: int = int(floor(base_price * mult))
-		var btn := Button.new()
-		if item_id.begins_with("tool_") or sell_price <= 0:
-			btn.text = "%s%s x%d" % [item_def.get("name", item_id), q_tag, qty]
-			btn.disabled = true
-			_bag_list.add_child(btn)
-		else:
-			var row := HBoxContainer.new()
-			if item_def.get("edible", false):
-				var eat_btn := Button.new()
-				var energy: int = item_def.get("energy_restore", 0)
-				eat_btn.text = "Makan %s%s (+%d⚡)" % [item_def.get("name", item_id), q_tag, energy]
-				var e_idx := i
-				eat_btn.pressed.connect(func():
-					if InventoryManager.eat_item_at(e_idx):
-						AudioManager.play_tone(540.0, 0.08, 0.15)
-						_rebuild_bag())
-				row.add_child(eat_btn)
-			btn.text = "Jual %s%s x%d (+%dg)" % [item_def.get("name", item_id), q_tag, qty, sell_price]
-			var idx := i
-			btn.pressed.connect(func():
-				if InventoryManager.remove_item_at(idx, 1):
-					InventoryManager.add_gold(sell_price)
-					AudioManager.play_sfx_named("coin")
-					_rebuild_bag())
-			row.add_child(btn)
-			_bag_list.add_child(row)
-
 func _setup_minimap() -> void:
 	_minimap_panel = PanelContainer.new()
 	_minimap_panel.position = Vector2(560, 44)
@@ -507,23 +444,8 @@ func _process(_delta: float) -> void:
 		_player_dot.position = Vector2(nx * 60.0, ny * 46.0)
 
 func _setup_craft_panel() -> void:
-	_craft_panel = PanelContainer.new()
-	_craft_panel.visible = false
-	_craft_panel.position = Vector2(150, 54)
-	_craft_panel.custom_minimum_size = Vector2(340, 220)
-	var wrapper := VBoxContainer.new()
-	var close_btn := Button.new()
-	close_btn.text = "Tutup Masak/Craft (X)"
-	close_btn.pressed.connect(func():
-		_craft_panel.visible = false
-		_sync_pause_state())
-	wrapper.add_child(close_btn)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(320, 185)
-	_craft_list = VBoxContainer.new()
-	scroll.add_child(_craft_list)
-	wrapper.add_child(scroll)
-	_craft_panel.add_child(wrapper)
+	_craft_panel = load("res://scenes/ui/panels/CraftPanel.gd").new()
+	_craft_panel.closed.connect(_sync_pause_state)
 	add_child(_craft_panel)
 
 func _toggle_craft() -> void:
@@ -532,7 +454,7 @@ func _toggle_craft() -> void:
 	_close_all_panels()
 	_craft_panel.visible = show
 	if _craft_panel.visible:
-		_rebuild_craft()
+		_craft_panel.rebuild()
 	_sync_pause_state()
 
 func _setup_catalog_panel() -> void:
@@ -548,49 +470,6 @@ func _toggle_catalog() -> void:
 	if _catalog_panel.visible:
 		_catalog_panel.rebuild()
 	_sync_pause_state()
-
-func _rebuild_craft() -> void:
-	for c in _craft_list.get_children():
-		c.queue_free()
-	var title := Label.new()
-	title.text = "Masak & Craft (Klik untuk buat)"
-	_craft_list.add_child(title)
-	var tabs := HBoxContainer.new()
-	for tab_info in [["Semua", "all"], ["Masakan", "food"], ["Alat", "craft"]]:
-		var tbtn := Button.new()
-		tbtn.text = tab_info[0]
-		tbtn.disabled = (_craft_filter == tab_info[1])
-		var f_key: String = tab_info[1]
-		tbtn.pressed.connect(func():
-			_craft_filter = f_key
-			_rebuild_craft())
-		tabs.add_child(tbtn)
-	_craft_list.add_child(tabs)
-	var crafter := preload("res://scenes/ui/CraftingSystem.gd").new()
-	for recipe in GameData.recipes:
-		var out_id: String = recipe.get("output_item_id", "")
-		if _craft_filter == "food" and not out_id.begins_with("food_"):
-			continue
-		if _craft_filter == "craft" and out_id.begins_with("food_"):
-			continue
-		var out_def := GameData.get_item(out_id)
-		var ing_parts: Array[String] = []
-		for ing in recipe.get("ingredients", []):
-			var ing_def := GameData.get_item(ing["item_id"])
-			ing_parts.append("%s x%d" % [ing_def.get("name", ing["item_id"]), ing["qty"]])
-		var btn := Button.new()
-		var can_make: bool = crafter.can_craft(recipe)
-		btn.text = "%s (%s)" % [out_def.get("name", out_id), ", ".join(ing_parts)]
-		btn.disabled = not can_make
-		var r: Dictionary = recipe
-		btn.pressed.connect(func():
-			var c_node := preload("res://scenes/ui/CraftingSystem.gd").new()
-			if c_node.craft(r):
-				AudioManager.play_sfx_named("quest_complete")
-				_rebuild_craft()
-			c_node.free())
-		_craft_list.add_child(btn)
-	crafter.free()
 
 func _setup_sleep_recap_ui() -> void:
 	_sleep_fade = ColorRect.new()
