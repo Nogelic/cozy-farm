@@ -204,52 +204,15 @@ func _on_action_pressed() -> void:
 	farm_tiles.queue_redraw()
 
 func _setup_weather_particles() -> void:
-	_weather_particles = CPUParticles2D.new()
-	_weather_particles.name = "WeatherParticles"
-	_weather_particles.amount = 60
-	_weather_particles.lifetime = 1.2
-	_weather_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_weather_particles.emission_rect_extents = Vector2(240, 20)
-	_weather_particles.position = Vector2(0, -140)
-	_weather_particles.emitting = false
+	_weather_particles = load("res://scenes/main/WeatherParticles.gd").new()
 	if player:
 		player.add_child(_weather_particles)
 	else:
 		add_child(_weather_particles)
 
 func _update_weather_particles(weather: String) -> void:
-	if not _weather_particles:
-		return
-	match weather:
-		"rain", "storm":
-			_weather_particles.direction = Vector2(-0.2, 1.0)
-			_weather_particles.spread = 5.0
-			_weather_particles.initial_velocity_min = 180.0
-			_weather_particles.initial_velocity_max = 260.0
-			_weather_particles.scale_amount_min = 1.5
-			_weather_particles.scale_amount_max = 2.0
-			_weather_particles.color = Color(0.6, 0.8, 1.0, 0.7)
-			_weather_particles.emitting = true
-		"snow":
-			_weather_particles.direction = Vector2(0.1, 1.0)
-			_weather_particles.spread = 25.0
-			_weather_particles.initial_velocity_min = 40.0
-			_weather_particles.initial_velocity_max = 75.0
-			_weather_particles.scale_amount_min = 2.0
-			_weather_particles.scale_amount_max = 3.5
-			_weather_particles.color = Color(0.95, 0.98, 1.0, 0.85)
-			_weather_particles.emitting = true
-		"windy":
-			_weather_particles.direction = Vector2(1.0, 0.25)
-			_weather_particles.spread = 15.0
-			_weather_particles.initial_velocity_min = 90.0
-			_weather_particles.initial_velocity_max = 150.0
-			_weather_particles.scale_amount_min = 2.0
-			_weather_particles.scale_amount_max = 3.0
-			_weather_particles.color = Color(0.9, 0.6, 0.3, 0.8)
-			_weather_particles.emitting = true
-		_:
-			_weather_particles.emitting = false
+	if _weather_particles:
+		_weather_particles.apply_weather(weather)
 
 func _on_stamina_changed(cur: int, _max_val: int) -> void:
 	if cur > 0 and cur <= 20 and not _low_stamina_warned:
