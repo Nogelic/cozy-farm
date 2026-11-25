@@ -12,6 +12,7 @@ var _craft_btn: Button
 var _craft_panel: PanelContainer
 var _catalog_btn: Button
 var _catalog_panel: PanelContainer
+var _magic_chants: Node
 var _rain_btn: Button
 var _bloom_btn: Button
 var _return_btn: Button
@@ -266,80 +267,20 @@ func _toggle_bag() -> void:
 	_sync_pause_state()
 
 func _cast_rain_chant() -> void:
-	if TimeManager.is_paused:
-		return
-	if not InventoryManager.consume_mana(20):
-		AudioManager.play_tone(220.0, 0.1)
-		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 20)" % [InventoryManager.mana, InventoryManager.max_mana])
-		return
-	var scene := get_tree().current_scene
-	var player := scene.get_node_or_null("Player")
-	var farm_tiles := scene.get_node_or_null("FarmTileManager")
-	if not player or not farm_tiles:
-		return
-	var center: Vector2i = player.get_target_grid_pos()
-	var count: int = 0
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
-			var k := "%d,%d" % [center.x + dx, center.y + dy]
-			if farm_tiles.tiles.has(k):
-				var t: Dictionary = farm_tiles.tiles[k]
-				if typeof(t) == TYPE_DICTIONARY and t.get("tilled", false):
-					t["watered"] = true
-					count += 1
-	farm_tiles.queue_redraw()
-	_update_mana_bar()
-	AudioManager.play_sfx_named("water")
-	EventBus.toast_requested.emit("Mantra Hujan! %d petak tersiram (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])
+	_ensure_magic_chants().cast_rain_chant()
 
 func _cast_bloom_song() -> void:
-	if TimeManager.is_paused:
-		return
-	if not InventoryManager.consume_mana(30):
-		AudioManager.play_tone(220.0, 0.1)
-		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 30)" % [InventoryManager.mana, InventoryManager.max_mana])
-		return
-	var scene := get_tree().current_scene
-	var player := scene.get_node_or_null("Player")
-	var farm_tiles := scene.get_node_or_null("FarmTileManager")
-	if not player or not farm_tiles:
-		return
-	var center: Vector2i = player.get_target_grid_pos()
-	var count: int = 0
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
-			var k := "%d,%d" % [center.x + dx, center.y + dy]
-			if farm_tiles.tiles.has(k):
-				var t: Dictionary = farm_tiles.tiles[k]
-				if typeof(t) == TYPE_DICTIONARY and t.get("crop_id", "") != "" and not t.get("withered", false) and not t.get("ready", false):
-					t["days_grown"] = int(t.get("days_grown", 0)) + 1
-					var crop_def := GameData.get_crop(t["crop_id"])
-					if t["days_grown"] >= crop_def.get("total_days", 4):
-						t["ready"] = true
-					count += 1
-	farm_tiles.queue_redraw()
-	_update_mana_bar()
-	AudioManager.play_sfx_named("plant")
-	EventBus.toast_requested.emit("Bloom Song! %d tanaman tumbuh lebih cepat (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])
+	_ensure_magic_chants().cast_bloom_song()
 
 func _cast_forest_return() -> void:
-	if TimeManager.is_paused:
-		return
-	if not InventoryManager.consume_mana(15):
-		AudioManager.play_tone(220.0, 0.1)
-		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 15)" % [InventoryManager.mana, InventoryManager.max_mana])
-		return
-	var scene := get_tree().current_scene
-	var player := scene.get_node_or_null("Player")
-	if not player:
-		return
-	var bed_spot := scene.get_node_or_null("BedSpot")
-	if bed_spot:
-		player.global_position = bed_spot.global_position + Vector2(0, 20)
-	else:
-		player.global_position = Vector2(160, 120)
-	AudioManager.play_sfx_named("ui_click")
-	EventBus.toast_requested.emit("Forest Return! Kembali ke rumah (Mana: %d/%d)" % [InventoryManager.mana, InventoryManager.max_mana])
+	_ensure_magic_chants().cast_forest_return()
+
+func _ensure_magic_chants() -> Node:
+	if _magic_chants == null:
+		_magic_chants = load("res://scenes/ui/MagicChants.gd").new()
+		_magic_chants.mana_changed.connect(_update_mana_bar)
+		add_child(_magic_chants)
+	return _magic_chants
 
 func _setup_tree_panel() -> void:
 	_tree_panel = load("res://scenes/ui/panels/TreePanel.gd").new()
