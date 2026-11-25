@@ -39,7 +39,8 @@ func interact() -> void:
 	var npc_name: String = npc_def.get("name", npc_id)
 	var active: Dictionary = InventoryManager.get_active_item()
 	var item_id: String = active.get("item_id", "")
-	if item_id != "" and not item_id.begins_with("tool_"):
+	var is_giftable: bool = item_id != "" and not item_id.begins_with("tool_") and not item_id.begins_with("seed_") and not item_id.begins_with("sprinkler")
+	if is_giftable:
 		if FriendshipManager.give_gift(npc_id, item_id, npc_def):
 			InventoryManager.remove_item_at(InventoryManager.active_slot, 1)
 			AudioManager.play_sfx_named("quest_complete")
@@ -67,7 +68,13 @@ func interact() -> void:
 
 	FriendshipManager.talk_to_npc(npc_id)
 	var hearts: int = FriendshipManager.get_hearts(npc_id)
-	var greeting: String = "Senang melihatmu lagi, sahabat! Ini sedikit tips: masak hasil panenmu untuk stamina ekstra!" if hearts >= 2 else "Halo! Semoga panenmu hari ini melimpah, ya!"
+	var greeting: String = "Halo! Semoga panenmu hari ini melimpah, ya!"
+	if hearts >= 8:
+		greeting = "Kamu sudah seperti keluarga di desa ini. Terima kasih selalu menjaga ladang & warga!"
+	elif hearts >= 5:
+		greeting = "Aku selalu menantikan obrolan kita! Rahasia kecil: ikan legendaris muncul saat hujan dengan pancing Lv2."
+	elif hearts >= 2:
+		greeting = "Senang melihatmu lagi, sahabat! Ini sedikit tips: masak hasil panenmu untuk stamina ekstra!"
 	EventBus.dialog_requested.emit(npc_id, [
 		greeting,
 		"(%s — %d Hati)" % [npc_name, hearts]

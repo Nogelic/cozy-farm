@@ -41,3 +41,21 @@ func mine_at_floor(floor_num: int) -> Dictionary:
 		item_id = "ore_copper"
 	var found_ladder: bool = randf() < 0.35
 	return { "item_id": item_id, "found_ladder": found_ladder }
+
+func mine_from_layout(layout: Dictionary, floor_num: int) -> Dictionary:
+	if layout.is_empty():
+		return mine_at_floor(floor_num)
+	var keys := layout.keys()
+	var k: String = keys[randi() % keys.size()]
+	var node: Dictionary = layout[k]
+	layout.erase(k)
+	var item_id: String = "res_stone"
+	match node.get("type", "rock"):
+		"copper":
+			item_id = "ore_copper"
+		"iron":
+			item_id = "ore_iron"
+		"gold":
+			item_id = "ore_gold"
+	var found_ladder: bool = layout.is_empty() or randf() < 0.35
+	return { "item_id": item_id, "found_ladder": found_ladder }

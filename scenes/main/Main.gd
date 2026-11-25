@@ -18,8 +18,9 @@ const INTERACT_RANGE: float = 28.0
 var _weather_particles: CPUParticles2D
 var npc_bima: CharacterBody2D
 var current_mine_floor: int = 1
+var max_mine_floor: int = 1
 var _cached_mine_floor: int = -1
-var _cached_floor_size: int = 0
+var _cached_floor_layout: Dictionary = {}
 var _low_stamina_warned: bool = false
 var _midnight_warned: bool = false
 @onready var touch_controls: CanvasLayer = get_node_or_null("TouchControls")
@@ -56,6 +57,7 @@ func _ready() -> void:
 				if typeof(a) == TYPE_DICTIONARY:
 					animal_manager.animals.append(a)
 		current_mine_floor = int(saved.get("mine_floor", 1))
+		max_mine_floor = maxi(current_mine_floor, int(saved.get("max_mine_floor", 1)))
 
 func _process(_delta: float) -> void:
 	if player and farm_tiles:
@@ -84,7 +86,8 @@ func _get_context_action_label() -> String:
 func _get_save_extra() -> Dictionary:
 	return {
 		"animals": animal_manager.animals if animal_manager else [],
-		"mine_floor": current_mine_floor
+		"mine_floor": current_mine_floor,
+		"max_mine_floor": max_mine_floor
 	}
 
 func _notification(what: int) -> void:
@@ -118,6 +121,9 @@ func _on_action_pressed() -> void:
 			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 		elif fishing_logic:
 			var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0)
+			var buff: Dictionary = InventoryManager.get_meta("active_buff", {})
+			if buff.get("type", "") == "fishing":
+				bonus_bar += float(buff.get("value", 16.0))
 			var fish_id: String = fishing_logic.pick_fish_for_conditions(TimeManager.get_season(), TimeManager.weather_today)
 			fishing_logic.start_minigame(fish_id, bonus_bar)
 		return
@@ -154,21 +160,22 @@ func _on_action_pressed() -> void:
 		if not InventoryManager.consume_stamina(mine_cost):
 			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 		elif mine_generator:
-			if _cached_mine_floor != current_mine_floor or _cached_floor_size <= 0:
+			if _cached_mine_floor != current_mine_floor or _cached_floor_layout.is_empty():
 				_cached_mine_floor = current_mine_floor
-				_cached_floor_size = mine_generator.generate_floor(current_mine_floor).size()
-			var mine_res: Dictionary = mine_generator.mine_at_floor(current_mine_floor)
+				_cached_floor_layout = mine_generator.generate_floor(current_mine_floor)
+			var mine_res: Dictionary = mine_generator.mine_from_layout(_cached_floor_layout, current_mine_floor)
 			var got_item: String = mine_res["item_id"]
 			var qty: int = 2 if (using_pickaxe or pick_lv2) else 1
 			if not InventoryManager.add_item(got_item, qty):
 				EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
 				return
-			_cached_floor_size = maxi(0, _cached_floor_size - 1)
 			AudioManager.play_sfx_named("till")
 			var item_def := GameData.get_item(got_item)
-			var msg := "Lantai %d (%d batu tersisa): dapat %s x%d!" % [current_mine_floor, _cached_floor_size, item_def.get("name", got_item), qty]
+			var msg := "Lantai %d (%d batu tersisa): dapat %s x%d!" % [current_mine_floor, _cached_floor_layout.size(), item_def.get("name", got_item), qty]
 			if mine_res["found_ladder"]:
 				current_mine_floor += 1
+				max_mine_floor = maxi(max_mine_floor, current_mine_floor)
+				_cached_floor_layout.clear()
 				msg += " Menemukan tangga ke lantai %d!" % current_mine_floor
 			EventBus.dialog_requested.emit("Tambang", [msg])
 		return

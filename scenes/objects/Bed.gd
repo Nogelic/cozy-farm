@@ -25,11 +25,6 @@ func _process_sleep(passed_out: bool) -> void:
 		InventoryManager.restore_full_stamina()
 	TimeManager.advance_day(passed_out)
 
-	var farm := get_node_or_null(farm_tile_manager_path)
-	var tiles_data: Dictionary = farm.tiles if farm else {}
-	var main_node := get_tree().current_scene
-	var extra: Dictionary = main_node._get_save_extra() if main_node and main_node.has_method("_get_save_extra") else {}
-	SaveManager.save_game(tiles_data, [], extra)
 	EventBus.sleep_recap_ready.emit(recap["total"], recap["items"])
 	if passed_out:
 		EventBus.toast_requested.emit("Pingsan kemalaman! Biaya klinik dipotong & stamina 50%.")

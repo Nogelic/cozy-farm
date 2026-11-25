@@ -86,6 +86,34 @@ func _rebuild_list() -> void:
 		rod_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv2", 250))
 		list_container.add_child(rod_btn)
 
+	var main_node := get_tree().current_scene
+	var animal_mgr := main_node.get_node_or_null("AnimalManager") if main_node else null
+	if animal_mgr:
+		var max_animals: int = 8 if InventoryManager.get_meta("coop_lv2", false) else 4
+		var cur_count: int = animal_mgr.animals.size()
+		for a_def in [
+			{ "type": "chicken", "label": "Beli Ayam", "price": 120 },
+			{ "type": "cow", "label": "Beli Sapi", "price": 250 },
+			{ "type": "spirit_fox", "label": "Beli Spirit Fox", "price": 400 },
+			{ "type": "slime", "label": "Beli Slime", "price": 320 }
+		]:
+			var abtn := Button.new()
+			abtn.text = "%s (%d/%d) - %dg" % [a_def["label"], cur_count, max_animals, a_def["price"]]
+			abtn.disabled = cur_count >= max_animals
+			abtn.pressed.connect(func():
+				if animal_mgr.animals.size() >= max_animals:
+					EventBus.toast_requested.emit("Kandang penuh! Upgrade Kandang Lv.2.")
+					return
+				if InventoryManager.gold < int(a_def["price"]):
+					EventBus.toast_requested.emit("Gold tidak cukup!")
+					return
+				InventoryManager.add_gold(-int(a_def["price"]))
+				animal_mgr.add_animal(a_def["type"], "%s #%d" % [a_def["type"].capitalize(), animal_mgr.animals.size() + 1])
+				AudioManager.play_sfx_named("quest_complete")
+				EventBus.toast_requested.emit("%s ditambahkan ke kandang!" % a_def["label"])
+				_rebuild_list())
+			list_container.add_child(abtn)
+
 	if not InventoryManager.get_meta("wisp_helper", false):
 		var wisp_btn := Button.new()
 		wisp_btn.text = "Panggil Roh Wisp (Siram Otomatis) - 400g"

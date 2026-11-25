@@ -22,11 +22,14 @@ func _count_item(item_id: String) -> int:
 
 func _consume_item(item_id: String, qty: int) -> void:
 	var remaining: int = qty
-	for i in range(InventoryManager.slots.size()):
-		if InventoryManager.slots[i].get("item_id", "") == item_id:
-			var slot_qty: int = InventoryManager.slots[i].get("quantity", InventoryManager.slots[i].get("qty", 0))
-			var take: int = mini(remaining, slot_qty)
-			InventoryManager.remove_item_at(i, take)
-			remaining -= take
-			if remaining <= 0:
-				return
+	# Consume lowest quality first so starred ingredients are preserved
+	for q in range(3):
+		for i in range(InventoryManager.slots.size()):
+			var slot := InventoryManager.slots[i]
+			if slot.get("item_id", "") == item_id and int(slot.get("quality", 0)) == q:
+				var slot_qty: int = slot.get("quantity", slot.get("qty", 0))
+				var take: int = mini(remaining, slot_qty)
+				InventoryManager.remove_item_at(i, take)
+				remaining -= take
+				if remaining <= 0:
+					return

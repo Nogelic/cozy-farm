@@ -33,3 +33,13 @@ func test_farm_sprinkler_waters_3x3() -> void:
 	ft._on_day_started(1, "spring", 2, "sunny")
 	assert_true(ft.tiles["6,6"]["watered"])
 	ft.free()
+
+func test_mine_generator_layout_and_save_slots() -> void:
+	var mine_script := load("res://scenes/mine/MineGenerator.gd")
+	var mine = mine_script.new()
+	var layout: Dictionary = mine.generate_floor(10)
+	assert_true(layout.size() >= 12)
+	var res: Dictionary = mine.mine_from_layout(layout, 10)
+	assert_true(res.has("item_id") and res.has("found_ladder"))
+	mine.free()
+	assert_eq(SaveManager.get_save_path(2), "user://saves/slot_2.json")

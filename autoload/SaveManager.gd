@@ -4,8 +4,16 @@ const SAVE_DIR: String = "user://saves/"
 const SAVE_PATH: String = "user://saves/slot_1.json"
 const TMP_PATH: String = "user://saves/slot_1.tmp"
 
-func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dictionary = {}) -> bool:
+func get_save_path(slot_index: int = 1) -> String:
+	return "%sslot_%d.json" % [SAVE_DIR, clampi(slot_index, 1, 3)]
+
+func get_tmp_path(slot_index: int = 1) -> String:
+	return "%sslot_%d.tmp" % [SAVE_DIR, clampi(slot_index, 1, 3)]
+
+func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dictionary = {}, slot_index: int = 1) -> bool:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var save_path := get_save_path(slot_index)
+	var tmp_path := get_tmp_path(slot_index)
 	var data: Dictionary = {
 		"schema_version": 2,
 		"meta": {
@@ -44,11 +52,12 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		"friendship": FriendshipManager.relations,
 		"animals": extra.get("animals", []),
 		"mine_floor": extra.get("mine_floor", 1),
+		"max_mine_floor": extra.get("max_mine_floor", 1),
 		"farm_tiles": farm_tiles,
 		"shipping_bin": shipping_bin
 	}
 
-	var file := FileAccess.open(TMP_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if file == null:
 		push_error("SaveManager: Failed to open tmp file")
 		return false
@@ -56,16 +65,17 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 	file.flush()
 	file.close()
 
-	var err := DirAccess.rename_absolute(TMP_PATH, SAVE_PATH)
+	var err := DirAccess.rename_absolute(tmp_path, save_path)
 	if err != OK:
 		push_error("SaveManager: Atomic rename failed: %d" % err)
 		return false
 	return true
 
-func load_game() -> Dictionary:
-	if not FileAccess.file_exists(SAVE_PATH):
+func load_game(slot_index: int = 1) -> Dictionary:
+	var save_path := get_save_path(slot_index)
+	if not FileAccess.file_exists(save_path):
 		return {}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
 		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
@@ -123,4 +133,26 @@ func load_game() -> Dictionary:
 	EventBus.inventory_updated.emit()
 	EventBus.gold_changed.emit(InventoryManager.gold, 0)
 	EventBus.stamina_changed.emit(InventoryManager.stamina, InventoryManager.max_stamina)
+	EventBus.mana_changed.emit(InventoryManager.mana, InventoryManager.max_mana)
 	return parsed
+
+func get_slot_summary(slot_index: int) -> Dictionary:
+	var path := get_save_path(slot_index)
+	if not FileAccess.file_exists(path):
+		return { "exists": false, "slot": slot_index }
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return { "exists": false, "slot": slot_index }
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return { "exists": false, "slot": slot_index }
+	var clock: Dictionary = parsed.get("clock", {})
+	var p: Dictionary = parsed.get("player", {})
+	return {
+		"exists": true,
+		"slot": slot_index,
+		"year": int(clock.get("year", 1)),
+		"season": str(clock.get("season", "spring")),
+		"day": int(clock.get("day", 1)),
+		"gold": int(p.get("gold", 0))
+	}
