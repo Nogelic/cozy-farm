@@ -6,6 +6,7 @@ const MAX_GIFTS_PER_WEEK: int = 2
 
 # npc_id -> { points: int, talked_today: bool, gifts_this_week: int }
 var relations: Dictionary = {}
+var weekly_quests: Dictionary = {}
 
 func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
@@ -54,3 +55,41 @@ func _on_day_started(_year: int, _season: String, day: int, _weather: String) ->
 		relations[npc_id]["talked_today"] = false
 		if is_sunday:
 			relations[npc_id]["gifts_this_week"] = 0
+	if is_sunday:
+		weekly_quests.clear()
+
+func get_weekly_quest(npc_id: String, season: String = "") -> Dictionary:
+	if weekly_quests.has(npc_id):
+		return weekly_quests[npc_id]
+	var s: String = season.to_lower() if season != "" else TimeManager.get_season().to_lower()
+	var q: Dictionary = { "item_id": "crop_parsnip", "qty": 2, "gold": 120, "points": 100, "completed": false }
+	if npc_id == "npc_bima":
+		match s:
+			"spring": q = { "item_id": "ore_copper", "qty": 3, "gold": 100, "points": 100, "completed": false }
+			"summer": q = { "item_id": "fish_tuna", "qty": 1, "gold": 160, "points": 120, "completed": false }
+			"fall": q = { "item_id": "ore_iron", "qty": 3, "gold": 150, "points": 120, "completed": false }
+			"winter": q = { "item_id": "fish_ice_perch", "qty": 1, "gold": 180, "points": 150, "completed": false }
+	else:
+		match s:
+			"spring": q = { "item_id": "crop_parsnip", "qty": 2, "gold": 120, "points": 100, "completed": false }
+			"summer": q = { "item_id": "crop_melon", "qty": 1, "gold": 180, "points": 120, "completed": false }
+			"fall": q = { "item_id": "crop_pumpkin", "qty": 1, "gold": 220, "points": 120, "completed": false }
+			"winter": q = { "item_id": "crop_glowshroom", "qty": 2, "gold": 240, "points": 150, "completed": false }
+	weekly_quests[npc_id] = q
+	return q
+
+func try_complete_weekly_quest(npc_id: String) -> bool:
+	var q: Dictionary = get_weekly_quest(npc_id)
+	if q.get("completed", false):
+		return false
+	var active: Dictionary = InventoryManager.get_active_item()
+	if active.get("item_id", "") != q.get("item_id", "") or int(active.get("qty", 0)) < int(q.get("qty", 1)):
+		return false
+	if InventoryManager.remove_item_at(InventoryManager.active_slot, int(q.get("qty", 1))):
+		q["completed"] = true
+		InventoryManager.add_gold(int(q.get("gold", 0)))
+		var rel := _ensure_npc(npc_id)
+		rel["points"] = clampi(rel["points"] + int(q.get("points", 0)), 0, MAX_POINTS)
+		EventBus.toast_requested.emit("Quest selesai! +%dG & +%d Friendship" % [int(q.get("gold", 0)), int(q.get("points", 0))])
+		return true
+	return false

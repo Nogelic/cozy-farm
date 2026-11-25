@@ -51,3 +51,18 @@ func test_batch4_items_and_buff_expiration() -> void:
 	InventoryManager.set_meta("active_buff", {"type": "speed", "label": "+Speed"})
 	EventBus.day_started.emit(2, "spring", 1)
 	assert_true(not InventoryManager.has_meta("active_buff"), "active_buff should expire on day_started")
+
+func test_weekly_npc_quest() -> void:
+	var q: Dictionary = FriendshipManager.get_weekly_quest("npc_aria", "spring")
+	assert_eq(q.get("item_id", ""), "crop_parsnip")
+	assert_eq(bool(q.get("completed", true)), false)
+	InventoryManager.add_item("crop_parsnip", 2)
+	for i in range(InventoryManager.slots.size()):
+		if InventoryManager.slots[i].get("item_id", "") == "crop_parsnip":
+			InventoryManager.set_active_slot(i)
+			break
+	var gold_before: int = InventoryManager.gold
+	assert_true(FriendshipManager.try_complete_weekly_quest("npc_aria"))
+	assert_true(InventoryManager.gold > gold_before)
+	EventBus.day_started.emit(1, "spring", 7, "sunny")
+	assert_true(FriendshipManager.weekly_quests.is_empty())
