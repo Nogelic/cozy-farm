@@ -6,7 +6,16 @@ var animals: Array[Dictionary] = []
 func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
 
-func add_animal(animal_type: String, animal_name: String) -> void:
+func get_max_animals() -> int:
+	return 8 if InventoryManager.get_meta("coop_lv2", false) else 4
+
+func can_add_animal() -> bool:
+	return animals.size() < get_max_animals()
+
+func add_animal(animal_type: String, animal_name: String) -> bool:
+	if not can_add_animal():
+		EventBus.toast_requested.emit("Kandang penuh! Maks %d ternak." % get_max_animals())
+		return false
 	animals.append({
 		"id": "%s_%d" % [animal_type, animals.size() + 1],
 		"type": animal_type,
@@ -15,6 +24,7 @@ func add_animal(animal_type: String, animal_name: String) -> void:
 		"petted_today": false,
 		"friendship": 0
 	})
+	return true
 
 func pet_animal(index: int) -> void:
 	if index < 0 or index >= animals.size():

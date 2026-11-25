@@ -15,6 +15,13 @@ func _ready() -> void:
 	title.text = "Simpan / Muat Slot (1-3)"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
+	var mute_btn := Button.new()
+	mute_btn.text = "Suara: Off" if AudioManager.muted else "Suara: On"
+	mute_btn.pressed.connect(func():
+		AudioManager.set_muted(not AudioManager.muted)
+		mute_btn.text = "Suara: Off" if AudioManager.muted else "Suara: On"
+	)
+	header.add_child(mute_btn)
 	var close_btn := Button.new()
 	close_btn.text = "Tutup"
 	close_btn.pressed.connect(func():
