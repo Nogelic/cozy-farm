@@ -66,3 +66,18 @@ func test_weekly_npc_quest() -> void:
 	assert_true(InventoryManager.gold > gold_before)
 	EventBus.day_started.emit(1, "spring", 7, "sunny")
 	assert_true(FriendshipManager.weekly_quests.is_empty())
+
+func test_interaction_handler_context_labels() -> void:
+	var handler := load("res://scenes/main/InteractionHandler.gd")
+	var dummy_main := Node2D.new()
+	var p := Node2D.new()
+	p.position = Vector2.ZERO
+	dummy_main.set("player", p)
+	dummy_main.add_child(p)
+	assert_eq(handler.get_context_action_label(dummy_main), "Pakai")
+	var bed := Node2D.new()
+	bed.position = Vector2(10, 0)
+	dummy_main.set("bed", bed)
+	dummy_main.add_child(bed)
+	assert_eq(handler.get_context_action_label(dummy_main), "Tidur")
+	dummy_main.free()
