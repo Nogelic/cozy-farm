@@ -14,7 +14,6 @@ var _craft_panel: PanelContainer
 var _craft_list: VBoxContainer
 var _catalog_btn: Button
 var _catalog_panel: PanelContainer
-var _catalog_list: VBoxContainer
 var _rain_btn: Button
 var _bloom_btn: Button
 var _return_btn: Button
@@ -537,23 +536,8 @@ func _toggle_craft() -> void:
 	_sync_pause_state()
 
 func _setup_catalog_panel() -> void:
-	_catalog_panel = PanelContainer.new()
-	_catalog_panel.visible = false
-	_catalog_panel.position = Vector2(160, 54)
-	_catalog_panel.custom_minimum_size = Vector2(320, 220)
-	var wrapper := VBoxContainer.new()
-	var close_btn := Button.new()
-	close_btn.text = "Tutup Koleksi (X)"
-	close_btn.pressed.connect(func():
-		_catalog_panel.visible = false
-		_sync_pause_state())
-	wrapper.add_child(close_btn)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(300, 185)
-	_catalog_list = VBoxContainer.new()
-	scroll.add_child(_catalog_list)
-	wrapper.add_child(scroll)
-	_catalog_panel.add_child(wrapper)
+	_catalog_panel = load("res://scenes/ui/panels/CatalogPanel.gd").new()
+	_catalog_panel.closed.connect(_sync_pause_state)
 	add_child(_catalog_panel)
 
 func _toggle_catalog() -> void:
@@ -562,23 +546,8 @@ func _toggle_catalog() -> void:
 	_close_all_panels()
 	_catalog_panel.visible = show
 	if _catalog_panel.visible:
-		_rebuild_catalog()
+		_catalog_panel.rebuild()
 	_sync_pause_state()
-
-func _rebuild_catalog() -> void:
-	for c in _catalog_list.get_children():
-		c.queue_free()
-	var total: int = GameData.items.size()
-	var found: int = InventoryManager.discovered_items.size()
-	var title := Label.new()
-	title.text = "Koleksi Item (%d / %d)" % [found, total]
-	_catalog_list.add_child(title)
-	for item_id in GameData.items.keys():
-		var item_def: Dictionary = GameData.items[item_id]
-		var known: bool = InventoryManager.discovered_items.has(item_id)
-		var lbl := Label.new()
-		lbl.text = ("[✓] %s" % item_def.get("name", item_id)) if known else "[ ] ???"
-		_catalog_list.add_child(lbl)
 
 func _rebuild_craft() -> void:
 	for c in _craft_list.get_children():
