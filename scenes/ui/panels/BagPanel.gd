@@ -9,13 +9,20 @@ func _ready() -> void:
 	position = Vector2(180, 54)
 	custom_minimum_size = Vector2(280, 210)
 	var wrapper := VBoxContainer.new()
+	var top_row := HBoxContainer.new()
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Tas (X)"
+	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_btn.pressed.connect(func():
 		visible = false
 		closed.emit()
 	)
-	wrapper.add_child(close_btn)
+	top_row.add_child(close_btn)
+	var sort_btn := Button.new()
+	sort_btn.text = "Rapikan"
+	sort_btn.pressed.connect(_sort_inventory)
+	top_row.add_child(sort_btn)
+	wrapper.add_child(top_row)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(260, 175)
 	_list = VBoxContainer.new()
@@ -67,3 +74,32 @@ func rebuild() -> void:
 					rebuild())
 			row.add_child(btn)
 			_list.add_child(row)
+
+func _sort_inventory() -> void:
+	var merged: Array[Dictionary] = []
+	for slot in InventoryManager.slots:
+		if slot.is_empty():
+			continue
+		var item_id: String = str(slot.get("item_id", ""))
+		var qty: int = int(slot.get("qty", slot.get("quantity", 0)))
+		var q: int = int(slot.get("quality", 0))
+		if item_id == "" or qty <= 0:
+			continue
+		var stack_max: int = int(GameData.get_item(item_id).get("stack_max", 99))
+		for m in merged:
+			if m["item_id"] == item_id and m["quality"] == q and m["qty"] < stack_max:
+				var add: int = mini(stack_max - m["qty"], qty)
+				m["qty"] += add
+				qty -= add
+				if qty <= 0:
+					break
+		while qty > 0:
+			var chunk: int = mini(stack_max, qty)
+			merged.append({ "item_id": item_id, "qty": chunk, "quality": q })
+			qty -= chunk
+	for i in range(InventoryManager.slots.size()):
+		InventoryManager.slots[i] = merged[i] if i < merged.size() else {}
+	AudioManager.play_sfx_named("ui_click")
+	EventBus.inventory_updated.emit()
+	EventBus.toast_requested.emit("Tas dirapikan!")
+	rebuild()

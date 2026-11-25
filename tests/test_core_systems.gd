@@ -113,3 +113,23 @@ func test_new_elixir_and_pie_items() -> void:
 	assert_false(GameData.get_item("food_moonberry_pie").is_empty())
 	assert_false(GameData.get_item("food_slime_candy").is_empty())
 	assert_eq(int(GameData.get_item("food_mana_elixir").get("mana_restore", 0)), 80)
+
+func test_festival_flags_save_roundtrip_and_slime_bonus() -> void:
+	InventoryManager.set_meta("fest_gift_1_spring_13", true)
+	InventoryManager.set_meta("fest_contest_1_spring_13", true)
+	assert_true(SaveManager.save_game({}, [], {}, 98))
+	InventoryManager.set_meta("fest_gift_1_spring_13", false)
+	InventoryManager.set_meta("fest_contest_1_spring_13", false)
+	assert_false(SaveManager.load_game(98).is_empty())
+	assert_true(InventoryManager.get_meta("fest_gift_1_spring_13", false))
+	assert_true(InventoryManager.get_meta("fest_contest_1_spring_13", false))
+
+	var am_script := load("res://scenes/farm/AnimalManager.gd")
+	var am = am_script.new()
+	am.add_animal("slime", "Slimey")
+	am.animals[0]["friendship"] = 200
+	am.animals[0]["fed_today"] = true
+	InventoryManager.stamina = 100
+	am._on_day_started(1, "spring", 2, "sunny")
+	assert_eq(InventoryManager.stamina, 110)
+	am.free()

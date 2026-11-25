@@ -29,6 +29,7 @@ func feed_animal(index: int) -> void:
 
 func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -> void:
 	var fox_mana_bonus: int = 0
+	var slime_stamina_bonus: int = 0
 	for a in animals:
 		if a["fed_today"]:
 			var prod_id: String = "prod_egg"
@@ -41,6 +42,8 @@ func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -
 						fox_mana_bonus += 15
 				"slime":
 					prod_id = "prod_slime_jelly"
+					if int(a.get("friendship", 0)) >= 200:
+						slime_stamina_bonus += 10
 			var fr: int = a.get("friendship", 0)
 			var quality: int = 2 if fr >= 500 else (1 if fr >= 200 else 0)
 			if not InventoryManager.add_item(prod_id, 1, quality):
@@ -50,3 +53,6 @@ func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -
 	if fox_mana_bonus > 0:
 		InventoryManager.restore_mana(fox_mana_bonus)
 		EventBus.toast_requested.emit("Spirit Fox memberi +%d Mana pagi!" % fox_mana_bonus)
+	if slime_stamina_bonus > 0:
+		InventoryManager.restore_stamina(slime_stamina_bonus)
+		EventBus.toast_requested.emit("Slime memberi +%d Stamina pagi!" % slime_stamina_bonus)

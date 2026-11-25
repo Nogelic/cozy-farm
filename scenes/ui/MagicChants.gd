@@ -78,3 +78,36 @@ func cast_forest_return() -> void:
 	mana_changed.emit()
 	AudioManager.play_sfx_named("ui_click")
 	EventBus.toast_requested.emit("Forest Return! Kembali ke rumah (Mana: %d/%d)" % [InventoryManager.mana, InventoryManager.max_mana])
+
+func cast_harvest_song() -> void:
+	if TimeManager.is_paused:
+		return
+	if not InventoryManager.consume_mana(15):
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 15)" % [InventoryManager.mana, InventoryManager.max_mana])
+		return
+	var scene := get_tree().current_scene
+	var player := scene.get_node_or_null("Player")
+	var farm_tiles := scene.get_node_or_null("FarmTileManager")
+	if not player or not farm_tiles:
+		return
+	var center: Vector2i = player.get_target_grid_pos()
+	var count: int = 0
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var k := "%d,%d" % [center.x + dx, center.y + dy]
+			if farm_tiles.tiles.has(k):
+				var t: Dictionary = farm_tiles.tiles[k]
+				if typeof(t) == TYPE_DICTIONARY and t.get("ready", false) and t.get("crop_id", "") != "":
+					var crop_def := GameData.get_crop(t["crop_id"])
+					var out_id: String = str(crop_def.get("harvest_item_id", "crop_parsnip"))
+					if InventoryManager.add_item(out_id, 1):
+						t["crop_id"] = ""
+						t["days_grown"] = 0
+						t["ready"] = false
+						t["withered"] = false
+						count += 1
+	farm_tiles.queue_redraw()
+	mana_changed.emit()
+	AudioManager.play_sfx_named("harvest")
+	EventBus.toast_requested.emit("Lagu Panen! %d tanaman dipanen (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])

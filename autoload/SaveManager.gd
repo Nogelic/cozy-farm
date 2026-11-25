@@ -14,7 +14,31 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	var save_path := get_save_path(slot_index)
 	var tmp_path := get_tmp_path(slot_index)
-	var data: Dictionary = {
+	var upgrades_dict: Dictionary = {
+		"watering_lv2": InventoryManager.get_meta("watering_lv2", false),
+		"watering_lv3": InventoryManager.get_meta("watering_lv3", false),
+		"hoe_lv2": InventoryManager.get_meta("hoe_lv2", false),
+		"hoe_lv3": InventoryManager.get_meta("hoe_lv3", false),
+		"bag_lv2": InventoryManager.get_meta("bag_lv2", false),
+		"coop_lv2": InventoryManager.get_meta("coop_lv2", false),
+		"pickaxe_lv2": InventoryManager.get_meta("pickaxe_lv2", false),
+		"pickaxe_lv3": InventoryManager.get_meta("pickaxe_lv3", false),
+		"rod_lv2": InventoryManager.get_meta("rod_lv2", false),
+		"rod_lv3": InventoryManager.get_meta("rod_lv3", false),
+		"wisp_helper": InventoryManager.get_meta("wisp_helper", false),
+		"ancient_tree_xp": InventoryManager.get_meta("ancient_tree_xp", 0),
+		"ancient_tree_level": InventoryManager.get_meta("ancient_tree_level", 0),
+		"quest_progress": InventoryManager.get_meta("quest_progress", 0),
+		"quest_done": InventoryManager.get_meta("quest_done", false),
+		"catalog_claimed_25": InventoryManager.get_meta("catalog_claimed_25", false),
+		"catalog_claimed_50": InventoryManager.get_meta("catalog_claimed_50", false),
+		"catalog_claimed_75": InventoryManager.get_meta("catalog_claimed_75", false),
+		"catalog_claimed_100": InventoryManager.get_meta("catalog_claimed_100", false)
+	}
+	for mk in InventoryManager.get_meta_list():
+		var mks := str(mk)
+		if mks.begins_with("fest_gift_") or mks.begins_with("fest_contest_"):
+			upgrades_dict[mks] = InventoryManager.get_meta(mk, false)
 		"schema_version": 2,
 		"meta": {
 			"last_saved_unix": Time.get_unix_time_from_system()
