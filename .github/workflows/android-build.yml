@@ -55,6 +55,9 @@ jobs:
       - name: Import Godot project
         run: godot --headless --import
 
+      - name: Run Headless Tests
+        run: godot --headless --script tests/test_core_systems.gd
+
       - name: Configure Godot Android Editor Settings
         run: |
           SETTINGS_FILE="$HOME/.config/godot/editor_settings-4.3.tres"

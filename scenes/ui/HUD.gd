@@ -21,6 +21,11 @@ var _return_btn: Button
 var _tree_btn: Button
 var _tree_panel: PanelContainer
 var _tree_list: VBoxContainer
+var _save_btn: Button
+var _save_panel: PanelContainer
+var _save_list: VBoxContainer
+var _elevator_panel: PanelContainer
+var _elevator_list: VBoxContainer
 var _sleep_fade: ColorRect
 var _recap_panel: PanelContainer
 var _recap_list: VBoxContainer
@@ -127,10 +132,18 @@ func _setup_hud_extras() -> void:
 	_tree_btn.pressed.connect(_toggle_tree)
 	top_bar.add_child(_tree_btn)
 
+	_save_btn = Button.new()
+	_save_btn.text = "Save"
+	_save_btn.custom_minimum_size = Vector2(46, 24)
+	_save_btn.pressed.connect(_toggle_save)
+	top_bar.add_child(_save_btn)
+
 	_setup_bag_panel()
 	_setup_craft_panel()
 	_setup_catalog_panel()
 	_setup_tree_panel()
+	_setup_save_panel()
+	_setup_elevator_panel()
 	_setup_sleep_recap_ui()
 	_setup_minimap()
 
@@ -254,7 +267,7 @@ func _setup_bag_panel() -> void:
 	add_child(_bag_panel)
 
 func _sync_pause_state() -> void:
-	TimeManager.is_paused = _bag_panel.visible or _craft_panel.visible or _catalog_panel.visible or (_tree_panel != null and _tree_panel.visible) or (_recap_panel != null and _recap_panel.visible)
+	TimeManager.is_paused = _bag_panel.visible or _craft_panel.visible or _catalog_panel.visible or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible)
 
 func _close_all_panels() -> void:
 	_bag_panel.visible = false
@@ -262,6 +275,10 @@ func _close_all_panels() -> void:
 	_catalog_panel.visible = false
 	if _tree_panel:
 		_tree_panel.visible = false
+	if _save_panel:
+		_save_panel.visible = false
+	if _elevator_panel:
+		_elevator_panel.visible = false
 
 func _toggle_bag() -> void:
 	AudioManager.play_sfx_named("ui_click")
@@ -660,4 +677,113 @@ func _on_sleep_recap_ready(total_gold: int, items: Array) -> void:
 	total_lbl.text = "Total Pendapatan: +%dg" % total_gold
 	_recap_list.add_child(total_lbl)
 	_recap_panel.visible = true
+	_sync_pause_state()
+
+func _setup_save_panel() -> void:
+	_save_panel = PanelContainer.new()
+	_save_panel.visible = false
+	_save_panel.position = Vector2(130, 56)
+	_save_panel.custom_minimum_size = Vector2(360, 210)
+	var wrapper := VBoxContainer.new()
+	var header := HBoxContainer.new()
+	var title := Label.new()
+	title.text = "Simpan / Muat Slot (1-3)"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close_btn := Button.new()
+	close_btn.text = "Tutup"
+	close_btn.pressed.connect(_toggle_save)
+	header.add_child(close_btn)
+	wrapper.add_child(header)
+	_save_list = VBoxContainer.new()
+	wrapper.add_child(_save_list)
+	_save_panel.add_child(wrapper)
+	add_child(_save_panel)
+
+func _toggle_save() -> void:
+	AudioManager.play_sfx_named("ui_click")
+	var show: bool = not _save_panel.visible
+	_close_all_panels()
+	_save_panel.visible = show
+	if _save_panel.visible:
+		_rebuild_save_panel()
+	_sync_pause_state()
+
+func _rebuild_save_panel() -> void:
+	for c in _save_list.get_children():
+		c.queue_free()
+	for slot in [1, 2, 3]:
+		var row := HBoxContainer.new()
+		var info: Dictionary = SaveManager.get_slot_summary(slot)
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if info.get("exists", false):
+			lbl.text = "Slot %d: Th %d %s Hr %d (%dG)" % [slot, int(info.get("year", 1)), str(info.get("season", "spring")), int(info.get("day", 1)), int(info.get("gold", 0))]
+		else:
+			lbl.text = "Slot %d: Kosong" % slot
+		row.add_child(lbl)
+		var save_btn := Button.new()
+		save_btn.text = "Simpan"
+		save_btn.pressed.connect(func():
+			SaveManager.save_game(slot)
+			_rebuild_save_panel()
+		)
+		row.add_child(save_btn)
+		var load_btn := Button.new()
+		load_btn.text = "Muat"
+		load_btn.disabled = not info.get("exists", false)
+		load_btn.pressed.connect(func():
+			if SaveManager.load_game(slot):
+				_close_all_panels()
+				_sync_pause_state()
+		)
+		row.add_child(load_btn)
+		_save_list.add_child(row)
+
+func _setup_elevator_panel() -> void:
+	_elevator_panel = PanelContainer.new()
+	_elevator_panel.visible = false
+	_elevator_panel.position = Vector2(180, 70)
+	_elevator_panel.custom_minimum_size = Vector2(260, 190)
+	var wrapper := VBoxContainer.new()
+	var header := HBoxContainer.new()
+	var title := Label.new()
+	title.text = "Elevator Tambang"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close_btn := Button.new()
+	close_btn.text = "Tutup"
+	close_btn.pressed.connect(func():
+		_elevator_panel.visible = false
+		_sync_pause_state()
+	)
+	header.add_child(close_btn)
+	wrapper.add_child(header)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(240, 140)
+	_elevator_list = VBoxContainer.new()
+	scroll.add_child(_elevator_list)
+	wrapper.add_child(scroll)
+	_elevator_panel.add_child(wrapper)
+	add_child(_elevator_panel)
+
+func show_mine_elevator(max_floor: int, current_floor: int, on_select: Callable) -> void:
+	_close_all_panels()
+	for c in _elevator_list.get_children():
+		c.queue_free()
+	var floors: Array[int] = [1]
+	var f: int = 5
+	while f <= max_floor:
+		floors.append(f)
+		f += 5
+	for fl in floors:
+		var btn := Button.new()
+		btn.text = "Lantai %d%s" % [fl, " (Saat ini)" if fl == current_floor else ""]
+		btn.pressed.connect(func():
+			_elevator_panel.visible = false
+			_sync_pause_state()
+			on_select.call(fl)
+		)
+		_elevator_list.add_child(btn)
+	_elevator_panel.visible = true
 	_sync_pause_state()

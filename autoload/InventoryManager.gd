@@ -24,6 +24,12 @@ func _ready() -> void:
 	add_item("tool_pickaxe", 1)
 	add_item("tool_rod", 1)
 	add_item("seed_parsnip", 15)
+	if EventBus.has_signal("day_started"):
+		EventBus.day_started.connect(_on_day_started)
+
+func _on_day_started(_day: int, _season: String, _year: int) -> void:
+	if has_meta("active_buff"):
+		remove_meta("active_buff")
 
 func get_active_item() -> Dictionary:
 	if active_slot < 0 or active_slot >= slots.size():

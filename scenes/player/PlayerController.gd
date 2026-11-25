@@ -21,7 +21,8 @@ func _physics_process(delta: float) -> void:
 		input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 
 	if input_dir.length() > 0.15:
-		velocity = input_dir.normalized() * move_speed
+		var speed_mult: float = 1.25 if InventoryManager.get_meta("active_buff", {}).get("type", "") == "speed" else 1.0
+		velocity = input_dir.normalized() * move_speed * speed_mult
 		facing_dir = input_dir.normalized()
 		_walk_time += delta * 12.0
 		if sprite:

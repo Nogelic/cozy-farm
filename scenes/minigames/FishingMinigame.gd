@@ -89,11 +89,18 @@ func pick_fish_for_conditions(season: String, weather: String) -> String:
 			pool.append("fish_tuna")
 		"winter":
 			pool.append("fish_ice_perch")
+	if (w == "rain" or w == "storm") and InventoryManager.get_meta("rod_lv2", false) and randf() < 0.25:
+		match s:
+			"spring": return "fish_legend_spring"
+			"summer": return "fish_legend_summer"
+			"fall": return "fish_legend_fall"
+			"winter": return "fish_legend_winter"
 	return pool[randi() % pool.size()]
 
 func start_minigame(fish_id: String, extra_bar_height: float = 0.0) -> void:
 	target_fish_id = fish_id
-	bar_height = _base_bar_height + extra_bar_height
+	var buff_bonus: float = 14.0 if InventoryManager.get_meta("active_buff", {}).get("type", "") == "fishing" else 0.0
+	bar_height = _base_bar_height + extra_bar_height + buff_bonus
 	is_active = true
 	_is_holding = false
 	bar_y = track_height * 0.5

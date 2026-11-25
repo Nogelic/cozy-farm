@@ -43,3 +43,11 @@ func test_mine_generator_layout_and_save_slots() -> void:
 	assert_true(res.has("item_id") and res.has("found_ladder"))
 	mine.free()
 	assert_eq(SaveManager.get_save_path(2), "user://saves/slot_2.json")
+
+func test_batch4_items_and_buff_expiration() -> void:
+	assert_true(not GameData.get_item("tool_rod").is_empty(), "tool_rod must exist in items.json")
+	assert_eq(int(GameData.get_item("prod_mana_dew").get("mana_restore", 0)), 40)
+	assert_true(not GameData.get_item("fish_legend_spring").is_empty())
+	InventoryManager.set_meta("active_buff", {"type": "speed", "label": "+Speed"})
+	EventBus.day_started.emit(2, "spring", 1)
+	assert_true(not InventoryManager.has_meta("active_buff"), "active_buff should expire on day_started")

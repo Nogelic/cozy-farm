@@ -178,6 +178,12 @@ func _on_action_pressed() -> void:
 				_cached_floor_layout.clear()
 				msg += " Menemukan tangga ke lantai %d!" % current_mine_floor
 			EventBus.dialog_requested.emit("Tambang", [msg])
+		elif max_mine_floor >= 5 and hud != null and hud.has_method("show_mine_elevator"):
+			hud.show_mine_elevator(max_mine_floor, current_mine_floor, func(target_floor: int):
+				current_mine_floor = target_floor
+				_cached_floor_layout.clear()
+				EventBus.toast_requested.emit("Elevator ke Lantai %d" % current_mine_floor)
+			)
 		return
 
 	var active_item: Dictionary = InventoryManager.get_active_item()
