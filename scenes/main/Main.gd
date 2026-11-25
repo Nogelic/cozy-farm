@@ -46,19 +46,23 @@ func _ready() -> void:
 			EventBus.dialog_requested.emit("Memancing", ["Yah, ikannya lepas!"]))
 	var saved: Dictionary = SaveManager.load_game()
 	if not saved.is_empty():
-		farm_tiles.set_tiles_data(saved.get("farm_tiles", {}))
-		var bin_items: Array = saved.get("shipping_bin", [])
-		for entry in bin_items:
-			if typeof(entry) == TYPE_DICTIONARY:
-				shipping_bin.queued_items.append(entry)
-		var saved_animals: Array = saved.get("animals", [])
-		if animal_manager and saved_animals.size() > 0:
-			animal_manager.animals.clear()
-			for a in saved_animals:
-				if typeof(a) == TYPE_DICTIONARY:
-					animal_manager.animals.append(a)
-		current_mine_floor = int(saved.get("mine_floor", 1))
-		max_mine_floor = maxi(current_mine_floor, int(saved.get("max_mine_floor", 1)))
+		_apply_loaded_state(saved)
+
+func _apply_loaded_state(saved: Dictionary) -> void:
+	farm_tiles.set_tiles_data(saved.get("farm_tiles", {}))
+	shipping_bin.queued_items.clear()
+	var bin_items: Array = saved.get("shipping_bin", [])
+	for entry in bin_items:
+		if typeof(entry) == TYPE_DICTIONARY:
+			shipping_bin.queued_items.append(entry)
+	var saved_animals: Array = saved.get("animals", [])
+	if animal_manager:
+		animal_manager.animals.clear()
+		for a in saved_animals:
+			if typeof(a) == TYPE_DICTIONARY:
+				animal_manager.animals.append(a)
+	current_mine_floor = int(saved.get("mine_floor", 1))
+	max_mine_floor = maxi(current_mine_floor, int(saved.get("max_mine_floor", 1)))
 
 func _process(_delta: float) -> void:
 	if player and farm_tiles:

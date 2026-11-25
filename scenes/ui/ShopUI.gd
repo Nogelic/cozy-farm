@@ -115,7 +115,7 @@ func _rebuild_list() -> void:
 	var main_node := get_tree().current_scene
 	var animal_mgr := main_node.get_node_or_null("AnimalManager") if main_node else null
 	if animal_mgr:
-		var max_animals: int = 8 if InventoryManager.get_meta("coop_lv2", false) else 4
+		var max_animals: int = animal_mgr.get_max_animals() if animal_mgr.has_method("get_max_animals") else (8 if InventoryManager.get_meta("coop_lv2", false) else 4)
 		var cur_count: int = animal_mgr.animals.size()
 		for a_def in [
 			{ "type": "chicken", "label": "Beli Ayam", "price": 120 },
@@ -145,55 +145,6 @@ func _rebuild_list() -> void:
 		wisp_btn.text = "Panggil Roh Wisp (Siram Otomatis) - 400g"
 		wisp_btn.pressed.connect(func(): _try_buy_upgrade("wisp_helper", 400))
 		list_container.add_child(wisp_btn)
-
-	var animal_mgr := get_tree().current_scene.get_node_or_null("AnimalManager")
-	if animal_mgr:
-		var max_animals: int = 6 if InventoryManager.get_meta("coop_lv2", false) else 2
-		var cur_count: int = animal_mgr.animals.size()
-		var can_buy_animal: bool = cur_count < max_animals
-		var chicken_btn := Button.new()
-		chicken_btn.text = "Beli Ayam (%d/%d) - 150g" % [cur_count, max_animals]
-		chicken_btn.disabled = not can_buy_animal
-		chicken_btn.pressed.connect(func():
-			if InventoryManager.gold >= 150 and animal_mgr.animals.size() < max_animals:
-				InventoryManager.add_gold(-150)
-				animal_mgr.add_animal("chicken", "Ayam-%d" % (animal_mgr.animals.size() + 1))
-				AudioManager.play_sfx_named("quest_complete")
-				_rebuild_list())
-		list_container.add_child(chicken_btn)
-
-		var cow_btn := Button.new()
-		cow_btn.text = "Beli Sapi (%d/%d) - 300g" % [cur_count, max_animals]
-		cow_btn.disabled = not can_buy_animal
-		cow_btn.pressed.connect(func():
-			if InventoryManager.gold >= 300 and animal_mgr.animals.size() < max_animals:
-				InventoryManager.add_gold(-300)
-				animal_mgr.add_animal("cow", "Sapi-%d" % (animal_mgr.animals.size() + 1))
-				AudioManager.play_sfx_named("quest_complete")
-				_rebuild_list())
-		list_container.add_child(cow_btn)
-
-		var fox_btn := Button.new()
-		fox_btn.text = "Beli Rubah Roh (%d/%d) - 350g" % [cur_count, max_animals]
-		fox_btn.disabled = not can_buy_animal
-		fox_btn.pressed.connect(func():
-			if InventoryManager.gold >= 350 and animal_mgr.animals.size() < max_animals:
-				InventoryManager.add_gold(-350)
-				animal_mgr.add_animal("spirit_fox", "Rubah-%d" % (animal_mgr.animals.size() + 1))
-				AudioManager.play_sfx_named("quest_complete")
-				_rebuild_list())
-		list_container.add_child(fox_btn)
-
-		var slime_btn := Button.new()
-		slime_btn.text = "Beli Slime Jinak (%d/%d) - 220g" % [cur_count, max_animals]
-		slime_btn.disabled = not can_buy_animal
-		slime_btn.pressed.connect(func():
-			if InventoryManager.gold >= 220 and animal_mgr.animals.size() < max_animals:
-				InventoryManager.add_gold(-220)
-				animal_mgr.add_animal("slime", "Slime-%d" % (animal_mgr.animals.size() + 1))
-				AudioManager.play_sfx_named("quest_complete")
-				_rebuild_list())
-		list_container.add_child(slime_btn)
 
 func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callable(), req_item: String = "", req_qty: int = 0) -> void:
 	if InventoryManager.gold < cost:

@@ -50,7 +50,14 @@ func rebuild() -> void:
 		var save_btn := Button.new()
 		save_btn.text = "Simpan"
 		save_btn.pressed.connect(func():
-			SaveManager.save_game(slot)
+			var main_node := get_tree().current_scene
+			var ok: bool = false
+			if main_node and main_node.has_method("_get_save_extra") and main_node.get("farm_tiles") and main_node.get("shipping_bin"):
+				ok = SaveManager.save_game(main_node.farm_tiles.tiles, main_node.shipping_bin.queued_items, main_node._get_save_extra(), slot)
+			else:
+				ok = SaveManager.save_game({}, [], {}, slot)
+			if ok:
+				EventBus.toast_requested.emit("Slot %d tersimpan!" % slot)
 			rebuild()
 		)
 		row.add_child(save_btn)
@@ -58,7 +65,12 @@ func rebuild() -> void:
 		load_btn.text = "Muat"
 		load_btn.disabled = not info.get("exists", false)
 		load_btn.pressed.connect(func():
-			if SaveManager.load_game(slot):
+			var parsed: Dictionary = SaveManager.load_game(slot)
+			if not parsed.is_empty():
+				var main_node := get_tree().current_scene
+				if main_node and main_node.has_method("_apply_loaded_state"):
+					main_node._apply_loaded_state(parsed)
+				EventBus.toast_requested.emit("Slot %d dimuat!" % slot)
 				visible = false
 				loaded.emit()
 		)
