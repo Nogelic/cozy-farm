@@ -72,6 +72,11 @@ func interact() -> void:
 	var fest: String = TimeManager.get_today_festival()
 	if fest != "":
 		FriendshipManager.add_points(npc_id, 10)
+		var gift_key: String = "fest_gift_%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
+		if not InventoryManager.get_meta(gift_key, false):
+			InventoryManager.set_meta(gift_key, true)
+			InventoryManager.add_gold(25)
+			EventBus.toast_requested.emit("Hadiah Festival: +25g!")
 	var hearts: int = FriendshipManager.get_hearts(npc_id)
 	var greeting: String = "Halo! Semoga panenmu hari ini melimpah, ya!"
 	if fest != "":

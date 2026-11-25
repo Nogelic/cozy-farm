@@ -33,7 +33,8 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	var state: Dictionary = tiles.get(k, {})
 
 	if item_id == "tool_hoe":
-		if not InventoryManager.consume_stamina(2):
+		var hoe_cost: int = 1 if InventoryManager.get_meta("hoe_lv3", false) else 2
+		if not InventoryManager.consume_stamina(hoe_cost):
 			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 			return
 		var offsets: Array[Vector2i] = [Vector2i.ZERO]
@@ -60,7 +61,8 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				has_tilled = true
 				break
 		if has_tilled:
-			if not InventoryManager.consume_stamina(2):
+			var water_cost: int = 1 if InventoryManager.get_meta("watering_lv3", false) else 2
+			if not InventoryManager.consume_stamina(water_cost):
 				EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 				return
 			for off in offsets:
