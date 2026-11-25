@@ -56,7 +56,7 @@ jobs:
         run: godot --headless --import
 
       - name: Run Headless Tests
-        run: godot --headless --script tests/test_core_systems.gd
+        run: godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
 
       - name: Configure Godot Android Editor Settings
         run: |
