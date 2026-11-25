@@ -24,6 +24,12 @@ func _rebuild_list() -> void:
 	for child in list_container.get_children():
 		child.queue_free()
 
+	if TimeManager.get_today_festival() != "":
+		var fest_lbl := Label.new()
+		fest_lbl.text = "★ Diskon Festival 20% Aktif!"
+		fest_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35))
+		list_container.add_child(fest_lbl)
+
 	for item_id in shop_items:
 		var item_def := GameData.get_item(item_id)
 		var price: int = item_def.get("buy_price", 0)

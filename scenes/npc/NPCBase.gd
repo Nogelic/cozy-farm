@@ -69,8 +69,10 @@ func interact() -> void:
 			return
 
 	FriendshipManager.talk_to_npc(npc_id)
-	var hearts: int = FriendshipManager.get_hearts(npc_id)
 	var fest: String = TimeManager.get_today_festival()
+	if fest != "":
+		FriendshipManager.add_points(npc_id, 10)
+	var hearts: int = FriendshipManager.get_hearts(npc_id)
 	var greeting: String = "Halo! Semoga panenmu hari ini melimpah, ya!"
 	if fest != "":
 		greeting = "Selamat %s! Senang sekali merayakan hari ini bersamamu." % fest

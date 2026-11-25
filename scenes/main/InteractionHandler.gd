@@ -72,12 +72,13 @@ static func handle_action_pressed(main: Node2D) -> void:
 
 static func _handle_pond(main: Node2D) -> void:
 	var rod_lv2: bool = InventoryManager.get_meta("rod_lv2", false)
+	var rod_lv3: bool = InventoryManager.get_meta("rod_lv3", false)
 	var using_rod: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_rod"
-	var fish_cost: int = 5 if rod_lv2 else 8
+	var fish_cost: int = 3 if rod_lv3 else (5 if rod_lv2 else 8)
 	if not InventoryManager.consume_stamina(fish_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 	elif main.fishing_logic:
-		var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0)
+		var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0) + (18.0 if rod_lv3 else 0.0)
 		var buff: Dictionary = InventoryManager.get_meta("active_buff", {})
 		if buff.get("type", "") == "fishing":
 			bonus_bar += float(buff.get("value", 16.0))
@@ -110,6 +111,7 @@ static func _handle_coop(main: Node2D) -> void:
 
 static func _handle_mine(main: Node2D) -> void:
 	var pick_lv2: bool = InventoryManager.get_meta("pickaxe_lv2", false)
+	var pick_lv3: bool = InventoryManager.get_meta("pickaxe_lv3", false)
 	var using_pickaxe: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_pickaxe"
 	if main.max_mine_floor >= 5 and not using_pickaxe and main.get("hud") != null and main.hud.has_method("show_mine_elevator"):
 		main.hud.show_mine_elevator(main.max_mine_floor, main.current_mine_floor, func(target_floor: int):
@@ -118,7 +120,7 @@ static func _handle_mine(main: Node2D) -> void:
 			EventBus.toast_requested.emit("Elevator ke Lantai %d" % main.current_mine_floor)
 		)
 		return
-	var mine_cost: int = 2 if pick_lv2 else 4
+	var mine_cost: int = 1 if pick_lv3 else (2 if pick_lv2 else 4)
 	if not InventoryManager.consume_stamina(mine_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 	elif main.mine_generator:
