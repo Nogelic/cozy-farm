@@ -43,5 +43,8 @@
   { "id": "fish_legend_spring", "name": "Ikan Naga Semi", "category": "fish", "sell_price": 450, "stack_max": 99, "edible": true, "energy_restore": 60, "health_restore": 30, "sprite_id": "spr_fish_legend_spring" },
   { "id": "fish_legend_summer", "name": "Ikan Api Panas", "category": "fish", "sell_price": 500, "stack_max": 99, "edible": true, "energy_restore": 65, "health_restore": 30, "sprite_id": "spr_fish_legend_summer" },
   { "id": "fish_legend_fall", "name": "Ikan Emas Gugur", "category": "fish", "sell_price": 550, "stack_max": 99, "edible": true, "energy_restore": 70, "health_restore": 35, "sprite_id": "spr_fish_legend_fall" },
-  { "id": "fish_legend_winter", "name": "Ikan Kristal Salju", "category": "fish", "sell_price": 600, "stack_max": 99, "edible": true, "energy_restore": 75, "health_restore": 40, "sprite_id": "spr_fish_legend_winter" }
+  { "id": "fish_legend_winter", "name": "Ikan Kristal Salju", "category": "fish", "sell_price": 600, "stack_max": 99, "edible": true, "energy_restore": 75, "health_restore": 40, "sprite_id": "spr_fish_legend_winter" },
+  { "id": "bar_copper", "name": "Batang Tembaga", "category": "mineral", "sell_price": 25, "stack_max": 999, "edible": false, "sprite_id": "spr_bar_copper" },
+  { "id": "bar_iron", "name": "Batang Besi", "category": "mineral", "sell_price": 50, "stack_max": 999, "edible": false, "sprite_id": "spr_bar_iron" },
+  { "id": "bar_gold", "name": "Batang Emas", "category": "mineral", "sell_price": 120, "stack_max": 999, "edible": false, "sprite_id": "spr_bar_gold" }
 ]

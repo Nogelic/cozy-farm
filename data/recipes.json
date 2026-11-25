@@ -102,5 +102,32 @@
     "ingredients": [
       { "item_id": "prod_egg", "qty": 1 }
     ]
+  },
+  {
+    "id": "recipe_smelt_copper",
+    "output_item_id": "bar_copper",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "ore_copper", "qty": 3 },
+      { "item_id": "res_wood", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_smelt_iron",
+    "output_item_id": "bar_iron",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "ore_iron", "qty": 3 },
+      { "item_id": "res_wood", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_smelt_gold",
+    "output_item_id": "bar_gold",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "ore_gold", "qty": 3 },
+      { "item_id": "res_wood", "qty": 2 }
+    ]
   }
 ]

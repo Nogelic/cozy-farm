@@ -31,7 +31,7 @@ func rebuild() -> void:
 	title.text = "Masak & Craft (Klik untuk buat)"
 	_list.add_child(title)
 	var tabs := HBoxContainer.new()
-	for tab_info in [["Semua", "all"], ["Masakan", "food"], ["Alat", "craft"]]:
+	for tab_info in [["Semua", "all"], ["Masakan", "food"], ["Alat", "craft"], ["Lebur", "smelt"]]:
 		var tbtn := Button.new()
 		tbtn.text = tab_info[0]
 		tbtn.disabled = (_craft_filter == tab_info[1])
@@ -46,7 +46,9 @@ func rebuild() -> void:
 		var out_id: String = recipe.get("output_item_id", "")
 		if _craft_filter == "food" and not out_id.begins_with("food_"):
 			continue
-		if _craft_filter == "craft" and out_id.begins_with("food_"):
+		if _craft_filter == "craft" and (out_id.begins_with("food_") or out_id.begins_with("bar_")):
+			continue
+		if _craft_filter == "smelt" and not out_id.begins_with("bar_"):
 			continue
 		var out_def := GameData.get_item(out_id)
 		var ing_parts: Array[String] = []
