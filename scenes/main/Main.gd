@@ -1,6 +1,6 @@
 extends Node2D
 
-const INTERACT_RANGE: float = 28.0
+const InteractionHandler = preload("res://scenes/main/InteractionHandler.gd")
 
 @onready var player: CharacterBody2D = $Player
 @onready var farm_tiles: Node2D = $FarmTileManager
@@ -66,22 +66,7 @@ func _process(_delta: float) -> void:
 		touch_controls.set_action_label(_get_context_action_label())
 
 func _get_context_action_label() -> String:
-	var p := player.global_position
-	if bed and p.distance_to(bed.global_position) <= INTERACT_RANGE:
-		return "Tidur"
-	if (npc_aria and p.distance_to(npc_aria.global_position) <= INTERACT_RANGE) or (npc_bima and p.distance_to(npc_bima.global_position) <= INTERACT_RANGE):
-		return "Bicara"
-	if shop_counter and p.distance_to(shop_counter.global_position) <= INTERACT_RANGE:
-		return "Toko"
-	if pond_spot and p.distance_to(pond_spot.global_position) <= INTERACT_RANGE:
-		return "Mancing"
-	if coop_spot and p.distance_to(coop_spot.global_position) <= INTERACT_RANGE:
-		return "Kandang"
-	if mine_spot and p.distance_to(mine_spot.global_position) <= INTERACT_RANGE:
-		return "Tambang"
-	if shipping_bin and p.distance_to(shipping_bin.global_position) <= INTERACT_RANGE:
-		return "Jual"
-	return "Pakai"
+	return InteractionHandler.get_context_action_label(self)
 
 func _get_save_extra() -> Dictionary:
 	return {
@@ -95,113 +80,7 @@ func _notification(what: int) -> void:
 		SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
 
 func _on_action_pressed() -> void:
-	if TimeManager.is_paused:
-		return
-	if player.global_position.distance_to(bed.global_position) <= INTERACT_RANGE:
-		EventBus.sleep_requested.emit()
-		return
-
-	if npc_aria and player.global_position.distance_to(npc_aria.global_position) <= INTERACT_RANGE:
-		npc_aria.interact()
-		return
-
-	if npc_bima and player.global_position.distance_to(npc_bima.global_position) <= INTERACT_RANGE:
-		npc_bima.interact()
-		return
-
-	if shop_counter and player.global_position.distance_to(shop_counter.global_position) <= INTERACT_RANGE:
-		EventBus.shop_requested.emit("seed_shop")
-		return
-
-	if pond_spot and player.global_position.distance_to(pond_spot.global_position) <= INTERACT_RANGE:
-		var rod_lv2: bool = InventoryManager.get_meta("rod_lv2", false)
-		var using_rod: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_rod"
-		var fish_cost: int = 5 if rod_lv2 else 8
-		if not InventoryManager.consume_stamina(fish_cost):
-			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
-		elif fishing_logic:
-			var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0)
-			var buff: Dictionary = InventoryManager.get_meta("active_buff", {})
-			if buff.get("type", "") == "fishing":
-				bonus_bar += float(buff.get("value", 16.0))
-			var fish_id: String = fishing_logic.pick_fish_for_conditions(TimeManager.get_season(), TimeManager.weather_today)
-			fishing_logic.start_minigame(fish_id, bonus_bar)
-		return
-
-	if coop_spot and player.global_position.distance_to(coop_spot.global_position) <= INTERACT_RANGE:
-		if animal_manager and animal_manager.animals.size() > 0:
-			var names: Array[String] = []
-			var newly_cared: int = 0
-			for i in range(animal_manager.animals.size()):
-				var a: Dictionary = animal_manager.animals[i]
-				var was_cared: bool = a.get("petted_today", false) and a.get("fed_today", false)
-				animal_manager.pet_animal(i)
-				animal_manager.feed_animal(i)
-				if not was_cared:
-					newly_cared += 1
-				if i < 4:
-					var hearts: int = int(a.get("friendship", 0)) / 200
-					names.append("%s (♥%d)" % [a.get("name", "Hewan"), hearts])
-			AudioManager.play_tone(520.0, 0.08, 0.18)
-			var summary: String = ", ".join(names)
-			if animal_manager.animals.size() > 4:
-				summary += " +%d lainnya" % (animal_manager.animals.size() - 4)
-			var msg: String = "Semua %d hewan sudah diberi makan & disayang! Besok pagi ada hasil ternak." % animal_manager.animals.size() if newly_cared > 0 else "Semua %d hewan sudah dirawat hari ini." % animal_manager.animals.size()
-			EventBus.dialog_requested.emit("Kandang", [
-				msg,
-				summary
-			])
-		return
-
-	if mine_spot and player.global_position.distance_to(mine_spot.global_position) <= INTERACT_RANGE:
-		var pick_lv2: bool = InventoryManager.get_meta("pickaxe_lv2", false)
-		var using_pickaxe: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_pickaxe"
-		var mine_cost: int = 2 if pick_lv2 else 4
-		if not InventoryManager.consume_stamina(mine_cost):
-			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
-		elif mine_generator:
-			if _cached_mine_floor != current_mine_floor or _cached_floor_layout.is_empty():
-				_cached_mine_floor = current_mine_floor
-				_cached_floor_layout = mine_generator.generate_floor(current_mine_floor)
-			var mine_res: Dictionary = mine_generator.mine_from_layout(_cached_floor_layout, current_mine_floor)
-			var got_item: String = mine_res["item_id"]
-			var qty: int = 2 if (using_pickaxe or pick_lv2) else 1
-			if not InventoryManager.add_item(got_item, qty):
-				EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
-				return
-			AudioManager.play_sfx_named("till")
-			var item_def := GameData.get_item(got_item)
-			var msg := "Lantai %d (%d batu tersisa): dapat %s x%d!" % [current_mine_floor, _cached_floor_layout.size(), item_def.get("name", got_item), qty]
-			if mine_res["found_ladder"]:
-				current_mine_floor += 1
-				max_mine_floor = maxi(max_mine_floor, current_mine_floor)
-				_cached_floor_layout.clear()
-				msg += " Menemukan tangga ke lantai %d!" % current_mine_floor
-			EventBus.dialog_requested.emit("Tambang", [msg])
-		elif max_mine_floor >= 5 and hud != null and hud.has_method("show_mine_elevator"):
-			hud.show_mine_elevator(max_mine_floor, current_mine_floor, func(target_floor: int):
-				current_mine_floor = target_floor
-				_cached_floor_layout.clear()
-				EventBus.toast_requested.emit("Elevator ke Lantai %d" % current_mine_floor)
-			)
-		return
-
-	var active_item: Dictionary = InventoryManager.get_active_item()
-	var item_id: String = active_item.get("item_id", "")
-
-	if player.global_position.distance_to(shipping_bin.global_position) <= INTERACT_RANGE:
-		if item_id != "" and not item_id.begins_with("tool_"):
-			var quality: int = active_item.get("quality", 0)
-			if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
-				EventBus.item_shipped.emit(item_id, 1, quality)
-				AudioManager.play_tone(580.0, 0.08, 0.16)
-				var item_name: String = GameData.get_item(item_id).get("name", item_id)
-				EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
-		return
-
-	var grid_pos: Vector2i = player.get_target_grid_pos()
-	EventBus.tile_interacted.emit(grid_pos, item_id)
-	farm_tiles.queue_redraw()
+	InteractionHandler.handle_action_pressed(self)
 
 func _setup_weather_particles() -> void:
 	_weather_particles = load("res://scenes/main/WeatherParticles.gd").new()

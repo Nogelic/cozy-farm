@@ -1,0 +1,141 @@
+extends RefCounted
+
+const INTERACT_RANGE: float = 28.0
+
+static func get_context_action_label(main: Node2D) -> String:
+	var p: Vector2 = main.player.global_position
+	if main.bed and p.distance_to(main.bed.global_position) <= INTERACT_RANGE:
+		return "Tidur"
+	if (main.npc_aria and p.distance_to(main.npc_aria.global_position) <= INTERACT_RANGE) or (main.npc_bima and p.distance_to(main.npc_bima.global_position) <= INTERACT_RANGE):
+		return "Bicara"
+	if main.shop_counter and p.distance_to(main.shop_counter.global_position) <= INTERACT_RANGE:
+		return "Toko"
+	if main.pond_spot and p.distance_to(main.pond_spot.global_position) <= INTERACT_RANGE:
+		return "Mancing"
+	if main.coop_spot and p.distance_to(main.coop_spot.global_position) <= INTERACT_RANGE:
+		return "Kandang"
+	if main.mine_spot and p.distance_to(main.mine_spot.global_position) <= INTERACT_RANGE:
+		return "Tambang"
+	if main.shipping_bin and p.distance_to(main.shipping_bin.global_position) <= INTERACT_RANGE:
+		return "Jual"
+	return "Pakai"
+
+static func handle_action_pressed(main: Node2D) -> void:
+	if TimeManager.is_paused:
+		return
+	var p: Vector2 = main.player.global_position
+
+	if main.bed and p.distance_to(main.bed.global_position) <= INTERACT_RANGE:
+		EventBus.sleep_requested.emit()
+		return
+
+	if main.npc_aria and p.distance_to(main.npc_aria.global_position) <= INTERACT_RANGE:
+		main.npc_aria.interact()
+		return
+
+	if main.npc_bima and p.distance_to(main.npc_bima.global_position) <= INTERACT_RANGE:
+		main.npc_bima.interact()
+		return
+
+	if main.shop_counter and p.distance_to(main.shop_counter.global_position) <= INTERACT_RANGE:
+		EventBus.shop_requested.emit("seed_shop")
+		return
+
+	if main.pond_spot and p.distance_to(main.pond_spot.global_position) <= INTERACT_RANGE:
+		_handle_pond(main)
+		return
+
+	if main.coop_spot and p.distance_to(main.coop_spot.global_position) <= INTERACT_RANGE:
+		_handle_coop(main)
+		return
+
+	if main.mine_spot and p.distance_to(main.mine_spot.global_position) <= INTERACT_RANGE:
+		_handle_mine(main)
+		return
+
+	var active_item: Dictionary = InventoryManager.get_active_item()
+	var item_id: String = active_item.get("item_id", "")
+
+	if main.shipping_bin and p.distance_to(main.shipping_bin.global_position) <= INTERACT_RANGE:
+		if item_id != "" and not item_id.begins_with("tool_"):
+			var quality: int = active_item.get("quality", 0)
+			if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+				EventBus.item_shipped.emit(item_id, 1, quality)
+				AudioManager.play_tone(580.0, 0.08, 0.16)
+				var item_name: String = GameData.get_item(item_id).get("name", item_id)
+				EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
+		return
+
+	var grid_pos: Vector2i = main.player.get_target_grid_pos()
+	EventBus.tile_interacted.emit(grid_pos, item_id)
+	main.farm_tiles.queue_redraw()
+
+static func _handle_pond(main: Node2D) -> void:
+	var rod_lv2: bool = InventoryManager.get_meta("rod_lv2", false)
+	var using_rod: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_rod"
+	var fish_cost: int = 5 if rod_lv2 else 8
+	if not InventoryManager.consume_stamina(fish_cost):
+		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
+	elif main.fishing_logic:
+		var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0)
+		var buff: Dictionary = InventoryManager.get_meta("active_buff", {})
+		if buff.get("type", "") == "fishing":
+			bonus_bar += float(buff.get("value", 16.0))
+		var fish_id: String = main.fishing_logic.pick_fish_for_conditions(TimeManager.get_season(), TimeManager.weather_today)
+		main.fishing_logic.start_minigame(fish_id, bonus_bar)
+
+static func _handle_coop(main: Node2D) -> void:
+	if main.animal_manager and main.animal_manager.animals.size() > 0:
+		var names: Array[String] = []
+		var newly_cared: int = 0
+		for i in range(main.animal_manager.animals.size()):
+			var a: Dictionary = main.animal_manager.animals[i]
+			var was_cared: bool = a.get("petted_today", false) and a.get("fed_today", false)
+			main.animal_manager.pet_animal(i)
+			main.animal_manager.feed_animal(i)
+			if not was_cared:
+				newly_cared += 1
+			if i < 4:
+				var hearts: int = int(a.get("friendship", 0)) / 200
+				names.append("%s (♥%d)" % [a.get("name", "Hewan"), hearts])
+		AudioManager.play_tone(520.0, 0.08, 0.18)
+		var summary: String = ", ".join(names)
+		if main.animal_manager.animals.size() > 4:
+			summary += " +%d lainnya" % (main.animal_manager.animals.size() - 4)
+		var msg: String = "Semua %d hewan sudah diberi makan & disayang! Besok pagi ada hasil ternak." % main.animal_manager.animals.size() if newly_cared > 0 else "Semua %d hewan sudah dirawat hari ini." % main.animal_manager.animals.size()
+		EventBus.dialog_requested.emit("Kandang", [
+			msg,
+			summary
+		])
+
+static func _handle_mine(main: Node2D) -> void:
+	var pick_lv2: bool = InventoryManager.get_meta("pickaxe_lv2", false)
+	var using_pickaxe: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_pickaxe"
+	var mine_cost: int = 2 if pick_lv2 else 4
+	if not InventoryManager.consume_stamina(mine_cost):
+		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
+	elif main.mine_generator:
+		if main._cached_mine_floor != main.current_mine_floor or main._cached_floor_layout.is_empty():
+			main._cached_mine_floor = main.current_mine_floor
+			main._cached_floor_layout = main.mine_generator.generate_floor(main.current_mine_floor)
+		var mine_res: Dictionary = main.mine_generator.mine_from_layout(main._cached_floor_layout, main.current_mine_floor)
+		var got_item: String = mine_res["item_id"]
+		var qty: int = 2 if (using_pickaxe or pick_lv2) else 1
+		if not InventoryManager.add_item(got_item, qty):
+			EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
+			return
+		AudioManager.play_sfx_named("till")
+		var item_def := GameData.get_item(got_item)
+		var msg := "Lantai %d (%d batu tersisa): dapat %s x%d!" % [main.current_mine_floor, main._cached_floor_layout.size(), item_def.get("name", got_item), qty]
+		if mine_res["found_ladder"]:
+			main.current_mine_floor += 1
+			main.max_mine_floor = maxi(main.max_mine_floor, main.current_mine_floor)
+			main._cached_floor_layout.clear()
+			msg += " Menemukan tangga ke lantai %d!" % main.current_mine_floor
+		EventBus.dialog_requested.emit("Tambang", [msg])
+	elif main.max_mine_floor >= 5 and main.get("hud") != null and main.hud.has_method("show_mine_elevator"):
+		main.hud.show_mine_elevator(main.max_mine_floor, main.current_mine_floor, func(target_floor: int):
+			main.current_mine_floor = target_floor
+			main._cached_floor_layout.clear()
+			EventBus.toast_requested.emit("Elevator ke Lantai %d" % main.current_mine_floor)
+		)
