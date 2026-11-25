@@ -58,7 +58,7 @@ func test_weekly_npc_quest() -> void:
 	assert_eq(bool(q.get("completed", true)), false)
 	InventoryManager.add_item("crop_parsnip", 2)
 	for i in range(InventoryManager.slots.size()):
-		if InventoryManager.slots[i].get("item_id", "") == "crop_parsnip":
+		if InventoryManager.slots[i].get("item_id", "") == "crop_parsnip" and int(InventoryManager.slots[i].get("qty", 0)) >= 2:
 			InventoryManager.set_active_slot(i)
 			break
 	var gold_before: int = InventoryManager.gold
@@ -67,17 +67,28 @@ func test_weekly_npc_quest() -> void:
 	EventBus.day_started.emit(1, "spring", 7, "sunny")
 	assert_true(FriendshipManager.weekly_quests.is_empty())
 
+class DummyMain extends Node2D:
+	var player: Node2D = null
+	var bed: Node2D = null
+	var npc_aria: Node2D = null
+	var npc_bima: Node2D = null
+	var shop_counter: Node2D = null
+	var pond_spot: Node2D = null
+	var coop_spot: Node2D = null
+	var mine_spot: Node2D = null
+	var shipping_bin: Node2D = null
+
 func test_interaction_handler_context_labels() -> void:
 	var handler := load("res://scenes/main/InteractionHandler.gd")
-	var dummy_main := Node2D.new()
+	var dummy_main := DummyMain.new()
 	var p := Node2D.new()
 	p.position = Vector2.ZERO
-	dummy_main.set("player", p)
+	dummy_main.player = p
 	dummy_main.add_child(p)
 	assert_eq(handler.get_context_action_label(dummy_main), "Pakai")
 	var bed := Node2D.new()
 	bed.position = Vector2(10, 0)
-	dummy_main.set("bed", bed)
+	dummy_main.bed = bed
 	dummy_main.add_child(bed)
 	assert_eq(handler.get_context_action_label(dummy_main), "Tidur")
 	dummy_main.free()
