@@ -135,7 +135,7 @@
     "output_item_id": "prod_mana_dew",
     "output_qty": 1,
     "ingredients": [
-      { "item_id": "prod_slime_jelly", "qty": 2 },
+      { "item_id": "prod_slime_jelly", "qty": 1 },
       { "item_id": "res_wood", "qty": 1 }
     ]
   },

@@ -89,7 +89,7 @@ func pick_fish_for_conditions(season: String, weather: String) -> String:
 			pool.append("fish_tuna")
 		"winter":
 			pool.append("fish_ice_perch")
-	if (w == "rain" or w == "storm") and InventoryManager.get_meta("rod_lv2", false) and randf() < 0.25:
+	if (w == "rain" or w == "storm") and InventoryManager.get_meta("rod_lv2", false) and randf() < 0.06:
 		match s:
 			"spring": return "fish_legend_spring"
 			"summer": return "fish_legend_summer"

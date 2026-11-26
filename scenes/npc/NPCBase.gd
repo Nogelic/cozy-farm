@@ -72,7 +72,10 @@ func interact() -> void:
 	var fest: String = TimeManager.get_today_festival()
 	var contest_msg: String = ""
 	if fest != "":
-		FriendshipManager.add_points(npc_id, 10)
+		var talk_key: String = "fest_talk_%s_%d_%s_%d" % [npc_id, TimeManager.year, TimeManager.get_season(), TimeManager.day]
+		if not InventoryManager.get_meta(talk_key, false):
+			InventoryManager.set_meta(talk_key, true)
+			FriendshipManager.add_points(npc_id, 10)
 		var gift_key: String = "fest_gift_%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
 		if not InventoryManager.get_meta(gift_key, false):
 			InventoryManager.set_meta(gift_key, true)

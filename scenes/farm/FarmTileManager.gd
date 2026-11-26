@@ -17,11 +17,21 @@ func _ready() -> void:
 	if tiles.is_empty():
 		_spawn_trees(6)
 
-func set_tiles_data(data: Dictionary) -> void:
-	tiles = data.duplicate(true)
+func mark_dirty() -> void:
 	_ready_dirty = true
 	_tile_revision += 1
 	queue_redraw()
+
+func set_tiles_data(data: Dictionary) -> void:
+	tiles = data.duplicate(true)
+	for k in tiles.keys():
+		var st: Variant = tiles[k]
+		if typeof(st) != TYPE_DICTIONARY:
+			tiles.erase(k)
+			continue
+		if not st.get("tilled", false) and str(st.get("crop_id", "")) == "" and not st.get("tree", false) and not st.get("sprinkler", false) and not st.get("scarecrow", false):
+			tiles.erase(k)
+	mark_dirty()
 
 func set_target_grid_pos(pos: Vector2i) -> void:
 	if pos != target_grid_pos:
@@ -107,12 +117,16 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				EventBus.toast_requested.emit("Tas penuh!")
 				return
 			state.erase("sprinkler")
+			if not state.get("tilled", false) and str(state.get("crop_id", "")) == "":
+				tiles.erase(k)
 			AudioManager.play_sfx_named("till")
 		elif state.get("scarecrow", false):
 			if not InventoryManager.add_item("craft_scarecrow", 1):
 				EventBus.toast_requested.emit("Tas penuh!")
 				return
 			state.erase("scarecrow")
+			if not state.get("tilled", false) and str(state.get("crop_id", "")) == "":
+				tiles.erase(k)
 			AudioManager.play_sfx_named("till")
 	elif item_id == "tool_scythe":
 		if state.get("withered", false):

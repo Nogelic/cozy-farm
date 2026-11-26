@@ -57,7 +57,8 @@ func _on_day_started(_year: int, _season: String, _day: int, _weather: String) -
 			var fr: int = a.get("friendship", 0)
 			var quality: int = 2 if fr >= 500 else (1 if fr >= 200 else 0)
 			if not InventoryManager.add_item(prod_id, 1, quality):
-				EventBus.toast_requested.emit("Tas penuh! Hasil ternak tidak muat.")
+				EventBus.item_shipped.emit(prod_id, 1, quality)
+				EventBus.toast_requested.emit("Tas penuh! Hasil ternak dikirim ke kotak jual.")
 		a["fed_today"] = false
 		a["petted_today"] = false
 	if fox_mana_bonus > 0:

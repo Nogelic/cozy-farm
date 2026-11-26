@@ -87,6 +87,7 @@ static func handle_action_pressed(main: Node2D) -> void:
 		if item_id != "" and not item_id.begins_with("tool_"):
 			var quality: int = active_item.get("quality", 0)
 			if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+				InventoryManager.set_meta("daily_action_done", true)
 				EventBus.item_shipped.emit(item_id, 1, quality)
 				AudioManager.play_tone(580.0, 0.08, 0.16)
 				var item_name: String = GameData.get_item(item_id).get("name", item_id)
@@ -96,6 +97,7 @@ static func handle_action_pressed(main: Node2D) -> void:
 	var grid_pos: Vector2i = main.player.get_target_grid_pos()
 	if main.player.has_method("play_action_bump"):
 		main.player.play_action_bump()
+	InventoryManager.set_meta("daily_action_done", true)
 	EventBus.tile_interacted.emit(grid_pos, item_id)
 	main.farm_tiles.queue_redraw()
 
@@ -107,15 +109,21 @@ static func _handle_pond(main: Node2D) -> void:
 	if not InventoryManager.consume_stamina(fish_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 	elif main.fishing_logic:
+		InventoryManager.set_meta("daily_action_done", true)
 		var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0) + (18.0 if rod_lv3 else 0.0)
-		var buff: Dictionary = InventoryManager.get_meta("active_buff", {})
-		if buff.get("type", "") == "fishing":
-			bonus_bar += float(buff.get("value", 16.0))
 		var fish_id: String = main.fishing_logic.pick_fish_for_conditions(TimeManager.get_season(), TimeManager.weather_today)
 		main.fishing_logic.start_minigame(fish_id, bonus_bar)
 
 static func _handle_coop(main: Node2D) -> void:
 	if main.animal_manager and main.animal_manager.animals.size() > 0:
+		var has_uncared: bool = false
+		for a in main.animal_manager.animals:
+			if not (a.get("petted_today", false) and a.get("fed_today", false)):
+				has_uncared = true
+				break
+		if has_uncared and not InventoryManager.consume_stamina(2):
+			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
+			return
 		var names: Array[String] = []
 		var newly_cared: int = 0
 		for i in range(main.animal_manager.animals.size()):
@@ -150,8 +158,8 @@ static func _handle_mine(main: Node2D) -> void:
 		)
 		return
 	var has_bag_space: bool = false
-	for s in InventoryManager.slots:
-		if s.is_empty():
+	for mine_probe in ["res_stone", "ore_copper", "ore_iron", "ore_gold", "prod_slime_jelly"]:
+		if InventoryManager.can_add_item(mine_probe, 1):
 			has_bag_space = true
 			break
 	if not has_bag_space:
@@ -161,6 +169,7 @@ static func _handle_mine(main: Node2D) -> void:
 	if not InventoryManager.consume_stamina(mine_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 	elif main.mine_generator:
+		InventoryManager.set_meta("daily_action_done", true)
 		if main._cached_mine_floor != main.current_mine_floor or main._cached_floor_layout.is_empty():
 			main._cached_mine_floor = main.current_mine_floor
 			main._cached_floor_layout = main.mine_generator.generate_floor(main.current_mine_floor)

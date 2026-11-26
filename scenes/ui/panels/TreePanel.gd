@@ -35,8 +35,16 @@ func rebuild() -> void:
 	var xp: int = int(InventoryManager.get_meta("ancient_tree_xp", 0))
 	var req: int = (lvl + 1) * 3
 	var info := Label.new()
-	info.text = "Level %d (XP: %d/%d) | Max Mana: %d" % [lvl, xp, req, InventoryManager.max_mana]
+	if lvl >= 5:
+		info.text = "Level %d (MAKS) | Max Mana: %d" % [lvl, InventoryManager.max_mana]
+	else:
+		info.text = "Level %d (XP: %d/%d) | Max Mana: %d" % [lvl, xp, req, InventoryManager.max_mana]
 	_list.add_child(info)
+	if lvl >= 5:
+		var max_lbl := Label.new()
+		max_lbl.text = "(Pohon Induk sudah mencapai level maksimal!)"
+		_list.add_child(max_lbl)
+		return
 	var added: int = 0
 	for i in range(InventoryManager.slots.size()):
 		var slot: Dictionary = InventoryManager.slots[i]
@@ -53,10 +61,10 @@ func rebuild() -> void:
 					var cur_lvl: int = int(InventoryManager.get_meta("ancient_tree_level", 0))
 					var cur_xp: int = int(InventoryManager.get_meta("ancient_tree_xp", 0)) + 1
 					var need: int = (cur_lvl + 1) * 3
-					if cur_xp >= need:
+					if cur_xp >= need and cur_lvl < 5:
 						cur_xp -= need
 						cur_lvl += 1
-						InventoryManager.max_mana += 20
+						InventoryManager.max_mana = mini(200, InventoryManager.max_mana + 20)
 						InventoryManager.restore_mana(20)
 						AudioManager.play_sfx_named("quest_complete")
 						EventBus.toast_requested.emit("Pohon Induk naik ke Level %d! Max Mana +20" % cur_lvl)

@@ -5,12 +5,40 @@ const SAVE_PATH: String = "user://saves/slot_1.json"
 const TMP_PATH: String = "user://saves/slot_1.tmp"
 
 var active_slot: int = 1
+var _last_saved_unix_by_slot: Dictionary = {}
+
+const STARTER_TOOLS: Array[String] = [
+	"tool_hoe",
+	"tool_watering_can",
+	"tool_scythe",
+	"tool_axe",
+	"tool_pickaxe",
+	"tool_rod"
+]
+
+const RESETTABLE_UPGRADE_KEYS: Array[String] = [
+	"watering_lv2", "watering_lv3",
+	"hoe_lv2", "hoe_lv3",
+	"bag_lv2", "coop_lv2",
+	"pickaxe_lv2", "pickaxe_lv3",
+	"rod_lv2", "rod_lv3",
+	"wisp_helper",
+	"ancient_tree_xp", "ancient_tree_level",
+	"quest_progress", "quest_done",
+	"daily_reward_claimed_day", "daily_streak",
+	"daily_action_done",
+	"catalog_claimed_25", "catalog_claimed_50",
+	"catalog_claimed_75", "catalog_claimed_100"
+]
 
 func get_save_path(slot_index: int = 1) -> String:
 	return "%sslot_%d.json" % [SAVE_DIR, clampi(slot_index, 1, 3)]
 
 func get_tmp_path(slot_index: int = 1) -> String:
 	return "%sslot_%d.tmp" % [SAVE_DIR, clampi(slot_index, 1, 3)]
+
+func get_bak_path(slot_index: int = 1) -> String:
+	return "%sslot_%d.bak" % [SAVE_DIR, clampi(slot_index, 1, 3)]
 
 func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dictionary = {}, slot_index: int = -1) -> bool:
 	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
@@ -46,10 +74,15 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		if mks.begins_with("fest_gift_") or mks.begins_with("fest_contest_"):
 			upgrades_dict[mks] = InventoryManager.get_meta(mk, false)
 
+	var now_unix: int = int(Time.get_unix_time_from_system())
+	var prev_unix: int = int(_last_saved_unix_by_slot.get(target_slot, 0))
+	var safe_unix: int = maxi(prev_unix, now_unix)
+	_last_saved_unix_by_slot[target_slot] = safe_unix
+
 	var data: Dictionary = {
 		"schema_version": 2,
 		"meta": {
-			"last_saved_unix": Time.get_unix_time_from_system()
+			"last_saved_unix": safe_unix
 		},
 		"clock": {
 			"year": TimeManager.year,
@@ -85,78 +118,129 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 	file.flush()
 	file.close()
 
+	var bak_path := get_bak_path(target_slot)
+	if FileAccess.file_exists(save_path):
+		DirAccess.copy_absolute(save_path, bak_path)
+
 	var err := DirAccess.rename_absolute(tmp_path, save_path)
 	if err != OK:
 		push_error("SaveManager: Atomic rename failed: %d" % err)
 		return false
 	return true
 
-func load_game(slot_index: int = -1) -> Dictionary:
-	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
-	var save_path := get_save_path(target_slot)
-	if not FileAccess.file_exists(save_path):
+func _read_parsed_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
 		return {}
-	active_slot = target_slot
-	var file := FileAccess.open(save_path, FileAccess.READ)
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
+	return parsed
 
-	var clock: Dictionary = parsed.get("clock", {})
-	TimeManager.year = int(clock.get("year", 1))
-	TimeManager.day = int(clock.get("day", 1))
-	TimeManager.minute_of_day = int(clock.get("minute_of_day", TimeManager.START_MINUTE))
+func _reset_player_meta_for_load() -> void:
+	for k in RESETTABLE_UPGRADE_KEYS:
+		if InventoryManager.has_meta(k):
+			InventoryManager.remove_meta(k)
+	for mk in InventoryManager.get_meta_list():
+		var mks := str(mk)
+		if mks.begins_with("fest_gift_") or mks.begins_with("fest_contest_") or mks.begins_with("fest_talk_") or mks == "active_buff":
+			InventoryManager.remove_meta(mk)
+
+func _ensure_starter_tools() -> void:
+	for tool_id in STARTER_TOOLS:
+		if InventoryManager.count_item(tool_id) <= 0:
+			InventoryManager.add_item(tool_id, 1)
+
+func load_game(slot_index: int = -1) -> Dictionary:
+	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
+	var save_path := get_save_path(target_slot)
+	var parsed: Dictionary = _read_parsed_save(save_path)
+	if parsed.is_empty():
+		var bak_path := get_bak_path(target_slot)
+		parsed = _read_parsed_save(bak_path)
+		if parsed.is_empty():
+			return {}
+		push_warning("SaveManager: Loaded backup for slot %d" % target_slot)
+
+	var schema_ver: int = int(parsed.get("schema_version", 1))
+	if schema_ver < 2 and not parsed.has("animals"):
+		parsed["_preserve_starter_animals"] = true
+
+	var meta_raw: Variant = parsed.get("meta", {})
+	if typeof(meta_raw) == TYPE_DICTIONARY:
+		_last_saved_unix_by_slot[target_slot] = maxi(0, int(meta_raw.get("last_saved_unix", 0)))
+
+	var clock_raw: Variant = parsed.get("clock", {})
+	var clock: Dictionary = clock_raw if typeof(clock_raw) == TYPE_DICTIONARY else {}
+	TimeManager.year = maxi(1, int(clock.get("year", 1)))
+	TimeManager.day = clampi(int(clock.get("day", 1)), 1, TimeManager.DAYS_PER_SEASON)
+	TimeManager.minute_of_day = clampi(int(clock.get("minute_of_day", TimeManager.START_MINUTE)), 0, TimeManager.PASS_OUT_MINUTE)
 	TimeManager._accum = 0.0
-	TimeManager.weather_today = clock.get("weather_today", "sunny")
-	TimeManager.weather_tomorrow = clock.get("weather_tomorrow", "sunny")
-	var s_idx: int = TimeManager.SEASONS.find(clock.get("season", "spring"))
+	TimeManager.weather_today = str(clock.get("weather_today", "sunny"))
+	TimeManager.weather_tomorrow = str(clock.get("weather_tomorrow", "sunny"))
+	var s_idx: int = TimeManager.SEASONS.find(str(clock.get("season", "spring")))
 	TimeManager.season_index = s_idx if s_idx >= 0 else 0
 
-	var p: Dictionary = parsed.get("player", {})
-	InventoryManager.gold = int(p.get("gold", 500))
-	InventoryManager.stamina = int(p.get("stamina", 270))
-	InventoryManager.max_stamina = int(p.get("max_stamina", 270))
-	InventoryManager.mana = int(p.get("mana", 100))
-	InventoryManager.max_mana = int(p.get("max_mana", 100))
-	var upg: Dictionary = p.get("upgrades", {})
+	var p_raw: Variant = parsed.get("player", {})
+	var p: Dictionary = p_raw if typeof(p_raw) == TYPE_DICTIONARY else {}
+	InventoryManager.gold = maxi(0, int(p.get("gold", 500)))
+	InventoryManager.max_stamina = maxi(50, int(p.get("max_stamina", 270)))
+	InventoryManager.stamina = clampi(int(p.get("stamina", InventoryManager.max_stamina)), 0, InventoryManager.max_stamina)
+	InventoryManager.max_mana = maxi(50, int(p.get("max_mana", 100)))
+	InventoryManager.mana = clampi(int(p.get("mana", InventoryManager.max_mana)), 0, InventoryManager.max_mana)
+
+	_reset_player_meta_for_load()
+	var upg_raw: Variant = p.get("upgrades", {})
+	var upg: Dictionary = upg_raw if typeof(upg_raw) == TYPE_DICTIONARY else {}
 	for k in upg.keys():
 		InventoryManager.set_meta(k, upg[k])
-	if upg.get("bag_lv2", false):
-		while InventoryManager.slots.size() < 36:
-			InventoryManager.slots.append({})
-	else:
+
+	var target_slots: int = 36 if bool(upg.get("bag_lv2", false)) else InventoryManager.MAX_SLOTS
+	if not bool(upg.get("bag_lv2", false)):
 		InventoryManager.set_meta("bag_lv2", false)
-		if InventoryManager.slots.size() > InventoryManager.MAX_SLOTS:
-			InventoryManager.slots.resize(InventoryManager.MAX_SLOTS)
-	var loaded_inv: Array = p.get("inventory", [])
+	InventoryManager.slots.resize(target_slots)
+	for i in range(target_slots):
+		InventoryManager.slots[i] = {}
+
+	var loaded_inv_raw: Variant = p.get("inventory", [])
+	var loaded_inv: Array = loaded_inv_raw if typeof(loaded_inv_raw) == TYPE_ARRAY else []
 	for i in range(mini(loaded_inv.size(), InventoryManager.slots.size())):
 		var slot_data: Variant = loaded_inv[i]
 		if typeof(slot_data) == TYPE_DICTIONARY and not slot_data.is_empty():
-			InventoryManager.slots[i] = {
-				"item_id": str(slot_data.get("item_id", "")),
-				"qty": int(slot_data.get("qty", 0)),
-				"quality": int(slot_data.get("quality", 0))
-			}
-		else:
-			InventoryManager.slots[i] = {}
+			var item_id: String = str(slot_data.get("item_id", ""))
+			var qty: int = int(slot_data.get("qty", slot_data.get("quantity", 0)))
+			var quality: int = clampi(int(slot_data.get("quality", 0)), 0, 2)
+			if item_id != "" and qty > 0 and not GameData.get_item(item_id).is_empty():
+				InventoryManager.slots[i] = {
+					"item_id": item_id,
+					"qty": qty,
+					"quality": quality
+				}
+	_ensure_starter_tools()
+
+	InventoryManager.discovered_items = {}
 	var loaded_disc: Variant = p.get("discovered_items", {})
 	if typeof(loaded_disc) == TYPE_DICTIONARY:
-		InventoryManager.discovered_items = loaded_disc
+		for dk in loaded_disc.keys():
+			var dks := str(dk)
+			if loaded_disc[dk] and not GameData.get_item(dks).is_empty():
+				InventoryManager.discovered_items[dks] = true
 
 	var fr: Variant = parsed.get("friendship", {})
+	FriendshipManager.relations = {}
 	if typeof(fr) == TYPE_DICTIONARY:
-		FriendshipManager.relations = {}
 		for npc_k in fr.keys():
 			var rel: Variant = fr[npc_k]
 			if typeof(rel) == TYPE_DICTIONARY:
 				FriendshipManager.relations[npc_k] = {
-					"points": int(rel.get("points", 0)),
+					"points": clampi(int(rel.get("points", 0)), 0, FriendshipManager.MAX_POINTS),
 					"talked_today": bool(rel.get("talked_today", false)),
-					"gifts_this_week": int(rel.get("gifts_this_week", 0))
+					"gifts_this_week": maxi(0, int(rel.get("gifts_this_week", 0)))
 				}
 
+	active_slot = target_slot
 	EventBus.inventory_updated.emit()
 	EventBus.gold_changed.emit(InventoryManager.gold, 0)
 	EventBus.stamina_changed.emit(InventoryManager.stamina, InventoryManager.max_stamina)
@@ -166,21 +250,23 @@ func load_game(slot_index: int = -1) -> Dictionary:
 
 func get_slot_summary(slot_index: int) -> Dictionary:
 	var path := get_save_path(slot_index)
-	if not FileAccess.file_exists(path):
-		return { "exists": false, "slot": slot_index }
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return { "exists": false, "slot": slot_index }
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return { "exists": false, "slot": slot_index }
-	var clock: Dictionary = parsed.get("clock", {})
-	var p: Dictionary = parsed.get("player", {})
+	if not FileAccess.file_exists(path) and not FileAccess.file_exists(get_bak_path(slot_index)):
+		return { "exists": false, "corrupted": false, "slot": slot_index }
+	var parsed: Dictionary = _read_parsed_save(path)
+	if parsed.is_empty():
+		parsed = _read_parsed_save(get_bak_path(slot_index))
+	if parsed.is_empty():
+		return { "exists": false, "corrupted": true, "slot": slot_index }
+	var clock_raw: Variant = parsed.get("clock", {})
+	var clock: Dictionary = clock_raw if typeof(clock_raw) == TYPE_DICTIONARY else {}
+	var p_raw: Variant = parsed.get("player", {})
+	var p: Dictionary = p_raw if typeof(p_raw) == TYPE_DICTIONARY else {}
 	return {
 		"exists": true,
+		"corrupted": false,
 		"slot": slot_index,
-		"year": int(clock.get("year", 1)),
+		"year": maxi(1, int(clock.get("year", 1))),
 		"season": str(clock.get("season", "spring")),
-		"day": int(clock.get("day", 1)),
-		"gold": int(p.get("gold", 0))
+		"day": clampi(int(clock.get("day", 1)), 1, TimeManager.DAYS_PER_SEASON),
+		"gold": maxi(0, int(p.get("gold", 0)))
 	}

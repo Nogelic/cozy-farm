@@ -53,19 +53,22 @@ func _ready() -> void:
 		_apply_loaded_state(saved)
 
 func _apply_loaded_state(saved: Dictionary) -> void:
-	farm_tiles.set_tiles_data(saved.get("farm_tiles", {}))
+	var tiles_raw: Variant = saved.get("farm_tiles", {})
+	farm_tiles.set_tiles_data(tiles_raw if typeof(tiles_raw) == TYPE_DICTIONARY else {})
 	shipping_bin.queued_items.clear()
-	var bin_items: Array = saved.get("shipping_bin", [])
+	var bin_raw: Variant = saved.get("shipping_bin", [])
+	var bin_items: Array = bin_raw if typeof(bin_raw) == TYPE_ARRAY else []
 	for entry in bin_items:
 		if typeof(entry) == TYPE_DICTIONARY:
 			shipping_bin.queued_items.append(entry)
-	var saved_animals: Array = saved.get("animals", [])
-	if animal_manager:
+	var animals_raw: Variant = saved.get("animals", [])
+	var saved_animals: Array = animals_raw if typeof(animals_raw) == TYPE_ARRAY else []
+	if animal_manager and not bool(saved.get("_preserve_starter_animals", false)):
 		animal_manager.animals.clear()
 		for a in saved_animals:
 			if typeof(a) == TYPE_DICTIONARY:
 				animal_manager.animals.append(a)
-	current_mine_floor = int(saved.get("mine_floor", 1))
+	current_mine_floor = maxi(1, int(saved.get("mine_floor", 1)))
 	max_mine_floor = maxi(current_mine_floor, int(saved.get("max_mine_floor", 1)))
 	_cached_mine_floor = -1
 	_cached_floor_layout.clear()
@@ -104,10 +107,17 @@ func _get_save_extra() -> Dictionary:
 	}
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
 		if what == NOTIFICATION_APPLICATION_PAUSED:
 			EventBus.toast_requested.emit("Auto-save tersimpan")
+		elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+			TimeManager.is_paused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if hud and hud.has_method("_sync_pause_state"):
+			hud._sync_pause_state()
+		else:
+			TimeManager.is_paused = false
 
 func _on_action_pressed() -> void:
 	InteractionHandler.handle_action_pressed(self)

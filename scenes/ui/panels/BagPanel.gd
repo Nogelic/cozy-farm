@@ -48,6 +48,7 @@ func rebuild() -> void:
 		var base_price: int = item_def.get("sell_price", 0)
 		var mult: float = 1.5 if q == 2 else (1.25 if q == 1 else 1.0)
 		var sell_price: int = int(floor(base_price * mult))
+		var quick_sell_price: int = maxi(1, int(floor(sell_price * 0.9)))
 		var btn := Button.new()
 		if item_id.begins_with("tool_") or sell_price <= 0:
 			btn.text = "%s%s x%d" % [item_def.get("name", item_id), q_tag, qty]
@@ -65,11 +66,11 @@ func rebuild() -> void:
 						AudioManager.play_tone(540.0, 0.08, 0.15)
 						rebuild())
 				row.add_child(eat_btn)
-			btn.text = "Jual %s%s x%d (+%dg)" % [item_def.get("name", item_id), q_tag, qty, sell_price]
+			btn.text = "Jual %s%s x%d (+%dg)" % [item_def.get("name", item_id), q_tag, qty, quick_sell_price]
 			var idx := i
 			btn.pressed.connect(func():
 				if InventoryManager.remove_item_at(idx, 1):
-					InventoryManager.add_gold(sell_price)
+					InventoryManager.add_gold(quick_sell_price)
 					AudioManager.play_sfx_named("coin")
 					rebuild())
 			row.add_child(btn)

@@ -24,7 +24,10 @@ func cast_rain_chant() -> void:
 				if typeof(t) == TYPE_DICTIONARY and t.get("tilled", false):
 					t["watered"] = true
 					count += 1
-	farm_tiles.queue_redraw()
+	if farm_tiles.has_method("mark_dirty"):
+		farm_tiles.mark_dirty()
+	else:
+		farm_tiles.queue_redraw()
 	mana_changed.emit()
 	AudioManager.play_sfx_named("water")
 	EventBus.toast_requested.emit("Mantra Hujan! %d petak tersiram (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])
@@ -54,7 +57,10 @@ func cast_bloom_song() -> void:
 					if t["days_grown"] >= crop_def.get("total_days", 4):
 						t["ready"] = true
 					count += 1
-	farm_tiles.queue_redraw()
+	if farm_tiles.has_method("mark_dirty"):
+		farm_tiles.mark_dirty()
+	else:
+		farm_tiles.queue_redraw()
 	mana_changed.emit()
 	AudioManager.play_sfx_named("plant")
 	EventBus.toast_requested.emit("Bloom Song! %d tanaman tumbuh lebih cepat (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])
@@ -112,7 +118,10 @@ func cast_harvest_song() -> void:
 							t["ready"] = false
 							t["withered"] = false
 						count += 1
-	farm_tiles.queue_redraw()
+	if farm_tiles.has_method("mark_dirty"):
+		farm_tiles.mark_dirty()
+	else:
+		farm_tiles.queue_redraw()
 	mana_changed.emit()
 	AudioManager.play_sfx_named("harvest")
 	EventBus.toast_requested.emit("Lagu Panen! %d tanaman dipanen (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])

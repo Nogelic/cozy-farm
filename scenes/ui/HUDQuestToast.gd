@@ -44,6 +44,7 @@ func on_day_started() -> void:
 	_quest_done = false
 	InventoryManager.set_meta("quest_progress", 0)
 	InventoryManager.set_meta("quest_done", false)
+	InventoryManager.set_meta("daily_action_done", false)
 	update_quest_text()
 
 func on_item_shipped(qty: int) -> void:
@@ -72,6 +73,9 @@ func is_daily_reward_claimed() -> bool:
 
 func claim_daily_reward() -> Dictionary:
 	if is_daily_reward_claimed():
+		return { "claimed": false }
+	if not bool(InventoryManager.get_meta("daily_action_done", false)) and _quest_progress <= 0:
+		EventBus.toast_requested.emit("Lakukan 1 aktivitas dulu (tanam/siram/jual/tambang) untuk klaim Bekal!")
 		return { "claimed": false }
 	var today_key: String = "%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
 	var streak: int = int(InventoryManager.get_meta("daily_streak", 0)) + 1

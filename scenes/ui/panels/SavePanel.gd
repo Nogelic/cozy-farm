@@ -44,6 +44,8 @@ func rebuild() -> void:
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if info.get("exists", false):
 			lbl.text = "Slot %d: Th %d %s Hr %d (%dG)" % [slot, int(info.get("year", 1)), str(info.get("season", "spring")), int(info.get("day", 1)), int(info.get("gold", 0))]
+		elif info.get("corrupted", false):
+			lbl.text = "Slot %d: Data Rusak!" % slot
 		else:
 			lbl.text = "Slot %d: Kosong" % slot
 		row.add_child(lbl)

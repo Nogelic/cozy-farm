@@ -32,23 +32,25 @@ func _rebuild_list() -> void:
 
 	for item_id in shop_items:
 		var item_def := GameData.get_item(item_id)
-		var price: int = item_def.get("buy_price", 0)
+		var base_price: int = item_def.get("buy_price", 0)
+		var eff_price: int = _get_effective_price(base_price)
 		var season_tag: String = ""
+		var in_season: bool = true
 		if item_id.begins_with("seed_"):
 			for cid in GameData.crops.keys():
 				if GameData.crops[cid].get("seed_item_id", "") == item_id:
-					var ok: bool = TimeManager.get_season() in GameData.crops[cid].get("seasons", [])
-					season_tag = " [Musim ini]" if ok else " [Beda musim]"
+					in_season = TimeManager.get_season() in GameData.crops[cid].get("seasons", [])
+					season_tag = " [Musim ini]" if in_season else " [Beda musim]"
 					break
 		var row := HBoxContainer.new()
 		var btn := Button.new()
-		btn.text = "%s%s - %dg" % [item_def.get("name", item_id), season_tag, price]
+		btn.text = "%s%s - %dg" % [item_def.get("name", item_id), season_tag, eff_price]
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.pressed.connect(func(): _buy_item(item_id, price, 1))
+		btn.pressed.connect(func(): _buy_item(item_id, base_price, 1, in_season))
 		row.add_child(btn)
 		var btn5 := Button.new()
-		btn5.text = "x5 (%dg)" % (price * 5)
-		btn5.pressed.connect(func(): _buy_item(item_id, price, 5))
+		btn5.text = "x5 (%dg)" % (eff_price * 5)
+		btn5.pressed.connect(func(): _buy_item(item_id, base_price, 5, in_season))
 		row.add_child(btn5)
 		list_container.add_child(row)
 
@@ -165,9 +167,16 @@ func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callab
 	AudioManager.play_sfx_named("quest_complete")
 	_rebuild_list()
 
-func _buy_item(item_id: String, price: int, qty: int = 1) -> void:
+func _get_effective_price(price: int) -> int:
 	var is_fest: bool = TimeManager.get_today_festival() != ""
-	var unit_price: int = int(round(price * 0.8)) if is_fest else price
+	return int(round(price * 0.8)) if is_fest else price
+
+func _buy_item(item_id: String, price: int, qty: int = 1, in_season: bool = true) -> void:
+	if item_id.begins_with("seed_") and not in_season:
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Benih ini tidak cocok untuk musim sekarang!")
+		return
+	var unit_price: int = _get_effective_price(price)
 	var total_cost: int = unit_price * qty
 	if InventoryManager.gold < total_cost:
 		AudioManager.play_tone(220.0, 0.1)
