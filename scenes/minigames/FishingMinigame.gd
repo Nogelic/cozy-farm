@@ -165,7 +165,9 @@ func _finish(won: bool) -> void:
 	if _ui_root:
 		_ui_root.visible = false
 	if won:
-		InventoryManager.add_item(target_fish_id, 1)
-		fish_caught.emit(target_fish_id)
+		if InventoryManager.add_item(target_fish_id, 1):
+			fish_caught.emit(target_fish_id)
+		else:
+			EventBus.toast_requested.emit("Tas penuh! Ikan tidak muat.")
 	else:
 		fish_escaped.emit()

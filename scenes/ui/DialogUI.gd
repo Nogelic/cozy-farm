@@ -33,6 +33,11 @@ func _advance() -> void:
 	_index += 1
 	if _index >= _lines.size():
 		panel.visible = false
-		TimeManager.is_paused = false
+		var scene := get_tree().current_scene
+		var hud := scene.get_node_or_null("HUD") if scene else null
+		if hud and hud.has_method("_sync_pause_state"):
+			hud._sync_pause_state()
+		else:
+			TimeManager.is_paused = false
 	else:
 		text_label.text = str(_lines[_index])

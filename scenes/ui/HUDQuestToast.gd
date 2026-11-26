@@ -34,6 +34,11 @@ func show_toast(msg: String) -> void:
 	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, 0.4)
 	_toast_tween.tween_callback(func(): _toast_label.visible = false)
 
+func refresh_from_meta() -> void:
+	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
+	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
+	update_quest_text()
+
 func on_day_started() -> void:
 	_quest_progress = 0
 	_quest_done = false
@@ -60,3 +65,33 @@ func update_quest_text() -> void:
 		_quest_label.text = "Quest Harian: Selesai! (+%dg)" % QUEST_REWARD
 	else:
 		_quest_label.text = "Quest: Kirim %d/%d hasil (+%dg)" % [_quest_progress, QUEST_TARGET, QUEST_REWARD]
+
+func is_daily_reward_claimed() -> bool:
+	var today_key: String = "%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
+	return str(InventoryManager.get_meta("daily_reward_claimed_day", "")) == today_key
+
+func claim_daily_reward() -> Dictionary:
+	if is_daily_reward_claimed():
+		return { "claimed": false }
+	var today_key: String = "%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
+	var streak: int = int(InventoryManager.get_meta("daily_streak", 0)) + 1
+	InventoryManager.set_meta("daily_reward_claimed_day", today_key)
+	InventoryManager.set_meta("daily_streak", streak)
+	var gold_bonus: int = 20 + 5 * mini(streak, 5)
+	InventoryManager.add_gold(gold_bonus)
+	var extra_msg: String = ""
+	if streak % 3 == 0:
+		var season_seed: String = "seed_parsnip"
+		match TimeManager.get_season():
+			"summer": season_seed = "seed_melon"
+			"fall": season_seed = "seed_pumpkin"
+			"winter": season_seed = "seed_glowshroom"
+		if InventoryManager.add_item(season_seed, 2):
+			var s_name: String = str(GameData.get_item(season_seed).get("name", season_seed))
+			extra_msg = " + 2x %s" % s_name
+		else:
+			InventoryManager.restore_stamina(20)
+			extra_msg = " + 20 Stamina"
+	AudioManager.play_sfx_named("bonus")
+	EventBus.toast_requested.emit("Bekal Pagi (Hari #%d): +%dg%s!" % [streak, gold_bonus, extra_msg])
+	return { "claimed": true, "streak": streak, "gold": gold_bonus }

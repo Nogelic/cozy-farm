@@ -23,6 +23,10 @@ var _cached_mine_floor: int = -1
 var _cached_floor_layout: Dictionary = {}
 var _low_stamina_warned: bool = false
 var _midnight_warned: bool = false
+var _last_hud_gpos: Vector2i = Vector2i(999999, 999999)
+var _last_hud_slot: int = -1
+var _last_tile_rev: int = -1
+var _last_ctx_pos: Vector2 = Vector2(999999, 999999)
 @onready var touch_controls: CanvasLayer = get_node_or_null("TouchControls")
 @onready var hud: CanvasLayer = get_node_or_null("HUD")
 
@@ -63,15 +67,31 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 				animal_manager.animals.append(a)
 	current_mine_floor = int(saved.get("mine_floor", 1))
 	max_mine_floor = maxi(current_mine_floor, int(saved.get("max_mine_floor", 1)))
+	_cached_mine_floor = -1
+	_cached_floor_layout.clear()
+	_update_weather_particles(TimeManager.weather_today)
+	if hud and hud.has_method("refresh_quest_toast"):
+		hud.refresh_quest_toast()
 
 func _process(_delta: float) -> void:
 	if player and farm_tiles:
 		var gpos: Vector2i = player.get_target_grid_pos()
 		farm_tiles.set_target_grid_pos(gpos)
-		if hud and hud.has_method("update_farm_hud") and farm_tiles.has_method("get_tile_status_text"):
-			hud.update_farm_hud(farm_tiles.get_tile_status_text(gpos), farm_tiles.count_ready_crops())
-	if touch_controls and player and touch_controls.has_method("set_action_label"):
-		touch_controls.set_action_label(_get_context_action_label())
+		var cur_rev: int = int(farm_tiles.get("_tile_revision"))
+		var cur_slot: int = InventoryManager.active_slot
+		var pos_changed: bool = player.global_position.distance_squared_to(_last_ctx_pos) > 4.0
+		if gpos != _last_hud_gpos or cur_slot != _last_hud_slot or cur_rev != _last_tile_rev:
+			_last_hud_gpos = gpos
+			_last_hud_slot = cur_slot
+			_last_tile_rev = cur_rev
+			if hud and hud.has_method("update_farm_hud") and farm_tiles.has_method("get_tile_status_text"):
+				hud.update_farm_hud(farm_tiles.get_tile_status_text(gpos), farm_tiles.count_ready_crops())
+			if touch_controls and touch_controls.has_method("set_action_label"):
+				touch_controls.set_action_label(_get_context_action_label())
+				_last_ctx_pos = player.global_position
+		elif pos_changed and touch_controls and touch_controls.has_method("set_action_label"):
+			_last_ctx_pos = player.global_position
+			touch_controls.set_action_label(_get_context_action_label())
 
 func _get_context_action_label() -> String:
 	return InteractionHandler.get_context_action_label(self)

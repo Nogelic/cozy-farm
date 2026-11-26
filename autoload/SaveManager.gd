@@ -4,16 +4,20 @@ const SAVE_DIR: String = "user://saves/"
 const SAVE_PATH: String = "user://saves/slot_1.json"
 const TMP_PATH: String = "user://saves/slot_1.tmp"
 
+var active_slot: int = 1
+
 func get_save_path(slot_index: int = 1) -> String:
 	return "%sslot_%d.json" % [SAVE_DIR, clampi(slot_index, 1, 3)]
 
 func get_tmp_path(slot_index: int = 1) -> String:
 	return "%sslot_%d.tmp" % [SAVE_DIR, clampi(slot_index, 1, 3)]
 
-func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dictionary = {}, slot_index: int = 1) -> bool:
+func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dictionary = {}, slot_index: int = -1) -> bool:
+	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
+	active_slot = target_slot
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
-	var save_path := get_save_path(slot_index)
-	var tmp_path := get_tmp_path(slot_index)
+	var save_path := get_save_path(target_slot)
+	var tmp_path := get_tmp_path(target_slot)
 	var upgrades_dict: Dictionary = {
 		"watering_lv2": InventoryManager.get_meta("watering_lv2", false),
 		"watering_lv3": InventoryManager.get_meta("watering_lv3", false),
@@ -30,6 +34,8 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		"ancient_tree_level": InventoryManager.get_meta("ancient_tree_level", 0),
 		"quest_progress": InventoryManager.get_meta("quest_progress", 0),
 		"quest_done": InventoryManager.get_meta("quest_done", false),
+		"daily_reward_claimed_day": InventoryManager.get_meta("daily_reward_claimed_day", ""),
+		"daily_streak": InventoryManager.get_meta("daily_streak", 0),
 		"catalog_claimed_25": InventoryManager.get_meta("catalog_claimed_25", false),
 		"catalog_claimed_50": InventoryManager.get_meta("catalog_claimed_50", false),
 		"catalog_claimed_75": InventoryManager.get_meta("catalog_claimed_75", false),
@@ -85,10 +91,12 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		return false
 	return true
 
-func load_game(slot_index: int = 1) -> Dictionary:
-	var save_path := get_save_path(slot_index)
+func load_game(slot_index: int = -1) -> Dictionary:
+	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
+	var save_path := get_save_path(target_slot)
 	if not FileAccess.file_exists(save_path):
 		return {}
+	active_slot = target_slot
 	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
 		return {}
@@ -100,6 +108,7 @@ func load_game(slot_index: int = 1) -> Dictionary:
 	TimeManager.year = int(clock.get("year", 1))
 	TimeManager.day = int(clock.get("day", 1))
 	TimeManager.minute_of_day = int(clock.get("minute_of_day", TimeManager.START_MINUTE))
+	TimeManager._accum = 0.0
 	TimeManager.weather_today = clock.get("weather_today", "sunny")
 	TimeManager.weather_tomorrow = clock.get("weather_tomorrow", "sunny")
 	var s_idx: int = TimeManager.SEASONS.find(clock.get("season", "spring"))

@@ -104,7 +104,7 @@ func interact() -> void:
 		greeting = "Kamu sudah seperti keluarga di desa ini. Terima kasih selalu menjaga ladang & warga!"
 	elif hearts >= 5:
 		greeting = "Aku selalu menantikan obrolan kita! Rahasia kecil: ikan legendaris muncul saat hujan dengan pancing Lv2."
-	elif TimeManager.weather_today == "rainy":
+	elif TimeManager.weather_today in ["rain", "storm"]:
 		greeting = "Hujan turun deras hari ini, cocok untuk memancing atau menambang!"
 	elif hearts >= 2:
 		greeting = "Senang melihatmu lagi, sahabat! Ini sedikit tips: masak hasil panenmu untuk stamina ekstra!"

@@ -11,15 +11,33 @@ signal joystick_moved(vector: Vector2)
 
 var _touch_index: int = -1
 var _origin: Vector2 = Vector2.ZERO
+var _action_held: bool = false
+var _action_repeat_timer: float = 0.0
 
 func _ready() -> void:
 	joystick_base.visible = false
 	action_btn.pressed.connect(func(): EventBus.action_button_pressed.emit())
+	action_btn.button_down.connect(func():
+		_action_held = true
+		_action_repeat_timer = 0.28)
+	action_btn.button_up.connect(func(): _action_held = false)
 
-func _input(event: InputEvent) -> void:
+func _process(delta: float) -> void:
+	if not _action_held or TimeManager.is_paused:
+		return
+	_action_repeat_timer -= delta
+	if _action_repeat_timer <= 0.0:
+		_action_repeat_timer = 0.22
+		EventBus.action_button_pressed.emit()
+
+func _unhandled_input(event: InputEvent) -> void:
 	if TimeManager.is_paused:
 		if _touch_index != -1:
 			_reset_joystick()
+		_action_held = false
+		return
+	if event.is_action_pressed("ui_accept"):
+		EventBus.action_button_pressed.emit()
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _touch_index == -1:

@@ -153,12 +153,15 @@ func eat_item_at(slot_index: int) -> bool:
 	var mult: float = 1.5 if quality >= 2 else (1.25 if quality == 1 else 1.0)
 	energy = int(round(energy * mult))
 	mana_gain = int(round(mana_gain * mult))
+	var buff: Dictionary = item_def.get("buff", {})
+	if buff.is_empty() and (energy <= 0 or stamina >= max_stamina) and (mana_gain <= 0 or mana >= max_mana):
+		EventBus.toast_requested.emit("Stamina & Mana sudah penuh!")
+		return false
 	if remove_item_at(slot_index, 1):
 		if energy > 0:
 			restore_stamina(energy)
 		if mana_gain > 0:
 			restore_mana(mana_gain)
-		var buff: Dictionary = item_def.get("buff", {})
 		if not buff.is_empty():
 			set_meta("active_buff", buff.duplicate())
 			EventBus.toast_requested.emit("Buff aktif: %s!" % str(buff.get("label", buff.get("type", "Boost"))))

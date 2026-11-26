@@ -40,6 +40,14 @@ func _physics_process(delta: float) -> void:
 func set_joystick_input(vec: Vector2) -> void:
 	joystick_vector = vec
 
+func play_action_bump() -> void:
+	if sprite == null or not is_inside_tree():
+		return
+	var dir := facing_dir.normalized() if facing_dir.length() > 0.0 else Vector2.DOWN
+	var tw := create_tween()
+	tw.tween_property(sprite, "position", Vector2(-6.0, -12.0) + dir * 3.0, 0.06)
+	tw.tween_property(sprite, "position", Vector2(-6.0, -12.0), 0.06)
+
 func get_target_grid_pos(tile_size: int = 16) -> Vector2i:
 	var target_world: Vector2 = global_position + (facing_dir.normalized() * float(tile_size))
 	return Vector2i(floori(target_world.x / tile_size), floori(target_world.y / tile_size))

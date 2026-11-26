@@ -32,6 +32,7 @@ var _quest_label: Label
 var _quest_toast: Node
 var _tile_info_label: Label
 var _harvest_all_btn: Button
+var _daily_btn: Button
 var _last_ready_count: int = -1
 
 func _ready() -> void:
@@ -201,6 +202,14 @@ func _setup_hud_extras() -> void:
 	_harvest_all_btn.add_theme_font_size_override("font_size", 10)
 	_harvest_all_btn.pressed.connect(_on_harvest_all_pressed)
 	add_child(_harvest_all_btn)
+
+	_daily_btn = Button.new()
+	_daily_btn.position = Vector2(546, 134)
+	_daily_btn.custom_minimum_size = Vector2(84, 24)
+	_daily_btn.add_theme_font_size_override("font_size", 10)
+	_daily_btn.pressed.connect(_on_daily_reward_pressed)
+	add_child(_daily_btn)
+	_sync_daily_btn()
 	update_farm_hud("", 0)
 
 func update_farm_hud(tile_text: String, ready_count: int) -> void:
@@ -248,6 +257,21 @@ func _update_mana_bar() -> void:
 func _on_day_started(_y: int, _s: String, _d: int, _w: String) -> void:
 	if _quest_toast:
 		_quest_toast.on_day_started()
+	_sync_daily_btn()
+
+func _sync_daily_btn() -> void:
+	if _daily_btn == null or _quest_toast == null:
+		return
+	var claimed: bool = _quest_toast.is_daily_reward_claimed()
+	_daily_btn.disabled = claimed
+	_daily_btn.text = "✓ Bekal" if claimed else "🎁 Bekal"
+	_daily_btn.modulate = Color(0.75, 0.75, 0.75, 0.8) if claimed else Color(1.0, 0.92, 0.45)
+
+func _on_daily_reward_pressed() -> void:
+	if TimeManager.is_paused or _quest_toast == null:
+		return
+	_quest_toast.claim_daily_reward()
+	_sync_daily_btn()
 
 func _on_item_shipped(_item_id: String, qty: int, _val: int) -> void:
 	if _quest_toast:
@@ -258,8 +282,24 @@ func _setup_bag_panel() -> void:
 	_bag_panel.closed.connect(_sync_pause_state)
 	add_child(_bag_panel)
 
+func refresh_quest_toast() -> void:
+	if _quest_toast and _quest_toast.has_method("refresh_from_meta"):
+		_quest_toast.refresh_from_meta()
+	_sync_daily_btn()
+
 func _sync_pause_state() -> void:
-	TimeManager.is_paused = _bag_panel.visible or _craft_panel.visible or _catalog_panel.visible or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible)
+	var scene := get_tree().current_scene
+	var dialog_open: bool = false
+	var shop_open: bool = false
+	var fish_open: bool = false
+	if scene:
+		var dlg := scene.get_node_or_null("DialogUI/Panel") as Control
+		dialog_open = dlg != null and dlg.visible
+		var shp := scene.get_node_or_null("ShopUI/Panel") as Control
+		shop_open = shp != null and shp.visible
+		var fsh := scene.get_node_or_null("FishingMinigame/Logic")
+		fish_open = fsh != null and bool(fsh.get("is_active"))
+	TimeManager.is_paused = dialog_open or shop_open or fish_open or _bag_panel.visible or _craft_panel.visible or _catalog_panel.visible or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible)
 
 func _close_all_panels() -> void:
 	_bag_panel.visible = false

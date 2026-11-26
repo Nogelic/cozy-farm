@@ -25,6 +25,10 @@ func talk_to_npc(npc_id: String) -> void:
 		rel["talked_today"] = true
 		rel["points"] = clampi(rel["points"] + 20, 0, MAX_POINTS)
 
+func add_points(npc_id: String, delta: int) -> void:
+	var rel := _ensure_npc(npc_id)
+	rel["points"] = clampi(rel["points"] + delta, 0, MAX_POINTS)
+
 func give_gift(npc_id: String, item_id: String, npc_def: Dictionary) -> bool:
 	var rel := _ensure_npc(npc_id)
 	var bday: Dictionary = npc_def.get("birthday", {})

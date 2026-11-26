@@ -8,6 +8,7 @@ var tiles: Dictionary = {}
 var target_grid_pos: Vector2i = Vector2i.ZERO
 var _cached_ready_count: int = 0
 var _ready_dirty: bool = true
+var _tile_revision: int = 0
 
 func _ready() -> void:
 	EventBus.tile_interacted.connect(_on_tile_interacted)
@@ -19,6 +20,7 @@ func _ready() -> void:
 func set_tiles_data(data: Dictionary) -> void:
 	tiles = data.duplicate(true)
 	_ready_dirty = true
+	_tile_revision += 1
 	queue_redraw()
 
 func set_target_grid_pos(pos: Vector2i) -> void:
@@ -27,13 +29,13 @@ func set_target_grid_pos(pos: Vector2i) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	_ready_dirty = true
 	FarmTileRenderer.draw_tiles(self, tiles, target_grid_pos, TILE_SIZE)
 
 func _key(pos: Vector2i) -> String:
 	return "%d,%d" % [pos.x, pos.y]
 
 func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
+	_tile_revision += 1
 	var k := _key(grid_pos)
 	var state: Dictionary = tiles.get(k, {})
 
@@ -89,12 +91,13 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	elif item_id == "tool_axe":
 		if state.get("tree", false):
 			var wood_qty: int = randi_range(6, 10)
+			if not InventoryManager.can_add_item("res_wood", wood_qty):
+				EventBus.toast_requested.emit("Tas penuh!")
+				return
 			if not InventoryManager.consume_stamina(3):
 				EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 				return
-			if not InventoryManager.add_item("res_wood", wood_qty):
-				EventBus.toast_requested.emit("Tas penuh!")
-				return
+			InventoryManager.add_item("res_wood", wood_qty)
 			tiles.erase(k)
 			AudioManager.play_sfx_named("till")
 			_spawn_vfx(grid_pos, Color(0.45, 0.28, 0.14))
@@ -359,6 +362,7 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 	# Respawn trees slowly up to 6
 	_spawn_trees(6)
 	_ready_dirty = true
+	_tile_revision += 1
 	queue_redraw()
 
 func _find_crop_by_seed(seed_id: String) -> String:

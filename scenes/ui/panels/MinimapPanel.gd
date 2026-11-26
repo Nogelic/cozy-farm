@@ -19,6 +19,6 @@ func _process(_delta: float) -> void:
 		return
 	var player := get_tree().current_scene.get_node_or_null("Player") as Node2D
 	if player:
-		var nx: float = clampf(player.global_position.x / 640.0, 0.0, 1.0)
-		var ny: float = clampf(player.global_position.y / 360.0, 0.0, 1.0)
+		var nx: float = clampf((player.global_position.x + 400.0) / 800.0, 0.0, 1.0)
+		var ny: float = clampf((player.global_position.y + 400.0) / 800.0, 0.0, 1.0)
 		_player_dot.position = Vector2(nx * 60.0, ny * 46.0)

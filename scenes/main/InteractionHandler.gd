@@ -24,10 +24,19 @@ static func get_context_action_label(main: Node2D) -> String:
 		var k: String = "%d,%d" % [gpos.x, gpos.y]
 		var state: Dictionary = ft.tiles.get(k, {}) if ft.get("tiles") != null else {}
 		var active_id: String = str(InventoryManager.get_active_item().get("item_id", ""))
-		if active_id == "tool_hoe" and state.is_empty():
-			return "Cangkul"
-		if active_id == "tool_watering_can" and state.get("tilled", false) and not state.get("watered", false):
-			return "Siram"
+		if active_id == "tool_hoe":
+			var hoe_offsets: Array[Vector2i] = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)] if InventoryManager.get_meta("hoe_lv2", false) else [Vector2i.ZERO]
+			for off in hoe_offsets:
+				var ok_k: String = "%d,%d" % [gpos.x + off.x, gpos.y + off.y]
+				if ft.tiles.get(ok_k, {}).is_empty():
+					return "Cangkul"
+		if active_id == "tool_watering_can":
+			var w_offsets: Array[Vector2i] = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)] if InventoryManager.get_meta("watering_lv2", false) else [Vector2i.ZERO]
+			for off in w_offsets:
+				var wk: String = "%d,%d" % [gpos.x + off.x, gpos.y + off.y]
+				var wst: Dictionary = ft.tiles.get(wk, {})
+				if wst.get("tilled", false) and not wst.get("watered", false):
+					return "Siram"
 		if active_id == "tool_scythe" and state.get("withered", false):
 			return "Sabit"
 		if active_id == "tool_axe" and (state.get("tree", false) or state.get("sprinkler", false) or state.get("scarecrow", false)):
@@ -85,6 +94,8 @@ static func handle_action_pressed(main: Node2D) -> void:
 		return
 
 	var grid_pos: Vector2i = main.player.get_target_grid_pos()
+	if main.player.has_method("play_action_bump"):
+		main.player.play_action_bump()
 	EventBus.tile_interacted.emit(grid_pos, item_id)
 	main.farm_tiles.queue_redraw()
 
@@ -137,6 +148,14 @@ static func _handle_mine(main: Node2D) -> void:
 			main._cached_floor_layout.clear()
 			EventBus.toast_requested.emit("Elevator ke Lantai %d" % main.current_mine_floor)
 		)
+		return
+	var has_bag_space: bool = false
+	for s in InventoryManager.slots:
+		if s.is_empty():
+			has_bag_space = true
+			break
+	if not has_bag_space:
+		EventBus.toast_requested.emit("Tas penuh! Kosongkan 1 slot untuk menambang.")
 		return
 	var mine_cost: int = 1 if pick_lv3 else (2 if pick_lv2 else 4)
 	if not InventoryManager.consume_stamina(mine_cost):

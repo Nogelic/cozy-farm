@@ -26,7 +26,7 @@ var _accum: float = 0.0
 func _process(delta: float) -> void:
 	if is_paused:
 		return
-	_accum += delta
+	_accum += minf(delta, 0.5)
 	if _accum >= REAL_SECONDS_PER_TICK:
 		_accum -= REAL_SECONDS_PER_TICK
 		advance_minutes(IN_GAME_MINUTES_PER_TICK)

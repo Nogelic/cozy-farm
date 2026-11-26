@@ -70,7 +70,7 @@ func cast_forest_return() -> void:
 	var player := scene.get_node_or_null("Player")
 	if not player:
 		return
-	var bed_spot := scene.get_node_or_null("BedSpot")
+	var bed_spot := scene.get_node_or_null("Bed")
 	if bed_spot:
 		player.global_position = bed_spot.global_position + Vector2(0, 20)
 	else:
