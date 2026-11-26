@@ -139,6 +139,8 @@ func _setup_hud_extras() -> void:
 	cal_btn.custom_minimum_size = Vector2(64, 30)
 	cal_btn.pressed.connect(_show_calendar)
 	top_bar.add_child(cal_btn)
+	_setup_onboarding_banner()
+	top_bar.add_child(cal_btn)
 
 	_setup_bag_panel()
 	_setup_craft_panel()
@@ -447,3 +449,29 @@ func _show_calendar() -> void:
 	else:
 		lines.append("Festival musim %s: %s" % [season.capitalize(), ", ".join(fests)])
 	EventBus.dialog_requested.emit("Kalender & Cuaca", lines)
+
+func _setup_onboarding_banner() -> void:
+	if TimeManager.day != 1 or TimeManager.year != 1 or TimeManager.season != "spring":
+		return
+	var banner := PanelContainer.new()
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	banner.offset_left = 100.0
+	banner.offset_right = -100.0
+	banner.offset_top = -74.0
+	banner.offset_bottom = -48.0
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.10, 0.08, 0.06, 0.82)
+	style.set_corner_radius_all(6)
+	banner.add_theme_stylebox_override("panel", style)
+	var lbl := Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.text = "Tips Hari 1: 1) Cangkul tanah  2) Pilih Benih & Tanam  3) Siram / Tidur di Kasur"
+	banner.add_child(lbl)
+	add_child(banner)
+	var t := get_tree().create_timer(18.0)
+	t.timeout.connect(func():
+		if is_instance_valid(banner):
+			banner.queue_free())

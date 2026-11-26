@@ -21,8 +21,8 @@ func _ready() -> void:
 
 	for i in range(InventoryManager.HOTBAR_SIZE):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(44, 44)
-		btn.add_theme_font_size_override("font_size", 10)
+		btn.custom_minimum_size = Vector2(36, 38)
+		btn.add_theme_font_size_override("font_size", 9)
 		btn.pressed.connect(func():
 			AudioManager.play_sfx_named("ui_click")
 			InventoryManager.set_active_slot(i))
@@ -41,11 +41,14 @@ func _refresh() -> void:
 		btn.add_theme_stylebox_override("normal", _style_active if is_active else _style_normal)
 		if item.is_empty():
 			btn.text = "-"
+			btn.tooltip_text = ""
 			btn.modulate = Color(1, 1, 1, 0.7)
 		else:
 			var item_def: Dictionary = GameData.get_item(item["item_id"])
-			var display: String = item_def.get("name", item["item_id"]).substr(0, 5)
+			var full_name: String = item_def.get("name", item["item_id"])
+			var display: String = full_name.substr(0, 5)
 			var q: int = item.get("quality", 0)
 			var q_tag: String = "★★" if q == 2 else ("★" if q == 1 else "")
 			btn.text = "%s%s\n%d" % [display, q_tag, item["qty"]]
+			btn.tooltip_text = "%s (%d)" % [full_name, item["qty"]]
 			btn.modulate = Color(1, 1, 1, 1)

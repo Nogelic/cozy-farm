@@ -46,7 +46,7 @@ offset_left = -16.0
 offset_top = -22.0
 offset_right = 16.0
 offset_bottom = -8.0
-text = "BED"
+text = "KASUR"
 horizontal_alignment = 1
 
 [node name="ShippingBin" type="Node2D" parent="."]
@@ -65,7 +65,7 @@ offset_left = -16.0
 offset_top = -22.0
 offset_right = 16.0
 offset_bottom = -8.0
-text = "BIN"
+text = "JUAL"
 horizontal_alignment = 1
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
@@ -88,7 +88,7 @@ offset_left = -20.0
 offset_top = -22.0
 offset_right = 20.0
 offset_bottom = -8.0
-text = "SHOP"
+text = "TOKO"
 horizontal_alignment = 1
 
 [node name="HUD" parent="." instance=ExtResource("3_hud")]
@@ -124,7 +124,7 @@ offset_left = -20.0
 offset_top = -24.0
 offset_right = 20.0
 offset_bottom = -10.0
-text = "FISH"
+text = "MANCING"
 horizontal_alignment = 1
 
 [node name="CoopSpot" type="Node2D" parent="."]
@@ -142,7 +142,7 @@ offset_left = -20.0
 offset_top = -24.0
 offset_right = 20.0
 offset_bottom = -10.0
-text = "COOP"
+text = "KANDANG"
 horizontal_alignment = 1
 
 [node name="MineSpot" type="Node2D" parent="."]
@@ -160,7 +160,7 @@ offset_left = -20.0
 offset_top = -24.0
 offset_right = 20.0
 offset_bottom = -10.0
-text = "MINE"
+text = "TAMBANG"
 horizontal_alignment = 1
 
 [connection signal="joystick_moved" from="TouchControls" to="Player" method="set_joystick_input"]
