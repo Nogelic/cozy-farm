@@ -144,3 +144,73 @@ func test_festival_flags_save_roundtrip_and_slime_bonus() -> void:
 	am._on_day_started(1, "spring", 2, "sunny")
 	assert_eq(InventoryManager.stamina, 110)
 	am.free()
+
+func test_inventory_count_remove_and_craft_full_bag_safety() -> void:
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "bar_copper", "qty": 1, "quality": 2 }
+	InventoryManager.slots[1] = { "item_id": "bar_copper", "qty": 2, "quality": 0 }
+	assert_eq(InventoryManager.count_item("bar_copper"), 3)
+	assert_true(InventoryManager.remove_item("bar_copper", 2))
+	# Lowest quality (0) must be consumed first, preserving starred item in slot 0
+	assert_eq(InventoryManager.count_item("bar_copper"), 1)
+	assert_eq(int(InventoryManager.slots[0].get("quality", 0)), 2)
+
+	# Full bag craft rollback safety: ingredients must NOT vanish when output cannot fit
+	for i in range(24):
+		InventoryManager.slots[i] = { "item_id": "crop_parsnip", "qty": 99, "quality": 0 }
+	InventoryManager.slots[0] = { "item_id": "res_wood", "qty": 10, "quality": 0 }
+	var crafter := load("res://scenes/ui/CraftingSystem.gd").new()
+	var fake_recipe := {
+		"output_item_id": "craft_scarecrow",
+		"output_qty": 1,
+		"ingredients": [{ "item_id": "res_wood", "qty": 5 }]
+	}
+	assert_false(crafter.craft(fake_recipe))
+	assert_eq(InventoryManager.count_item("res_wood"), 10, "Wood must not be lost if bag is full")
+	crafter.free()
+
+func test_hoe_and_water_no_stamina_drain_on_duplicate_click() -> void:
+	InventoryManager.set_meta("hoe_lv2", false)
+	InventoryManager.set_meta("hoe_lv3", false)
+	InventoryManager.set_meta("watering_lv2", false)
+	InventoryManager.set_meta("watering_lv3", false)
+	InventoryManager.stamina = 100
+	var ft := load("res://scenes/farm/FarmTileManager.gd").new()
+	ft.tiles.clear()
+	ft._on_tile_interacted(Vector2i(3, 3), "tool_hoe")
+	assert_eq(InventoryManager.stamina, 98)
+	# Duplicate hoe on already-tilled tile should NOT drain stamina
+	ft._on_tile_interacted(Vector2i(3, 3), "tool_hoe")
+	assert_eq(InventoryManager.stamina, 98)
+
+	ft._on_tile_interacted(Vector2i(3, 3), "tool_watering_can")
+	assert_eq(InventoryManager.stamina, 96)
+	# Duplicate watering on already-watered tile should NOT drain stamina
+	ft._on_tile_interacted(Vector2i(3, 3), "tool_watering_can")
+	assert_eq(InventoryManager.stamina, 96)
+	ft.free()
+
+func test_harvest_all_ready_and_tile_status_tooltip() -> void:
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	var ft := load("res://scenes/farm/FarmTileManager.gd").new()
+	ft.tiles.clear()
+	ft.tiles["2,2"] = { "tilled": true, "watered": true, "crop_id": "crop_parsnip", "days_grown": 4, "withered": false, "ready": true }
+	ft.tiles["3,2"] = { "tilled": true, "watered": false, "crop_id": "crop_strawberry", "days_grown": 5, "withered": false, "ready": true }
+	ft.tiles["4,2"] = { "tilled": true, "watered": false, "crop_id": "crop_parsnip", "days_grown": 2, "withered": false, "ready": false }
+	assert_eq(ft.count_ready_crops(), 2)
+	assert_true(ft.get_tile_status_text(Vector2i(4, 2)).find("2/4") != -1)
+
+	var res: Dictionary = ft.harvest_all_ready()
+	assert_eq(int(res.get("plots", 0)), 2)
+	assert_true(int(res.get("items", 0)) >= 2)
+	assert_eq(ft.count_ready_crops(), 0)
+	# Strawberry has regrow_days=3 (total_days=5 -> resets to 2 days_grown)
+	assert_eq(str(ft.tiles["3,2"].get("crop_id", "")), "crop_strawberry")
+	assert_eq(int(ft.tiles["3,2"].get("days_grown", 0)), 2)
+	assert_false(bool(ft.tiles["3,2"].get("ready", true)))
+	assert_eq(str(ft.tiles["2,2"].get("crop_id", "")), "")
+	ft.free()

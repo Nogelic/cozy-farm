@@ -30,6 +30,9 @@ var _mana_label: Label
 var _minimap_panel: PanelContainer
 var _quest_label: Label
 var _quest_toast: Node
+var _tile_info_label: Label
+var _harvest_all_btn: Button
+var _last_ready_count: int = -1
 
 func _ready() -> void:
 	_apply_style()
@@ -48,6 +51,11 @@ func _ready() -> void:
 	_update_mana_bar()
 
 func _apply_style() -> void:
+	if top_bar is HBoxContainer:
+		top_bar.add_theme_constant_override("separation", 4)
+	for lbl in [date_label, time_label, gold_label]:
+		if lbl:
+			lbl.add_theme_font_size_override("font_size", 10)
 	if top_bar is PanelContainer:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.16, 0.12, 0.09, 0.85)
@@ -174,6 +182,46 @@ func _setup_hud_extras() -> void:
 	_quest_toast = load("res://scenes/ui/HUDQuestToast.gd").new()
 	add_child(_quest_toast)
 	_quest_toast.setup(self, _quest_label)
+
+	for child in top_bar.get_children():
+		if child is Button:
+			child.add_theme_font_size_override("font_size", 10)
+			child.custom_minimum_size.x = maxf(38.0, child.custom_minimum_size.x - 10.0)
+
+	_tile_info_label = Label.new()
+	_tile_info_label.position = Vector2(215, 44)
+	_tile_info_label.add_theme_font_size_override("font_size", 10)
+	_tile_info_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.82))
+	add_child(_tile_info_label)
+
+	_harvest_all_btn = Button.new()
+	_harvest_all_btn.text = "Panen Semua"
+	_harvest_all_btn.position = Vector2(546, 104)
+	_harvest_all_btn.custom_minimum_size = Vector2(84, 26)
+	_harvest_all_btn.add_theme_font_size_override("font_size", 10)
+	_harvest_all_btn.pressed.connect(_on_harvest_all_pressed)
+	add_child(_harvest_all_btn)
+	update_farm_hud("", 0)
+
+func update_farm_hud(tile_text: String, ready_count: int) -> void:
+	if _tile_info_label and _tile_info_label.text != tile_text:
+		_tile_info_label.text = tile_text
+	if _harvest_all_btn and ready_count != _last_ready_count:
+		_last_ready_count = ready_count
+		if ready_count > 0:
+			_harvest_all_btn.text = "Panen (%d)" % ready_count
+			_harvest_all_btn.modulate = Color(1.0, 0.92, 0.45)
+		else:
+			_harvest_all_btn.text = "Panen Semua"
+			_harvest_all_btn.modulate = Color(0.88, 0.88, 0.88, 0.85)
+
+func _on_harvest_all_pressed() -> void:
+	if TimeManager.is_paused:
+		return
+	var scene := get_tree().current_scene
+	var farm_tiles := scene.get_node_or_null("FarmTileManager") if scene else null
+	if farm_tiles and farm_tiles.has_method("harvest_all_ready"):
+		farm_tiles.harvest_all_ready()
 
 func _show_toast(msg: String) -> void:
 	if _quest_toast:

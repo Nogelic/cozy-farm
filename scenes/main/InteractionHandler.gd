@@ -18,6 +18,24 @@ static func get_context_action_label(main: Node2D) -> String:
 		return "Tambang"
 	if main.shipping_bin and p.distance_to(main.shipping_bin.global_position) <= INTERACT_RANGE:
 		return "Jual"
+	var ft: Variant = main.get("farm_tiles")
+	if ft != null and main.player and main.player.has_method("get_target_grid_pos"):
+		var gpos: Vector2i = main.player.get_target_grid_pos()
+		var k: String = "%d,%d" % [gpos.x, gpos.y]
+		var state: Dictionary = ft.tiles.get(k, {}) if ft.get("tiles") != null else {}
+		var active_id: String = str(InventoryManager.get_active_item().get("item_id", ""))
+		if active_id == "tool_hoe" and state.is_empty():
+			return "Cangkul"
+		if active_id == "tool_watering_can" and state.get("tilled", false) and not state.get("watered", false):
+			return "Siram"
+		if active_id == "tool_scythe" and state.get("withered", false):
+			return "Sabit"
+		if active_id == "tool_axe" and (state.get("tree", false) or state.get("sprinkler", false) or state.get("scarecrow", false)):
+			return "Tebang" if state.get("tree", false) else "Ambil"
+		if active_id.begins_with("seed_") and state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false):
+			return "Tanam"
+		if state.get("ready", false):
+			return "Panen"
 	return "Pakai"
 
 static func handle_action_pressed(main: Node2D) -> void:

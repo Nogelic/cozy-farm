@@ -41,10 +41,56 @@ func set_active_slot(index: int) -> void:
 		active_slot = index
 		EventBus.active_hotbar_changed.emit(active_slot)
 
-func add_item(item_id: String, qty: int, quality: int = 0) -> bool:
+func can_add_item(item_id: String, qty: int, quality: int = 0) -> bool:
 	var item_def: Dictionary = GameData.get_item(item_id)
 	if item_def.is_empty() or qty <= 0:
 		return false
+	var stack_max: int = int(item_def.get("stack_max", 99))
+	var remaining: int = qty
+	for slot in slots:
+		if slot.is_empty():
+			remaining -= stack_max
+		elif slot.get("item_id", "") == item_id and int(slot.get("quality", 0)) == quality:
+			var cur_qty: int = int(slot.get("qty", slot.get("quantity", 0)))
+			if cur_qty < stack_max:
+				remaining -= (stack_max - cur_qty)
+		if remaining <= 0:
+			return true
+	return remaining <= 0
+
+func count_item(item_id: String) -> int:
+	var total: int = 0
+	for slot in slots:
+		if slot.get("item_id", "") == item_id:
+			total += int(slot.get("qty", slot.get("quantity", 0)))
+	return total
+
+func remove_item(item_id: String, qty: int = 1) -> bool:
+	if qty <= 0 or count_item(item_id) < qty:
+		return false
+	var remaining: int = qty
+	# Consume lowest quality first so starred items are preserved
+	for q in range(3):
+		for i in range(slots.size()):
+			var slot: Dictionary = slots[i]
+			if slot.get("item_id", "") == item_id and int(slot.get("quality", 0)) == q:
+				var slot_qty: int = int(slot.get("qty", slot.get("quantity", 0)))
+				var take: int = mini(remaining, slot_qty)
+				if take > 0:
+					slots[i]["qty"] = slot_qty - take
+					if slots[i]["qty"] <= 0:
+						slots[i] = {}
+					remaining -= take
+					if remaining <= 0:
+						EventBus.inventory_updated.emit()
+						return true
+	EventBus.inventory_updated.emit()
+	return remaining <= 0
+
+func add_item(item_id: String, qty: int, quality: int = 0) -> bool:
+	if not can_add_item(item_id, qty, quality):
+		return false
+	var item_def: Dictionary = GameData.get_item(item_id)
 	discovered_items[item_id] = true
 	var stack_max: int = item_def.get("stack_max", 99)
 

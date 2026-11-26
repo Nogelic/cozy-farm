@@ -66,7 +66,10 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 
 func _process(_delta: float) -> void:
 	if player and farm_tiles:
-		farm_tiles.set_target_grid_pos(player.get_target_grid_pos())
+		var gpos: Vector2i = player.get_target_grid_pos()
+		farm_tiles.set_target_grid_pos(gpos)
+		if hud and hud.has_method("update_farm_hud") and farm_tiles.has_method("get_tile_status_text"):
+			hud.update_farm_hud(farm_tiles.get_tile_status_text(gpos), farm_tiles.count_ready_crops())
 	if touch_controls and player and touch_controls.has_method("set_action_label"):
 		touch_controls.set_action_label(_get_context_action_label())
 

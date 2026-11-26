@@ -6,15 +6,19 @@ const FarmTileRenderer = preload("res://scenes/farm/FarmTileRenderer.gd")
 # Key: "x,y" -> { tilled: bool, watered: bool, crop_id: String, days_grown: int, withered: bool, ready: bool }
 var tiles: Dictionary = {}
 var target_grid_pos: Vector2i = Vector2i.ZERO
+var _cached_ready_count: int = 0
+var _ready_dirty: bool = true
 
 func _ready() -> void:
 	EventBus.tile_interacted.connect(_on_tile_interacted)
 	EventBus.day_started.connect(_on_day_started)
+	EventBus.active_hotbar_changed.connect(func(_idx: int): queue_redraw())
 	if tiles.is_empty():
 		_spawn_trees(6)
 
 func set_tiles_data(data: Dictionary) -> void:
 	tiles = data.duplicate(true)
+	_ready_dirty = true
 	queue_redraw()
 
 func set_target_grid_pos(pos: Vector2i) -> void:
@@ -23,6 +27,7 @@ func set_target_grid_pos(pos: Vector2i) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	_ready_dirty = true
 	FarmTileRenderer.draw_tiles(self, tiles, target_grid_pos, TILE_SIZE)
 
 func _key(pos: Vector2i) -> String:
@@ -33,34 +38,41 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	var state: Dictionary = tiles.get(k, {})
 
 	if item_id == "tool_hoe":
+		var offsets: Array[Vector2i] = [Vector2i.ZERO]
+		if InventoryManager.get_meta("hoe_lv2", false):
+			offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+		var can_till: bool = false
+		for off in offsets:
+			if tiles.get(_key(grid_pos + off), {}).is_empty():
+				can_till = true
+				break
+		if not can_till:
+			if state.get("ready", false):
+				_harvest_tile(state, grid_pos)
+			return
 		var hoe_cost: int = 1 if InventoryManager.get_meta("hoe_lv3", false) else 2
 		if not InventoryManager.consume_stamina(hoe_cost):
 			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 			return
-		var offsets: Array[Vector2i] = [Vector2i.ZERO]
-		if InventoryManager.get_meta("hoe_lv2", false):
-			offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
-		var tilled_any: bool = false
 		for off in offsets:
 			var p: Vector2i = grid_pos + off
 			var pk: String = _key(p)
 			if tiles.get(pk, {}).is_empty():
 				tiles[pk] = { "tilled": true, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false }
 				_spawn_vfx(p, Color(0.55, 0.35, 0.18))
-				tilled_any = true
-		if tilled_any:
-			AudioManager.play_sfx_named("till")
+		_ready_dirty = true
+		AudioManager.play_sfx_named("till")
 	elif item_id == "tool_watering_can":
 		var offsets: Array[Vector2i] = [Vector2i.ZERO]
 		if InventoryManager.get_meta("watering_lv2", false):
 			offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
-		var has_tilled: bool = false
+		var needs_water: bool = false
 		for off in offsets:
 			var pk: String = _key(grid_pos + off)
-			if tiles.has(pk) and tiles[pk].get("tilled", false):
-				has_tilled = true
+			if tiles.has(pk) and tiles[pk].get("tilled", false) and not tiles[pk].get("watered", false):
+				needs_water = true
 				break
-		if has_tilled:
+		if needs_water:
 			var water_cost: int = 1 if InventoryManager.get_meta("watering_lv3", false) else 2
 			if not InventoryManager.consume_stamina(water_cost):
 				EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
@@ -68,10 +80,12 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			for off in offsets:
 				var p: Vector2i = grid_pos + off
 				var pk: String = _key(p)
-				if tiles.has(pk) and tiles[pk].get("tilled", false):
+				if tiles.has(pk) and tiles[pk].get("tilled", false) and not tiles[pk].get("watered", false):
 					tiles[pk]["watered"] = true
 					_spawn_vfx(p, Color(0.35, 0.72, 0.98))
 			AudioManager.play_sfx_named("water")
+		elif state.get("ready", false):
+			_harvest_tile(state, grid_pos)
 	elif item_id == "tool_axe":
 		if state.get("tree", false):
 			var wood_qty: int = randi_range(6, 10)
@@ -103,8 +117,11 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			state["withered"] = false
 			state["days_grown"] = 0
 			state["ready"] = false
+			_ready_dirty = true
 			AudioManager.play_sfx_named("till")
 			_spawn_vfx(grid_pos, Color(0.55, 0.50, 0.42))
+		elif state.get("ready", false):
+			_harvest_tile(state, grid_pos)
 	elif item_id.begins_with("seed_"):
 		if state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false):
 			var crop_id := _find_crop_by_seed(item_id)
@@ -115,10 +132,13 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 						state["crop_id"] = crop_id
 						state["days_grown"] = 0
 						state["ready"] = false
+						_ready_dirty = true
 						AudioManager.play_sfx_named("plant")
 						_spawn_vfx(grid_pos, Color(0.40, 0.85, 0.40))
 				else:
 					EventBus.toast_requested.emit("Benih tidak cocok musim ini!")
+		elif state.get("ready", false):
+			_harvest_tile(state, grid_pos)
 	elif item_id == "craft_sprinkler":
 		_place_farm_object(grid_pos, k, state, "sprinkler", Color(0.45, 0.85, 0.95))
 	elif item_id == "craft_scarecrow":
@@ -137,11 +157,14 @@ func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: 
 		AudioManager.play_sfx_named("plant")
 		_spawn_vfx(grid_pos, vfx_color)
 
-func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO) -> void:
-	var crop_def := GameData.get_crop(state["crop_id"])
+func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent: bool = false) -> int:
+	var crop_def := GameData.get_crop(str(state.get("crop_id", "")))
 	if crop_def.is_empty():
-		return
-	var harvest_id: String = crop_def.get("harvest_item_id", "")
+		return 0
+	var harvest_id: String = str(crop_def.get("harvest_item_id", ""))
+	var h_min: int = int(crop_def.get("harvest_min", 1))
+	var h_max: int = maxi(h_min, int(crop_def.get("harvest_max", h_min)))
+	var qty: int = randi_range(h_min, h_max)
 	var has_scarecrow: bool = _has_scarecrow_near(grid_pos)
 	var r: float = randf()
 	var quality: int = 0
@@ -150,21 +173,101 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO) -> voi
 	else:
 		quality = 2 if r < 0.05 else (1 if r < 0.20 else 0)
 	if state["crop_id"] == "crop_moonberry" and TimeManager.minute_of_day >= 1080:
-		quality = max(quality, 1)
-	if InventoryManager.add_item(harvest_id, crop_def.get("harvest_min", 1), quality):
-		AudioManager.play_sfx_named("harvest")
+		quality = maxi(quality, 1)
+	if InventoryManager.add_item(harvest_id, qty, quality):
+		if not silent:
+			AudioManager.play_sfx_named("harvest")
 		_spawn_vfx(grid_pos, Color(0.98, 0.86, 0.25))
-		if quality > 0:
-			var q_tag: String = "★★" if quality == 2 else "★"
+		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
+		_spawn_floating_text(grid_pos, "+%d%s" % [qty, q_tag], Color(1.0, 0.94, 0.45))
+		if not silent and quality > 0:
 			EventBus.toast_requested.emit("Panen kualitas %s!" % q_tag)
-		var regrow: int = crop_def.get("regrow_days", 0)
+		var regrow: int = int(crop_def.get("regrow_days", 0))
 		if regrow > 0:
 			state["ready"] = false
-			state["days_grown"] = crop_def.get("total_days", 4) - regrow
+			state["days_grown"] = int(crop_def.get("total_days", 4)) - regrow
 		else:
 			state["crop_id"] = ""
 			state["days_grown"] = 0
 			state["ready"] = false
+		_ready_dirty = true
+		return qty
+	if not silent:
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Tas penuh! Kosongkan slot untuk memanen.")
+	return 0
+
+func harvest_all_ready() -> Dictionary:
+	var plots_harvested: int = 0
+	var items_collected: int = 0
+	var bag_full: bool = false
+	for k in tiles.keys():
+		var state: Variant = tiles[k]
+		if typeof(state) != TYPE_DICTIONARY:
+			continue
+		var st: Dictionary = state
+		if not st.get("ready", false) or st.get("crop_id", "") == "" or st.get("withered", false):
+			continue
+		var parts: PackedStringArray = str(k).split(",")
+		var gpos := Vector2i(int(parts[0]), int(parts[1])) if parts.size() == 2 else Vector2i.ZERO
+		var got: int = _harvest_tile(st, gpos, true)
+		if got > 0:
+			plots_harvested += 1
+			items_collected += got
+		else:
+			bag_full = true
+			break
+	if plots_harvested > 0:
+		_ready_dirty = true
+		AudioManager.play_sfx_named("harvest")
+		queue_redraw()
+		var msg := "Panen Semua: +%d hasil dari %d petak!" % [items_collected, plots_harvested]
+		if bag_full:
+			msg += " (Tas penuh!)"
+		EventBus.toast_requested.emit(msg)
+	elif bag_full:
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Tas penuh! Kosongkan slot untuk memanen.")
+	else:
+		AudioManager.play_sfx_named("ui_click")
+		EventBus.toast_requested.emit("Belum ada tanaman yang siap dipanen.")
+	return { "plots": plots_harvested, "items": items_collected, "bag_full": bag_full }
+
+func count_ready_crops() -> int:
+	if not _ready_dirty:
+		return _cached_ready_count
+	var count: int = 0
+	for k in tiles.keys():
+		var st: Variant = tiles[k]
+		if typeof(st) == TYPE_DICTIONARY and st.get("ready", false) and st.get("crop_id", "") != "" and not st.get("withered", false):
+			count += 1
+	_cached_ready_count = count
+	_ready_dirty = false
+	return count
+
+func get_tile_status_text(grid_pos: Vector2i) -> String:
+	var state: Dictionary = tiles.get(_key(grid_pos), {})
+	if state.is_empty():
+		return ""
+	if state.get("tree", false):
+		return "🌲 Pohon (Tebang dgn Kapak)"
+	if state.get("withered", false):
+		return "🥀 Tanaman Layu (Bersihkan dgn Sabit)"
+	var crop_id: String = str(state.get("crop_id", ""))
+	if crop_id != "":
+		var crop_def: Dictionary = GameData.get_crop(crop_id)
+		var h_id: String = str(crop_def.get("harvest_item_id", crop_id))
+		var crop_name: String = str(GameData.get_item(h_id).get("name", crop_id))
+		if state.get("ready", false):
+			return "✨ %s: Siap Panen!" % crop_name
+		var days: int = int(state.get("days_grown", 0))
+		var total_days: int = maxi(1, int(crop_def.get("total_days", 4)))
+		var rem: int = maxi(1, total_days - days)
+		var water_tag: String = "💧Basah" if state.get("watered", false) else "☀️Belum disiram"
+		return "🌱 %s: %d/%d hr (%dh lg) • %s" % [crop_name, days, total_days, rem, water_tag]
+	if state.get("tilled", false):
+		return "🟫 Tanah Gembur • %s" % ("💧Basah" if state.get("watered", false) else "Siap Tanam")
+	return ""
 
 func _has_scarecrow_near(grid_pos: Vector2i) -> bool:
 	for dx in range(-2, 3):
@@ -190,6 +293,8 @@ func _spawn_trees(target_count: int) -> void:
 			existing += 1
 
 func _spawn_vfx(grid_pos: Vector2i, color: Color) -> void:
+	if not is_inside_tree():
+		return
 	var p := CPUParticles2D.new()
 	p.position = Vector2(grid_pos.x * TILE_SIZE + TILE_SIZE * 0.5, grid_pos.y * TILE_SIZE + TILE_SIZE * 0.5)
 	p.emitting = true
@@ -207,6 +312,22 @@ func _spawn_vfx(grid_pos: Vector2i, color: Color) -> void:
 	p.color = color
 	add_child(p)
 	get_tree().create_timer(0.45).timeout.connect(p.queue_free)
+
+func _spawn_floating_text(grid_pos: Vector2i, text: String, color: Color) -> void:
+	if not is_inside_tree():
+		return
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = Vector2(grid_pos.x * TILE_SIZE, grid_pos.y * TILE_SIZE - 6)
+	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_color_override("font_color", color)
+	lbl.z_index = 10
+	add_child(lbl)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y - 12.0, 0.5)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.5)
+	tw.chain().tween_callback(lbl.queue_free)
 
 func _on_day_started(_year: int, season: String, _day: int, weather: String) -> void:
 	var is_raining: bool = (weather == "rain" or weather == "storm")
@@ -237,6 +358,7 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 							tiles[nk]["watered"] = true
 	# Respawn trees slowly up to 6
 	_spawn_trees(6)
+	_ready_dirty = true
 	queue_redraw()
 
 func _find_crop_by_seed(seed_id: String) -> String:

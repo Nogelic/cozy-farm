@@ -22,11 +22,22 @@ static func draw_tiles(canvas: Node2D, tiles: Dictionary, target_grid_pos: Vecto
 				canvas.draw_rect(Rect2(rect.position + Vector2(4, 4), Vector2(8, 8)), Color(0.42, 0.36, 0.30))
 			elif state.get("ready", false):
 				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(12, 12)), Color(0.95, 0.85, 0.25))
+				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(12, 12)), Color(1.0, 0.96, 0.65, 0.9), false, 1.0)
+				canvas.draw_rect(Rect2(rect.position + Vector2(4, 4), Vector2(3, 3)), Color(1.0, 1.0, 0.88))
 			else:
-				var days: int = state.get("days_grown", 0)
+				var days: int = int(state.get("days_grown", 0))
+				var crop_def: Dictionary = GameData.get_crop(crop_id)
+				var total_days: int = maxi(1, int(crop_def.get("total_days", 4)))
 				var sz: float = clampf(4.0 + float(days) * 2.0, 4.0, 10.0)
 				var offset: float = (tile_size - sz) * 0.5
 				canvas.draw_rect(Rect2(rect.position + Vector2(offset, offset), Vector2(sz, sz)), Color(0.30, 0.82, 0.30))
+				# Mini growth progress bar & dry indicator
+				var prog_w: float = clampf(float(days) / float(total_days), 0.0, 1.0) * 12.0
+				canvas.draw_rect(Rect2(rect.position + Vector2(2, 13), Vector2(12, 2)), Color(0.08, 0.08, 0.08, 0.7))
+				if prog_w > 0.0:
+					canvas.draw_rect(Rect2(rect.position + Vector2(2, 13), Vector2(prog_w, 2)), Color(0.55, 0.95, 0.40))
+				if not state.get("watered", false):
+					canvas.draw_rect(Rect2(rect.position + Vector2(11, 2), Vector2(3, 3)), Color(1.0, 0.65, 0.20, 0.9))
 
 		if state.get("tree", false):
 			canvas.draw_rect(Rect2(rect.position + Vector2(6, 9), Vector2(4, 6)), Color(0.42, 0.24, 0.12))
