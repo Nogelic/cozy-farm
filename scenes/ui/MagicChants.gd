@@ -102,10 +102,15 @@ func cast_harvest_song() -> void:
 					var crop_def := GameData.get_crop(t["crop_id"])
 					var out_id: String = str(crop_def.get("harvest_item_id", "crop_parsnip"))
 					if InventoryManager.add_item(out_id, 1):
-						t["crop_id"] = ""
-						t["days_grown"] = 0
-						t["ready"] = false
-						t["withered"] = false
+						var regrow: int = int(crop_def.get("regrow_days", 0))
+						if regrow > 0:
+							t["ready"] = false
+							t["days_grown"] = int(crop_def.get("total_days", 4)) - regrow
+						else:
+							t["crop_id"] = ""
+							t["days_grown"] = 0
+							t["ready"] = false
+							t["withered"] = false
 						count += 1
 	farm_tiles.queue_redraw()
 	mana_changed.emit()

@@ -114,9 +114,13 @@ func load_game(slot_index: int = 1) -> Dictionary:
 	var upg: Dictionary = p.get("upgrades", {})
 	for k in upg.keys():
 		InventoryManager.set_meta(k, upg[k])
-	if upg.get("bag_lv2", false) and InventoryManager.slots.size() < 36:
+	if upg.get("bag_lv2", false):
 		while InventoryManager.slots.size() < 36:
 			InventoryManager.slots.append({})
+	else:
+		InventoryManager.set_meta("bag_lv2", false)
+		if InventoryManager.slots.size() > InventoryManager.MAX_SLOTS:
+			InventoryManager.slots.resize(InventoryManager.MAX_SLOTS)
 	var loaded_inv: Array = p.get("inventory", [])
 	for i in range(mini(loaded_inv.size(), InventoryManager.slots.size())):
 		var slot_data: Variant = loaded_inv[i]
@@ -148,6 +152,7 @@ func load_game(slot_index: int = 1) -> Dictionary:
 	EventBus.gold_changed.emit(InventoryManager.gold, 0)
 	EventBus.stamina_changed.emit(InventoryManager.stamina, InventoryManager.max_stamina)
 	EventBus.mana_changed.emit(InventoryManager.mana, InventoryManager.max_mana)
+	EventBus.minute_changed.emit(TimeManager.year, TimeManager.get_season(), TimeManager.day, TimeManager.minute_of_day)
 	return parsed
 
 func get_slot_summary(slot_index: int) -> Dictionary:
