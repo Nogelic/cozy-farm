@@ -105,18 +105,9 @@ func cast_harvest_song() -> void:
 			if farm_tiles.tiles.has(k):
 				var t: Dictionary = farm_tiles.tiles[k]
 				if typeof(t) == TYPE_DICTIONARY and t.get("ready", false) and t.get("crop_id", "") != "":
-					var crop_def := GameData.get_crop(t["crop_id"])
-					var out_id: String = str(crop_def.get("harvest_item_id", "crop_parsnip"))
-					if InventoryManager.add_item(out_id, 1):
-						var regrow: int = int(crop_def.get("regrow_days", 0))
-						if regrow > 0:
-							t["ready"] = false
-							t["days_grown"] = int(crop_def.get("total_days", 4)) - regrow
-						else:
-							t["crop_id"] = ""
-							t["days_grown"] = 0
-							t["ready"] = false
-							t["withered"] = false
+					var gpos := Vector2i(center.x + dx, center.y + dy)
+					var got: int = farm_tiles._harvest_tile(t, gpos, true)
+					if got > 0:
 						count += 1
 	if farm_tiles.has_method("mark_dirty"):
 		farm_tiles.mark_dirty()

@@ -85,12 +85,16 @@ static func handle_action_pressed(main: Node2D) -> void:
 
 	if main.shipping_bin and p.distance_to(main.shipping_bin.global_position) <= INTERACT_RANGE:
 		if item_id != "" and not item_id.begins_with("tool_"):
+			var item_def: Dictionary = GameData.get_item(item_id)
+			var item_name: String = item_def.get("name", item_id)
+			if int(item_def.get("sell_price", 0)) <= 0:
+				EventBus.toast_requested.emit("%s tidak bisa dijual ke kotak." % item_name)
+				return
 			var quality: int = active_item.get("quality", 0)
 			if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
 				InventoryManager.set_meta("daily_action_done", true)
 				EventBus.item_shipped.emit(item_id, 1, quality)
 				AudioManager.play_tone(580.0, 0.08, 0.16)
-				var item_name: String = GameData.get_item(item_id).get("name", item_id)
 				EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
 		return
 

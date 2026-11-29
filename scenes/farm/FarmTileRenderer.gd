@@ -60,5 +60,22 @@ static func draw_tiles(canvas: Node2D, tiles: Dictionary, target_grid_pos: Vecto
 			for dy in [-1, 0, 1]:
 				var p: Vector2i = target_grid_pos + Vector2i(dx, dy)
 				canvas.draw_rect(Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size), Color(0.45, 0.85, 0.95, 0.35), false, 1.0)
+	var cursor_color := Color(1.0, 1.0, 1.0, 0.65)
+	if active_id.begins_with("seed_"):
+		var seed_crop_id: String = ""
+		for cid in GameData.crops.keys():
+			if GameData.crops[cid].get("seed_item_id", "") == active_id:
+				seed_crop_id = cid
+				break
+		var seed_crop_def: Dictionary = GameData.get_crop(seed_crop_id) if seed_crop_id != "" else {}
+		var season_ok: bool = seed_crop_id != "" and (TimeManager.get_season() in seed_crop_def.get("seasons", []))
+		var target_key: String = "%d,%d" % [target_grid_pos.x, target_grid_pos.y]
+		var target_state: Dictionary = tiles.get(target_key, {})
+		var tile_ready_plant: bool = target_state.get("tilled", false) and str(target_state.get("crop_id", "")) == "" and not target_state.get("tree", false)
+		var crop_ready: bool = target_state.get("ready", false) and str(target_state.get("crop_id", "")) != ""
+		if season_ok and (tile_ready_plant or crop_ready):
+			cursor_color = Color(0.35, 0.92, 0.42, 0.85)
+		else:
+			cursor_color = Color(0.92, 0.30, 0.30, 0.55)
 	var cursor_rect := Rect2(target_grid_pos.x * tile_size, target_grid_pos.y * tile_size, tile_size, tile_size)
-	canvas.draw_rect(cursor_rect, Color(1.0, 1.0, 1.0, 0.65), false, 1.0)
+	canvas.draw_rect(cursor_rect, cursor_color, false, 1.0)

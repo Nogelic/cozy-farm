@@ -161,7 +161,7 @@ func _on_day_started(_year: int, _season: String, _day: int, weather: String) ->
 				t["watered"] = true
 				watered_by_wisp += 1
 		if watered_by_wisp > 0:
-			farm_tiles.queue_redraw()
+			farm_tiles.mark_dirty()
 			EventBus.toast_requested.emit("Roh Wisp menyiram %d tanaman!" % watered_by_wisp)
 	var fest: String = TimeManager.get_today_festival()
 	if fest != "":

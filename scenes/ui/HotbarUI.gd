@@ -49,6 +49,19 @@ func _refresh() -> void:
 			var display: String = full_name.substr(0, 5)
 			var q: int = item.get("quality", 0)
 			var q_tag: String = "★★" if q == 2 else ("★" if q == 1 else "")
+			var category: String = str(item_def.get("category", ""))
+			if str(item["item_id"]).begins_with("tool_"):
+				category = "tool"
+			elif str(item["item_id"]).begins_with("seed_"):
+				category = "seed"
+			var kind: String = "Item"
+			var tint: Color = Color(1.0, 0.90, 0.68)
+			if category == "tool":
+				kind = "Alat"
+				tint = Color(0.78, 0.88, 1.0)
+			elif category == "seed":
+				kind = "Benih"
+				tint = Color(0.72, 1.0, 0.78)
 			btn.text = "%s%s\n%d" % [display, q_tag, item["qty"]]
-			btn.tooltip_text = "%s (%d)" % [full_name, item["qty"]]
-			btn.modulate = Color(1, 1, 1, 1)
+			btn.tooltip_text = "%s: %s (%d)" % [kind, full_name, item["qty"]]
+			btn.modulate = tint

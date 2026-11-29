@@ -235,9 +235,8 @@ func harvest_all_ready() -> Dictionary:
 			bag_full = true
 			break
 	if plots_harvested > 0:
-		_ready_dirty = true
+		mark_dirty()
 		AudioManager.play_sfx_named("harvest")
-		queue_redraw()
 		var msg := "Panen Semua: +%d hasil dari %d petak!" % [items_collected, plots_harvested]
 		if bag_full:
 			msg += " (Tas penuh!)"

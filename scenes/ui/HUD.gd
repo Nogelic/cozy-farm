@@ -140,7 +140,6 @@ func _setup_hud_extras() -> void:
 	cal_btn.pressed.connect(_show_calendar)
 	top_bar.add_child(cal_btn)
 	_setup_onboarding_banner()
-	top_bar.add_child(cal_btn)
 
 	_setup_bag_panel()
 	_setup_craft_panel()
@@ -451,7 +450,7 @@ func _show_calendar() -> void:
 	EventBus.dialog_requested.emit("Kalender & Cuaca", lines)
 
 func _setup_onboarding_banner() -> void:
-	if TimeManager.day != 1 or TimeManager.year != 1 or TimeManager.season != "spring":
+	if TimeManager.day != 1 or TimeManager.year != 1 or TimeManager.get_season() != "spring":
 		return
 	var banner := PanelContainer.new()
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE

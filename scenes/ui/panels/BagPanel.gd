@@ -34,7 +34,7 @@ func rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
 	var title := Label.new()
-	title.text = "Isi Tas (Klik untuk jual 1)"
+	title.text = "Isi Tas (Jual 1 / Semua)"
 	_list.add_child(title)
 	for i in range(InventoryManager.slots.size()):
 		var slot: Dictionary = InventoryManager.slots[i]
@@ -68,13 +68,31 @@ func rebuild() -> void:
 				row.add_child(eat_btn)
 			btn.text = "Jual %s%s x%d (+%dg)" % [item_def.get("name", item_id), q_tag, qty, quick_sell_price]
 			var idx := i
-			btn.pressed.connect(func():
-				if InventoryManager.remove_item_at(idx, 1):
-					InventoryManager.add_gold(quick_sell_price)
-					AudioManager.play_sfx_named("coin")
-					rebuild())
+			btn.pressed.connect(func(): _sell_from_slot(idx, item_id, q, quick_sell_price, false))
 			row.add_child(btn)
+			if qty > 1:
+				var sell_all_btn := Button.new()
+				sell_all_btn.text = "Semua (+%dg)" % (quick_sell_price * qty)
+				sell_all_btn.pressed.connect(func(): _sell_from_slot(idx, item_id, q, quick_sell_price, true))
+				row.add_child(sell_all_btn)
 			_list.add_child(row)
+
+func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality: int, unit_price: int, sell_all: bool) -> void:
+	if unit_price <= 0 or slot_index < 0 or slot_index >= InventoryManager.slots.size():
+		return
+	var slot: Dictionary = InventoryManager.slots[slot_index]
+	if slot.is_empty() or str(slot.get("item_id", "")) != expected_item_id or int(slot.get("quality", 0)) != expected_quality:
+		rebuild()
+		return
+	var qty: int = int(slot.get("qty", slot.get("quantity", 0)))
+	var sell_qty: int = qty if sell_all else mini(1, qty)
+	if sell_qty <= 0:
+		rebuild()
+		return
+	if InventoryManager.remove_item_at(slot_index, sell_qty):
+		InventoryManager.add_gold(unit_price * sell_qty)
+		AudioManager.play_sfx_named("coin")
+		rebuild()
 
 func _sort_inventory() -> void:
 	var merged: Array[Dictionary] = []
