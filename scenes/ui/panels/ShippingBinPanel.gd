@@ -137,12 +137,17 @@ func _ship_from_slot(slot_index: int, expected_item_id: String, expected_quality
 		EventBus.toast_requested.emit("Dikirim ke kotak: %s x%d" % [GameData.get_item(expected_item_id).get("name", expected_item_id), ship_qty])
 		rebuild()
 
+const QUEST_QUOTA: int = 2
+
+func _total_queued_qty() -> int:
+	var total: int = 0
+	for entry in _get_queued_items():
+		total += int(entry.get("qty", 0))
+	return total
+
 func _take_back(entry_index: int) -> void:
 	var queued: Array = _get_queued_items()
 	if entry_index < 0 or entry_index >= queued.size():
-		return
-	if bool(InventoryManager.get_meta("quest_done", false)):
-		EventBus.toast_requested.emit("Hadiah Quest Harian sudah cair — item tidak bisa diambil kembali.")
 		return
 	var entry: Dictionary = queued[entry_index]
 	var eid: String = str(entry.get("item_id", ""))
@@ -150,16 +155,27 @@ func _take_back(entry_index: int) -> void:
 	var eq: int = int(entry.get("quality", 0))
 	if eid == "" or eqty <= 0:
 		return
-	if not InventoryManager.can_add_item(eid, eqty, eq):
+	var take_qty: int = eqty
+	if bool(InventoryManager.get_meta("quest_done", false)):
+		var refundable: int = _total_queued_qty() - QUEST_QUOTA
+		if refundable <= 0:
+			EventBus.toast_requested.emit("Hadiah Quest Harian sudah cair — kuota 2 item tidak bisa diambil kembali.")
+			return
+		take_qty = mini(eqty, refundable)
+	if not InventoryManager.can_add_item(eid, take_qty, eq):
 		EventBus.toast_requested.emit("Tas penuh! Tidak bisa mengambil kembali.")
 		return
-	queued.remove_at(entry_index)
-	InventoryManager.add_item(eid, eqty, eq)
-	var progress: int = int(InventoryManager.get_meta("quest_progress", 0))
-	InventoryManager.set_meta("quest_progress", maxi(0, progress - eqty))
-	var hud: Node = get_parent()
-	if hud and hud.has_method("refresh_quest_toast"):
-		hud.refresh_quest_toast()
+	if take_qty >= eqty:
+		queued.remove_at(entry_index)
+	else:
+		entry["qty"] = eqty - take_qty
+	InventoryManager.add_item(eid, take_qty, eq)
+	if not bool(InventoryManager.get_meta("quest_done", false)):
+		var progress: int = int(InventoryManager.get_meta("quest_progress", 0))
+		InventoryManager.set_meta("quest_progress", maxi(0, progress - take_qty))
+		var hud: Node = get_parent()
+		if hud and hud.has_method("refresh_quest_toast"):
+			hud.refresh_quest_toast()
 	AudioManager.play_sfx_named("ui_click")
-	EventBus.toast_requested.emit("Diambil kembali: %s x%d" % [GameData.get_item(eid).get("name", eid), eqty])
+	EventBus.toast_requested.emit("Diambil kembali: %s x%d" % [GameData.get_item(eid).get("name", eid), take_qty])
 	rebuild()

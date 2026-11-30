@@ -523,6 +523,7 @@ func _setup_sleep_recap_ui() -> void:
 	add_child(_recap_panel)
 
 func _on_sleep_recap_ready(total_gold: int, items: Array) -> void:
+	_close_all_panels()
 	_sleep_fade.visible = true
 	_sleep_fade.color.a = 0.0
 	var tw := create_tween()
@@ -573,6 +574,7 @@ func show_mine_elevator(max_floor: int, current_floor: int, on_select: Callable)
 	_sync_pause_state()
 
 func _show_calendar() -> void:
+	_close_all_panels()
 	var season: String = TimeManager.get_season()
 	var lines: Array[String] = [
 		"%s Hari %d, Tahun %d" % [season.capitalize(), TimeManager.day, TimeManager.year],

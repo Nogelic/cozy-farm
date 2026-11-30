@@ -225,7 +225,7 @@ func harvest_all_ready() -> Dictionary:
 	var player: Node2D = scene.get_node_or_null("Player") as Node2D if scene != null else null
 	if player != null:
 		var local_pos: Vector2 = to_local(player.global_position)
-		fx_origin = Vector2i(int(local_pos.x / float(TILE_SIZE)), int(local_pos.y / float(TILE_SIZE)))
+		fx_origin = Vector2i(floori(local_pos.x / float(TILE_SIZE)), floori(local_pos.y / float(TILE_SIZE)))
 	var candidates: Array[Dictionary] = []
 	for k in tiles.keys():
 		var state: Variant = tiles[k]
@@ -244,22 +244,17 @@ func harvest_all_ready() -> Dictionary:
 		var db: int = absi(pb.x - fx_origin.x) + absi(pb.y - fx_origin.y)
 		return da < db if da != db else str(a["key"]) < str(b["key"])
 	)
-	var fx_positions: Array[Vector2i] = []
-	for i in range(mini(MAX_HARVEST_FX, candidates.size())):
-		fx_positions.append(candidates[i]["pos"])
-	for k in tiles.keys():
-		var state: Variant = tiles[k]
-		if typeof(state) != TYPE_DICTIONARY:
-			continue
-		var st: Dictionary = state
-		if not st.get("ready", false) or st.get("crop_id", "") == "" or st.get("withered", false):
-			continue
-		var parts: PackedStringArray = str(k).split(",")
-		var gpos := Vector2i(int(parts[0]), int(parts[1])) if parts.size() == 2 else Vector2i.ZERO
-		var got: int = _harvest_tile(st, gpos, true, fx_positions.has(gpos))
+	var fx_spawned: int = 0
+	for cand in candidates:
+		var st: Dictionary = cand["state"]
+		var gpos: Vector2i = cand["pos"]
+		var spawn_fx: bool = fx_spawned < MAX_HARVEST_FX
+		var got: int = _harvest_tile(st, gpos, true, spawn_fx)
 		if got > 0:
 			plots_harvested += 1
 			items_collected += got
+			if spawn_fx:
+				fx_spawned += 1
 		else:
 			bag_full = true
 			break

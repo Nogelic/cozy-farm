@@ -94,6 +94,16 @@ class DummyGridPlayer extends Node2D:
 	func get_target_grid_pos() -> Vector2i:
 		return grid_pos
 
+class MockDrawCanvas extends RefCounted:
+	var anchor: Node2D = null
+	var drawn_rects: Array[Rect2] = []
+	func get_viewport() -> Viewport:
+		return anchor.get_viewport() if anchor != null else null
+	func get_global_transform() -> Transform2D:
+		return anchor.get_global_transform() if anchor != null else Transform2D.IDENTITY
+	func draw_rect(rect: Rect2, _color: Color, _filled: bool = true, _width: float = -1.0, _antialiased: bool = false) -> void:
+		drawn_rects.append(rect)
+
 func test_interaction_handler_context_labels() -> void:
 	var handler := load("res://scenes/main/InteractionHandler.gd")
 	var dummy_main := DummyMain.new()
@@ -883,7 +893,8 @@ func test_shipping_bin_take_back_guard_when_quest_done() -> void:
 	InventoryManager.slots.resize(24)
 	for i in range(24):
 		InventoryManager.slots[i] = {}
-	InventoryManager.slots[0] = { "item_id": "crop_parsnip", "qty": 3, "quality": 0 }
+	InventoryManager.slots[0] = { "item_id": "crop_parsnip", "qty": 5, "quality": 0 }
+	InventoryManager.slots[1] = { "item_id": "craft_sprinkler", "qty": 1, "quality": 0 }
 	var bin: Node = load("res://scenes/objects/ShippingBin.gd").new()
 	add_child(bin)
 	var panel: PanelContainer = load("res://scenes/ui/panels/ShippingBinPanel.gd").new()
@@ -891,10 +902,23 @@ func test_shipping_bin_take_back_guard_when_quest_done() -> void:
 	panel.open(bin)
 	panel._ship_from_slot(0, "crop_parsnip", 0, 35, false)
 	assert_eq(bin.queued_items.size(), 1)
-	assert_eq(InventoryManager.count_item("crop_parsnip"), 2)
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 4)
 	panel._take_back(0)
-	assert_eq(bin.queued_items.size(), 1, "Undo must be blocked when quest reward already cashed")
-	assert_eq(InventoryManager.count_item("crop_parsnip"), 2, "Item must not be returned when quest_done")
+	assert_eq(bin.queued_items.size(), 1, "Undo must be blocked when <=2 quest quota items in bin")
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 4, "Item must not be returned when <=2 quest quota")
+
+	# Ship remaining 4 parsnips + 1 accidental sprinkler (total queued = 6) -> sprinkler undo allowed, parsnip partial undo keeps 2
+	panel._ship_from_slot(0, "crop_parsnip", 0, 35, true)
+	panel._ship_from_slot(1, "craft_sprinkler", 0, 60, false)
+	assert_eq(InventoryManager.count_item("craft_sprinkler"), 0)
+	panel._take_back(2)
+	assert_eq(InventoryManager.count_item("craft_sprinkler"), 1, "Excess item beyond 2-item quest quota can be taken back")
+	panel._take_back(1)
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 3, "Partial undo returns excess while keeping 2-item quest quota locked")
+	var remaining_total: int = 0
+	for e in bin.queued_items:
+		remaining_total += int(e.get("qty", 0))
+	assert_eq(remaining_total, 2, "Exactly 2 items must remain locked in bin for cashed daily quest")
 	panel.free()
 	bin.free()
 	InventoryManager.set_meta("quest_done", false)
@@ -912,6 +936,17 @@ func test_bag_panel_move_to_hotbar_swaps_slot_12_plus() -> void:
 	bag._move_to_hotbar(13)
 	assert_eq(str(InventoryManager.slots[0].get("item_id", "")), "crop_parsnip")
 	assert_eq(str(InventoryManager.slots[13].get("item_id", "")), "tool_hoe")
+	# Verify tool_hoe in slot 13 still renders a 'Ke Hotbar' button in BagPanel UI and swaps back cleanly
+	var found_tool_hb_btn: Button = null
+	for row in bag._list.get_children():
+		if row is HBoxContainer:
+			for ch in row.get_children():
+				if ch is Button and (ch as Button).text == "Ke Hotbar":
+					found_tool_hb_btn = ch as Button
+	assert_not_null(found_tool_hb_btn, "Tool swapped into slot 12+ must still render a 'Ke Hotbar' button")
+	found_tool_hb_btn.pressed.emit()
+	assert_eq(str(InventoryManager.slots[0].get("item_id", "")), "tool_hoe", "Clicking Ke Hotbar on tool in slot 13 restores it to Hotbar")
+	assert_eq(str(InventoryManager.slots[13].get("item_id", "")), "crop_parsnip")
 	bag.free()
 
 func test_harvest_all_ready_mass_caps_vfx_and_keeps_totals() -> void:
@@ -976,4 +1011,40 @@ func test_minimap_caches_player_pause_and_landmarks() -> void:
 	TimeManager.is_paused = false
 	mini._process(0.016)
 	assert_ne(mini._player_dot.position, p0, "unpaused minimap must follow player")
+	root.free()
+
+func test_farm_tile_renderer_coord_seed_cache_and_cull_draw() -> void:
+	var renderer_script: GDScript = load("res://scenes/farm/FarmTileRenderer.gd") as GDScript
+	renderer_script._coord_cache.clear()
+	renderer_script._seed_crop_cache.clear()
+	renderer_script._seed_cache_size = -1
+
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "seed_parsnip", "qty": 5, "quality": 0 }
+	InventoryManager.set_active_slot(0)
+
+	var root := Node2D.new()
+	add_child(root)
+	var canvas := MockDrawCanvas.new()
+	canvas.anchor = root
+	var tiles: Dictionary = {
+		"1,1": { "tilled": true, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false },
+		"200,200": { "tilled": true, "watered": true, "crop_id": "crop_parsnip", "days_grown": 2, "withered": false, "ready": false }
+	}
+	renderer_script.draw_tiles(canvas, tiles, Vector2i(1, 1), 16)
+
+	assert_eq(renderer_script._coord_cache.get("1,1"), Vector2i(1, 1), "Renderer must cache parsed grid coordinates")
+	assert_eq(renderer_script._coord_cache.get("200,200"), Vector2i(200, 200), "Off-screen tile coords must also be cached")
+	assert_eq(str(renderer_script._seed_crop_cache.get("seed_parsnip", "")), "crop_parsnip", "Renderer must cache seed -> crop_id lookup")
+	var drew_near: bool = false
+	var drew_far: bool = false
+	for r in canvas.drawn_rects:
+		if r.position.distance_to(Vector2(16, 16)) < 4.0:
+			drew_near = true
+		if r.position.distance_to(Vector2(3200, 3200)) < 32.0:
+			drew_far = true
+	assert_true(drew_near, "On-screen tile (1,1) must be drawn")
+	assert_false(drew_far, "Off-screen tile (200,200) must be culled by viewport rect")
 	root.free()

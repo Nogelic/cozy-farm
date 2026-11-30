@@ -4,12 +4,13 @@ static var _coord_cache: Dictionary = {}
 static var _seed_crop_cache: Dictionary = {}
 static var _seed_cache_size: int = -1
 
-static func draw_tiles(canvas: Node2D, tiles: Dictionary, target_grid_pos: Vector2i, tile_size: int) -> void:
+static func draw_tiles(canvas: Variant, tiles: Dictionary, target_grid_pos: Vector2i, tile_size: int) -> void:
 	var cull_rect := Rect2()
 	var do_cull: bool = false
-	var vp: Viewport = canvas.get_viewport() if canvas != null else null
+	var vp: Viewport = canvas.get_viewport() if canvas != null and canvas.has_method("get_viewport") else null
 	if vp != null:
-		var to_local: Transform2D = (vp.get_canvas_transform() * canvas.get_global_transform()).affine_inverse()
+		var gtrans: Transform2D = canvas.get_global_transform()
+		var to_local: Transform2D = (vp.get_canvas_transform() * gtrans).affine_inverse()
 		cull_rect = (to_local * vp.get_visible_rect()).grow(float(tile_size) * 2.0)
 		do_cull = true
 	for k in tiles.keys():
