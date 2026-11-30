@@ -4,23 +4,51 @@ extends CanvasLayer
 @onready var list_container: VBoxContainer = $Panel/VBox/Scroll/List
 
 var shop_items: Array[String] = ["seed_parsnip", "seed_strawberry", "seed_melon", "seed_pumpkin", "seed_moonberry", "seed_glowshroom"]
-var _was_paused_before: bool = false
 
 func _ready() -> void:
-	panel.visible = false
+	if panel:
+		panel.visible = false
 	EventBus.shop_requested.connect(_on_shop_requested)
 
+func _find_hud() -> Node:
+	if not is_inside_tree():
+		return null
+	var tree: SceneTree = get_tree()
+	if tree and tree.current_scene:
+		var scene_hud: Node = tree.current_scene.get_node_or_null("HUD")
+		if scene_hud:
+			return scene_hud
+	var p: Node = get_parent()
+	while p != null:
+		var sibling_hud: Node = p.get_node_or_null("HUD")
+		if sibling_hud:
+			return sibling_hud
+		p = p.get_parent()
+	return null
+
 func _on_shop_requested(_shop_id: String) -> void:
-	_was_paused_before = TimeManager.is_paused
+	var hud: Node = _find_hud()
+	if hud and hud.has_method("_close_all_panels"):
+		hud._close_all_panels()
 	_rebuild_list()
-	panel.visible = true
+	if panel:
+		panel.visible = true
 	TimeManager.is_paused = true
+	if hud and hud.has_method("_sync_pause_state"):
+		hud._sync_pause_state()
 
 func close_shop() -> void:
-	panel.visible = false
-	TimeManager.is_paused = _was_paused_before
+	if panel:
+		panel.visible = false
+	var hud: Node = _find_hud()
+	if hud and hud.has_method("_sync_pause_state"):
+		hud._sync_pause_state()
+	else:
+		TimeManager.is_paused = false
 
 func _rebuild_list() -> void:
+	if list_container == null:
+		return
 	for child in list_container.get_children():
 		child.queue_free()
 

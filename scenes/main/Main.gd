@@ -54,13 +54,18 @@ func _ready() -> void:
 
 func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
-	farm_tiles.set_tiles_data(tiles_raw if typeof(tiles_raw) == TYPE_DICTIONARY else {})
-	shipping_bin.queued_items.clear()
-	var bin_raw: Variant = saved.get("shipping_bin", [])
-	var bin_items: Array = bin_raw if typeof(bin_raw) == TYPE_ARRAY else []
-	for entry in bin_items:
-		if typeof(entry) == TYPE_DICTIONARY:
-			shipping_bin.queued_items.append(entry)
+	if farm_tiles:
+		farm_tiles.set_tiles_data(tiles_raw if typeof(tiles_raw) == TYPE_DICTIONARY else {})
+	_last_tile_rev = -1
+	_last_hud_gpos = Vector2i(999999, 999999)
+	_last_ctx_pos = Vector2(999999, 999999)
+	if shipping_bin:
+		shipping_bin.queued_items.clear()
+		var bin_raw: Variant = saved.get("shipping_bin", [])
+		var bin_items: Array = bin_raw if typeof(bin_raw) == TYPE_ARRAY else []
+		for entry in bin_items:
+			if typeof(entry) == TYPE_DICTIONARY:
+				shipping_bin.queued_items.append(entry)
 	var animals_raw: Variant = saved.get("animals", [])
 	var saved_animals: Array = animals_raw if typeof(animals_raw) == TYPE_ARRAY else []
 	if animal_manager and not bool(saved.get("_preserve_starter_animals", false)):
@@ -68,6 +73,18 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 		for a in saved_animals:
 			if typeof(a) == TYPE_DICTIONARY:
 				animal_manager.animals.append(a)
+	FriendshipManager.weekly_quests = SaveManager.clone_weekly_quests(saved.get("weekly_quests", {}))
+	var ppos_raw: Variant = saved.get("player_pos", null)
+	if player and typeof(ppos_raw) == TYPE_DICTIONARY:
+		var ppos: Dictionary = ppos_raw
+		if ppos.has("x") and ppos.has("y") and (typeof(ppos["x"]) == TYPE_FLOAT or typeof(ppos["x"]) == TYPE_INT) and (typeof(ppos["y"]) == TYPE_FLOAT or typeof(ppos["y"]) == TYPE_INT):
+			var target_pos := Vector2(float(ppos["x"]), float(ppos["y"]))
+			if player.is_inside_tree():
+				player.global_position = target_pos
+			else:
+				player.position = target_pos
+			if farm_tiles and player.has_method("get_target_grid_pos"):
+				farm_tiles.set_target_grid_pos(player.get_target_grid_pos())
 	current_mine_floor = maxi(1, int(saved.get("mine_floor", 1)))
 	max_mine_floor = maxi(current_mine_floor, int(saved.get("max_mine_floor", 1)))
 	_cached_mine_floor = -1
@@ -100,11 +117,19 @@ func _get_context_action_label() -> String:
 	return InteractionHandler.get_context_action_label(self)
 
 func _get_save_extra() -> Dictionary:
-	return {
+	var extra: Dictionary = {
 		"animals": animal_manager.animals if animal_manager else [],
 		"mine_floor": current_mine_floor,
-		"max_mine_floor": max_mine_floor
+		"max_mine_floor": max_mine_floor,
+		"weekly_quests": SaveManager.clone_weekly_quests(FriendshipManager.weekly_quests)
 	}
+	if player:
+		var pos_val: Vector2 = player.global_position if player.is_inside_tree() else player.position
+		extra["player_pos"] = {
+			"x": float(pos_val.x),
+			"y": float(pos_val.y)
+		}
+	return extra
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:

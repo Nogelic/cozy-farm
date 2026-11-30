@@ -40,12 +40,35 @@ func get_tmp_path(slot_index: int = 1) -> String:
 func get_bak_path(slot_index: int = 1) -> String:
 	return "%sslot_%d.bak" % [SAVE_DIR, clampi(slot_index, 1, 3)]
 
+func clone_weekly_quests(raw: Variant) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	var src: Dictionary = raw
+	var out: Dictionary = {}
+	for npc_k in src.keys():
+		var q_raw: Variant = src[npc_k]
+		if typeof(q_raw) == TYPE_DICTIONARY:
+			var q_src: Dictionary = q_raw
+			var q_copy: Dictionary = q_src.duplicate(true)
+			if q_copy.has("item_id"):
+				q_copy["item_id"] = str(q_copy["item_id"])
+			if q_copy.has("qty"):
+				q_copy["qty"] = int(q_copy["qty"])
+			if q_copy.has("gold"):
+				q_copy["gold"] = int(q_copy["gold"])
+			if q_copy.has("points"):
+				q_copy["points"] = int(q_copy["points"])
+			if q_copy.has("completed"):
+				q_copy["completed"] = (q_copy["completed"] == true)
+			out[str(npc_k)] = q_copy
+	return out
+
 func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dictionary = {}, slot_index: int = -1) -> bool:
 	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
 	active_slot = target_slot
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
-	var save_path := get_save_path(target_slot)
-	var tmp_path := get_tmp_path(target_slot)
+	var save_path: String = get_save_path(target_slot)
+	var tmp_path: String = get_tmp_path(target_slot)
 	var upgrades_dict: Dictionary = {
 		"watering_lv2": InventoryManager.get_meta("watering_lv2", false),
 		"watering_lv3": InventoryManager.get_meta("watering_lv3", false),
@@ -64,15 +87,27 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		"quest_done": InventoryManager.get_meta("quest_done", false),
 		"daily_reward_claimed_day": InventoryManager.get_meta("daily_reward_claimed_day", ""),
 		"daily_streak": InventoryManager.get_meta("daily_streak", 0),
+		"daily_action_done": InventoryManager.get_meta("daily_action_done", false) == true,
 		"catalog_claimed_25": InventoryManager.get_meta("catalog_claimed_25", false),
 		"catalog_claimed_50": InventoryManager.get_meta("catalog_claimed_50", false),
 		"catalog_claimed_75": InventoryManager.get_meta("catalog_claimed_75", false),
 		"catalog_claimed_100": InventoryManager.get_meta("catalog_claimed_100", false)
 	}
 	for mk in InventoryManager.get_meta_list():
-		var mks := str(mk)
-		if mks.begins_with("fest_gift_") or mks.begins_with("fest_contest_"):
+		var mks: String = str(mk)
+		if mks.begins_with("fest_gift_") or mks.begins_with("fest_contest_") or mks.begins_with("fest_talk_"):
 			upgrades_dict[mks] = InventoryManager.get_meta(mk, false)
+
+	var saved_buff: Dictionary = {}
+	if InventoryManager.has_meta("active_buff"):
+		var buff_meta: Variant = InventoryManager.get_meta("active_buff", {})
+		if typeof(buff_meta) == TYPE_DICTIONARY:
+			var buff_dict: Dictionary = buff_meta
+			if not buff_dict.is_empty():
+				saved_buff = buff_dict.duplicate(true)
+
+	var wq_raw: Variant = extra.get("weekly_quests", FriendshipManager.weekly_quests)
+	var saved_weekly_quests: Dictionary = clone_weekly_quests(wq_raw)
 
 	var now_unix: int = int(Time.get_unix_time_from_system())
 	var prev_unix: int = int(_last_saved_unix_by_slot.get(target_slot, 0))
@@ -100,15 +135,25 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 			"max_mana": InventoryManager.max_mana,
 			"inventory": InventoryManager.slots,
 			"discovered_items": InventoryManager.discovered_items,
-			"upgrades": upgrades_dict
+			"upgrades": upgrades_dict,
+			"active_buff": saved_buff
 		},
 		"friendship": FriendshipManager.relations,
+		"weekly_quests": saved_weekly_quests,
 		"animals": extra.get("animals", []),
 		"mine_floor": extra.get("mine_floor", 1),
 		"max_mine_floor": extra.get("max_mine_floor", 1),
 		"farm_tiles": farm_tiles,
 		"shipping_bin": shipping_bin
 	}
+	var ppos_raw: Variant = extra.get("player_pos", null)
+	if typeof(ppos_raw) == TYPE_DICTIONARY:
+		var ppos_dict: Dictionary = ppos_raw
+		if ppos_dict.has("x") and ppos_dict.has("y") and (typeof(ppos_dict["x"]) == TYPE_FLOAT or typeof(ppos_dict["x"]) == TYPE_INT) and (typeof(ppos_dict["y"]) == TYPE_FLOAT or typeof(ppos_dict["y"]) == TYPE_INT):
+			data["player_pos"] = {
+				"x": float(ppos_dict["x"]),
+				"y": float(ppos_dict["y"])
+			}
 
 	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if file == null:
@@ -143,8 +188,9 @@ func _reset_player_meta_for_load() -> void:
 	for k in RESETTABLE_UPGRADE_KEYS:
 		if InventoryManager.has_meta(k):
 			InventoryManager.remove_meta(k)
-	for mk in InventoryManager.get_meta_list():
-		var mks := str(mk)
+	var meta_keys: Array[StringName] = InventoryManager.get_meta_list()
+	for mk in meta_keys:
+		var mks: String = str(mk)
 		if mks.begins_with("fest_gift_") or mks.begins_with("fest_contest_") or mks.begins_with("fest_talk_") or mks == "active_buff":
 			InventoryManager.remove_meta(mk)
 
@@ -155,10 +201,10 @@ func _ensure_starter_tools() -> void:
 
 func load_game(slot_index: int = -1) -> Dictionary:
 	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
-	var save_path := get_save_path(target_slot)
+	var save_path: String = get_save_path(target_slot)
 	var parsed: Dictionary = _read_parsed_save(save_path)
 	if parsed.is_empty():
-		var bak_path := get_bak_path(target_slot)
+		var bak_path: String = get_bak_path(target_slot)
 		parsed = _read_parsed_save(bak_path)
 		if parsed.is_empty():
 			return {}
@@ -195,7 +241,20 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	var upg_raw: Variant = p.get("upgrades", {})
 	var upg: Dictionary = upg_raw if typeof(upg_raw) == TYPE_DICTIONARY else {}
 	for k in upg.keys():
-		InventoryManager.set_meta(k, upg[k])
+		var ks: String = str(k)
+		if ks == "active_buff":
+			var ub: Variant = upg[k]
+			if typeof(ub) == TYPE_DICTIONARY:
+				var ub_dict: Dictionary = ub
+				if not ub_dict.is_empty():
+					InventoryManager.set_meta("active_buff", ub_dict.duplicate(true))
+		else:
+			InventoryManager.set_meta(ks, upg[k])
+	var buff_raw: Variant = p.get("active_buff", {})
+	if typeof(buff_raw) == TYPE_DICTIONARY:
+		var buff_dict: Dictionary = buff_raw
+		if not buff_dict.is_empty():
+			InventoryManager.set_meta("active_buff", buff_dict.duplicate(true))
 
 	var target_slots: int = 36 if bool(upg.get("bag_lv2", false)) else InventoryManager.MAX_SLOTS
 	if not bool(upg.get("bag_lv2", false)):
@@ -224,7 +283,7 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	var loaded_disc: Variant = p.get("discovered_items", {})
 	if typeof(loaded_disc) == TYPE_DICTIONARY:
 		for dk in loaded_disc.keys():
-			var dks := str(dk)
+			var dks: String = str(dk)
 			if loaded_disc[dk] and not GameData.get_item(dks).is_empty():
 				InventoryManager.discovered_items[dks] = true
 
@@ -239,6 +298,10 @@ func load_game(slot_index: int = -1) -> Dictionary:
 					"talked_today": bool(rel.get("talked_today", false)),
 					"gifts_this_week": maxi(0, int(rel.get("gifts_this_week", 0)))
 				}
+
+	var loaded_wq: Dictionary = clone_weekly_quests(parsed.get("weekly_quests", {}))
+	FriendshipManager.weekly_quests = loaded_wq
+	parsed["weekly_quests"] = clone_weekly_quests(loaded_wq)
 
 	active_slot = target_slot
 	EventBus.inventory_updated.emit()

@@ -382,3 +382,182 @@ func test_touch_controls_single_fire_and_pause_resets_hold() -> void:
 	EventBus.action_button_pressed.disconnect(on_act)
 	TimeManager.is_paused = false
 	tc.free()
+
+func test_save_roundtrip_daily_meta_weekly_quests_slot_isolation_and_player_pos() -> void:
+	var slot1_had_save: bool = FileAccess.file_exists(SaveManager.get_save_path(1))
+	var slot2_had_save: bool = FileAccess.file_exists(SaveManager.get_save_path(2))
+
+	var root: Node2D = Node2D.new()
+	add_child(root)
+	var main_inst = load("res://scenes/main/Main.gd").new()
+	var p: CharacterBody2D = CharacterBody2D.new()
+	root.add_child(p)
+	main_inst.player = p
+	var ft = load("res://scenes/farm/FarmTileManager.gd").new()
+	root.add_child(ft)
+	main_inst.farm_tiles = ft
+	var sb: Node2D = Node2D.new()
+	sb.set_script(load("res://scenes/objects/ShippingBin.gd"))
+	root.add_child(sb)
+	main_inst.shipping_bin = sb
+
+	# Slot 1: active_buff, daily_action_done=true, fest_talk_*, completed weekly quest, player_pos (184.5, -36.25)
+	InventoryManager.set_meta("active_buff", { "type": "speed", "label": "+Speed" })
+	InventoryManager.set_meta("daily_action_done", true)
+	InventoryManager.set_meta("fest_talk_npc_aria_1_spring_13", true)
+	if InventoryManager.has_meta("fest_talk_npc_bima_1_summer_11"):
+		InventoryManager.remove_meta("fest_talk_npc_bima_1_summer_11")
+	FriendshipManager.weekly_quests = {
+		"npc_aria": { "item_id": "crop_parsnip", "qty": 2, "gold": 120, "points": 100, "completed": true }
+	}
+	p.global_position = Vector2(184.5, -36.25)
+	assert_true(SaveManager.save_game(ft.tiles, sb.queued_items, main_inst._get_save_extra(), 1))
+
+	# Slot 2: no buff, daily_action_done=false, different fest_talk_*, uncompleted bima quest, player_pos (-48.0, 92.0)
+	InventoryManager.remove_meta("active_buff")
+	InventoryManager.set_meta("daily_action_done", false)
+	InventoryManager.remove_meta("fest_talk_npc_aria_1_spring_13")
+	InventoryManager.set_meta("fest_talk_npc_bima_1_summer_11", true)
+	FriendshipManager.weekly_quests = {
+		"npc_bima": { "item_id": "fish_tuna", "qty": 1, "gold": 160, "points": 120, "completed": false }
+	}
+	p.global_position = Vector2(-48.0, 92.0)
+	assert_true(SaveManager.save_game(ft.tiles, sb.queued_items, main_inst._get_save_extra(), 2))
+
+	# Mutate runtime state before reloading Slot 1
+	FriendshipManager.weekly_quests["npc_bima"]["completed"] = true
+	p.global_position = Vector2.ZERO
+	main_inst._last_tile_rev = 42
+
+	var loaded_1: Dictionary = SaveManager.load_game(1)
+	assert_false(loaded_1.is_empty())
+	main_inst._apply_loaded_state(loaded_1)
+	assert_eq(main_inst._last_tile_rev, -1, "_apply_loaded_state must reset _last_tile_rev to -1")
+	assert_true(InventoryManager.has_meta("active_buff"), "Slot 1 active_buff must be restored")
+	var buff_1: Dictionary = InventoryManager.get_meta("active_buff", {})
+	assert_eq(str(buff_1.get("type", "")), "speed")
+	assert_true(bool(InventoryManager.get_meta("daily_action_done", false)))
+	assert_true(bool(InventoryManager.get_meta("fest_talk_npc_aria_1_spring_13", false)))
+	assert_false(bool(InventoryManager.get_meta("fest_talk_npc_bima_1_summer_11", false)), "Slot 2 fest_talk must not leak into Slot 1")
+	assert_true(FriendshipManager.weekly_quests.has("npc_aria"))
+	assert_false(FriendshipManager.weekly_quests.has("npc_bima"), "Slot 2 weekly_quests must not leak into Slot 1")
+	assert_true(bool(FriendshipManager.weekly_quests["npc_aria"].get("completed", false)))
+	assert_almost_eq(p.global_position.x, 184.5, 0.01)
+	assert_almost_eq(p.global_position.y, -36.25, 0.01)
+
+	# Mutate Slot 1 dictionary in memory, then load Slot 2 -> isolated & uncorrupted
+	FriendshipManager.weekly_quests["npc_aria"]["completed"] = false
+	var loaded_2: Dictionary = SaveManager.load_game(2)
+	assert_false(loaded_2.is_empty())
+	main_inst._apply_loaded_state(loaded_2)
+	assert_false(InventoryManager.has_meta("active_buff"), "Slot 1 active_buff must clear when loading Slot 2")
+	assert_false(bool(InventoryManager.get_meta("daily_action_done", false)))
+	assert_false(bool(InventoryManager.get_meta("fest_talk_npc_aria_1_spring_13", false)))
+	assert_true(bool(InventoryManager.get_meta("fest_talk_npc_bima_1_summer_11", false)))
+	assert_false(FriendshipManager.weekly_quests.has("npc_aria"))
+	assert_true(FriendshipManager.weekly_quests.has("npc_bima"))
+	assert_false(bool(FriendshipManager.weekly_quests["npc_bima"].get("completed", true)), "Deep copy must isolate saved weekly_quests")
+	assert_almost_eq(p.global_position.x, -48.0, 0.01)
+	assert_almost_eq(p.global_position.y, 92.0, 0.01)
+
+	# Legacy save fallback without player_pos or weekly_quests
+	p.global_position = Vector2(77.0, 88.0)
+	main_inst._apply_loaded_state({ "farm_tiles": {} })
+	assert_almost_eq(p.global_position.x, 77.0, 0.01, "Missing player_pos must safely keep current position")
+	assert_true(FriendshipManager.weekly_quests.is_empty(), "Missing weekly_quests must cleanly reset to empty")
+
+	if not slot1_had_save:
+		DirAccess.remove_absolute(SaveManager.get_save_path(1))
+		DirAccess.remove_absolute(SaveManager.get_bak_path(1))
+	if not slot2_had_save:
+		DirAccess.remove_absolute(SaveManager.get_save_path(2))
+		DirAccess.remove_absolute(SaveManager.get_bak_path(2))
+	main_inst.free()
+	root.free()
+
+func test_modal_pause_sync_shop_and_fishing_with_hud_panels() -> void:
+	var prev_day: int = TimeManager.day
+	TimeManager.day = 2
+	TimeManager.is_paused = false
+
+	var root: Node2D = Node2D.new()
+	add_child(root)
+
+	var hud_scene: PackedScene = load("res://scenes/ui/HUD.tscn") as PackedScene
+	var hud = hud_scene.instantiate()
+	hud.name = "HUD"
+	root.add_child(hud)
+
+	var shop_scene: PackedScene = load("res://scenes/ui/ShopUI.tscn") as PackedScene
+	var shop_ui = shop_scene.instantiate()
+	shop_ui.name = "ShopUI"
+	root.add_child(shop_ui)
+
+	var fish_logic = load("res://scenes/minigames/FishingMinigame.gd").new()
+	fish_logic.name = "FishingMinigame"
+	root.add_child(fish_logic)
+
+	# 1) Opening ShopUI closes existing HUD panel and pauses; closing ShopUI with no HUD panel unpauses
+	hud._toggle_bag()
+	assert_true(hud._bag_panel.visible)
+	assert_true(TimeManager.is_paused)
+	shop_ui._on_shop_requested("general")
+	assert_false(hud._bag_panel.visible, "ShopUI open must close HUD panels")
+	assert_true(shop_ui.panel.visible)
+	assert_true(TimeManager.is_paused)
+	shop_ui.close_shop()
+	assert_false(shop_ui.panel.visible)
+	assert_false(TimeManager.is_paused, "Closing ShopUI with all HUD panels closed must unpause")
+
+	# 2) Closing ShopUI while HUD panel is still open keeps game paused (and vice versa)
+	shop_ui._on_shop_requested("general")
+	hud._toggle_bag()
+	assert_true(hud._bag_panel.visible)
+	assert_true(TimeManager.is_paused)
+	hud._toggle_bag()
+	assert_false(hud._bag_panel.visible)
+	assert_true(TimeManager.is_paused, "Closing HUD panel while ShopUI is still open must stay paused")
+	hud._toggle_bag()
+	shop_ui.close_shop()
+	assert_true(hud._bag_panel.visible)
+	assert_true(TimeManager.is_paused, "Closing ShopUI while HUD panel is open must stay paused")
+	hud._toggle_bag()
+	assert_false(TimeManager.is_paused)
+
+	# 3) FishingMinigame._finish() keeps pause when HUD panel open, unpauses when HUD panels closed
+	fish_logic.start_minigame("fish_carp")
+	assert_true(fish_logic.is_active)
+	assert_true(TimeManager.is_paused)
+	hud._toggle_craft()
+	assert_true(hud._craft_panel.visible)
+	hud._toggle_craft()
+	assert_true(TimeManager.is_paused, "Closing HUD panel while FishingMinigame active must stay paused")
+	hud._toggle_craft()
+	fish_logic._finish(false)
+	assert_false(fish_logic.is_active)
+	assert_true(hud._craft_panel.visible)
+	assert_true(TimeManager.is_paused, "Finishing FishingMinigame while HUD panel is open must stay paused")
+	hud._toggle_craft()
+	assert_false(TimeManager.is_paused)
+
+	fish_logic.start_minigame("fish_carp")
+	assert_true(TimeManager.is_paused)
+	fish_logic._finish(false)
+	assert_false(TimeManager.is_paused, "Finishing FishingMinigame with no HUD panels open must unpause")
+
+	# 4) Fallback without HUD in tree
+	root.remove_child(hud)
+	hud.free()
+	shop_ui._on_shop_requested("general")
+	assert_true(TimeManager.is_paused)
+	shop_ui.close_shop()
+	assert_false(TimeManager.is_paused)
+	fish_logic.start_minigame("fish_carp")
+	assert_true(TimeManager.is_paused)
+	fish_logic._finish(false)
+	assert_false(TimeManager.is_paused)
+
+	TimeManager.day = prev_day
+	TimeManager.is_paused = false
+	await get_tree().process_frame
+	root.free()

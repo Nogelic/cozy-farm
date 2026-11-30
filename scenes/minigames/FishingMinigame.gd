@@ -158,12 +158,32 @@ func _process(delta: float) -> void:
 	elif progress <= 0.0:
 		_finish(false)
 
+func _find_hud() -> Node:
+	if not is_inside_tree():
+		return null
+	var tree: SceneTree = get_tree()
+	if tree and tree.current_scene:
+		var scene_hud: Node = tree.current_scene.get_node_or_null("HUD")
+		if scene_hud:
+			return scene_hud
+	var p: Node = get_parent()
+	while p != null:
+		var sibling_hud: Node = p.get_node_or_null("HUD")
+		if sibling_hud:
+			return sibling_hud
+		p = p.get_parent()
+	return null
+
 func _finish(won: bool) -> void:
 	is_active = false
 	_is_holding = false
-	TimeManager.is_paused = false
 	if _ui_root:
 		_ui_root.visible = false
+	var hud: Node = _find_hud()
+	if hud and hud.has_method("_sync_pause_state"):
+		hud._sync_pause_state()
+	else:
+		TimeManager.is_paused = false
 	if won:
 		if InventoryManager.add_item(target_fish_id, 1):
 			fish_caught.emit(target_fish_id)

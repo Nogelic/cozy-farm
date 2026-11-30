@@ -289,18 +289,51 @@ func refresh_quest_toast() -> void:
 	_sync_daily_btn()
 
 func _sync_pause_state() -> void:
-	var scene := get_tree().current_scene
+	var containers: Array[Node] = []
+	if is_inside_tree():
+		var tree: SceneTree = get_tree()
+		if tree and tree.current_scene:
+			containers.append(tree.current_scene)
+	var parent_node: Node = get_parent()
+	if parent_node and not (parent_node in containers):
+		containers.append(parent_node)
 	var dialog_open: bool = false
 	var shop_open: bool = false
 	var fish_open: bool = false
-	if scene:
-		var dlg := scene.get_node_or_null("DialogUI/Panel") as Control
-		dialog_open = dlg != null and dlg.visible
-		var shp := scene.get_node_or_null("ShopUI/Panel") as Control
-		shop_open = shp != null and shp.visible
-		var fsh := scene.get_node_or_null("FishingMinigame/Logic")
-		fish_open = fsh != null and bool(fsh.get("is_active"))
-	TimeManager.is_paused = dialog_open or shop_open or fish_open or _bag_panel.visible or _craft_panel.visible or _catalog_panel.visible or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible)
+	for container in containers:
+		var dlg: Control = container.get_node_or_null("DialogUI/Panel") as Control
+		if dlg != null and dlg.visible:
+			dialog_open = true
+		var shp_node: Node = container.get_node_or_null("ShopUI")
+		if shp_node:
+			var shp_panel: Control = shp_node.get_node_or_null("Panel") as Control
+			if shp_panel != null and shp_panel.visible:
+				shop_open = true
+		if not shop_open:
+			for ch in container.get_children():
+				if ch.has_method("close_shop"):
+					var ch_panel: Variant = ch.get("panel")
+					if ch_panel is Control and (ch_panel as Control).visible:
+						shop_open = true
+						break
+		var fsh_node: Node = container.get_node_or_null("FishingMinigame")
+		if fsh_node:
+			var fsh_logic: Node = fsh_node.get_node_or_null("Logic")
+			if fsh_logic != null:
+				var fsh_ui: Variant = fsh_logic.get("_ui_root")
+				if fsh_logic.get("is_active") == true or (fsh_ui is Control and (fsh_ui as Control).visible):
+					fish_open = true
+			else:
+				var direct_ui: Variant = fsh_node.get("_ui_root")
+				if fsh_node.get("is_active") == true or (direct_ui is Control and (direct_ui as Control).visible):
+					fish_open = true
+		if not fish_open:
+			for ch in container.get_children():
+				if ch.get("is_active") == true:
+					fish_open = true
+					break
+	var hud_panel_open: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible)
+	TimeManager.is_paused = dialog_open or shop_open or fish_open or hud_panel_open
 
 func _close_all_panels() -> void:
 	_bag_panel.visible = false
