@@ -84,18 +84,10 @@ static func handle_action_pressed(main: Node2D) -> void:
 	var item_id: String = active_item.get("item_id", "")
 
 	if main.shipping_bin and p.distance_to(main.shipping_bin.global_position) <= INTERACT_RANGE:
-		if item_id != "" and not item_id.begins_with("tool_"):
-			var item_def: Dictionary = GameData.get_item(item_id)
-			var item_name: String = item_def.get("name", item_id)
-			if int(item_def.get("sell_price", 0)) <= 0:
-				EventBus.toast_requested.emit("%s tidak bisa dijual ke kotak." % item_name)
-				return
-			var quality: int = active_item.get("quality", 0)
-			if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
-				InventoryManager.set_meta("daily_action_done", true)
-				EventBus.item_shipped.emit(item_id, 1, quality)
-				AudioManager.play_tone(580.0, 0.08, 0.16)
-				EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
+		if main.get("hud") != null and main.hud.has_method("show_shipping_bin"):
+			main.hud.show_shipping_bin(main.shipping_bin)
+		else:
+			_ship_active_item_to_bin(item_id)
 		return
 
 	var grid_pos: Vector2i = main.player.get_target_grid_pos()
@@ -104,6 +96,20 @@ static func handle_action_pressed(main: Node2D) -> void:
 	InventoryManager.set_meta("daily_action_done", true)
 	EventBus.tile_interacted.emit(grid_pos, item_id)
 	main.farm_tiles.queue_redraw()
+
+static func _ship_active_item_to_bin(item_id: String) -> void:
+	if item_id != "" and not item_id.begins_with("tool_"):
+		var item_def: Dictionary = GameData.get_item(item_id)
+		var item_name: String = item_def.get("name", item_id)
+		if int(item_def.get("sell_price", 0)) <= 0:
+			EventBus.toast_requested.emit("%s tidak bisa dijual ke kotak." % item_name)
+			return
+		var quality: int = InventoryManager.get_active_item().get("quality", 0)
+		if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+			InventoryManager.set_meta("daily_action_done", true)
+			EventBus.item_shipped.emit(item_id, 1, quality)
+			AudioManager.play_tone(580.0, 0.08, 0.16)
+			EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
 
 static func _get_pond_candidates(season: String, weather: String, rod_lv2: bool) -> Array[String]:
 	var s: String = season.to_lower()

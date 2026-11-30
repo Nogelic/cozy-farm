@@ -32,6 +32,7 @@ var _mana_label: Label
 var _buff_label: Label
 var _last_buff_text: String = "__init__"
 var _minimap_panel: PanelContainer
+var _shipping_panel: PanelContainer
 var _quest_label: Label
 var _quest_toast: Node
 var _tile_info_label: Label
@@ -153,6 +154,7 @@ func _setup_hud_extras() -> void:
 	_setup_tree_panel()
 	_setup_save_panel()
 	_setup_elevator_panel()
+	_setup_shipping_bin_panel()
 	_setup_sleep_recap_ui()
 	_setup_minimap()
 
@@ -421,7 +423,7 @@ func _sync_pause_state() -> void:
 				if ch.get("is_active") == true:
 					fish_open = true
 					break
-	var hud_panel_open: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible)
+	var hud_panel_open: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible)
 	TimeManager.is_paused = dialog_open or shop_open or fish_open or hud_panel_open
 
 func _close_all_panels() -> void:
@@ -434,6 +436,8 @@ func _close_all_panels() -> void:
 		_save_panel.visible = false
 	if _elevator_panel:
 		_elevator_panel.visible = false
+	if _shipping_panel:
+		_shipping_panel.visible = false
 
 func _toggle_bag() -> void:
 	AudioManager.play_sfx_named("ui_click")
@@ -552,6 +556,16 @@ func _setup_elevator_panel() -> void:
 	_elevator_panel = load("res://scenes/ui/panels/MineElevatorPanel.gd").new()
 	_elevator_panel.closed.connect(_sync_pause_state)
 	add_child(_elevator_panel)
+
+func _setup_shipping_bin_panel() -> void:
+	_shipping_panel = load("res://scenes/ui/panels/ShippingBinPanel.gd").new()
+	_shipping_panel.closed.connect(_sync_pause_state)
+	add_child(_shipping_panel)
+
+func show_shipping_bin(bin: Node) -> void:
+	_close_all_panels()
+	_shipping_panel.open(bin)
+	_sync_pause_state()
 
 func show_mine_elevator(max_floor: int, current_floor: int, on_select: Callable) -> void:
 	_close_all_panels()

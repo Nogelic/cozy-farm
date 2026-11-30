@@ -75,6 +75,12 @@ func rebuild() -> void:
 				sell_all_btn.text = "Semua (+%dg)" % (quick_sell_price * qty)
 				sell_all_btn.pressed.connect(func(): _sell_from_slot(idx, item_id, q, quick_sell_price, true))
 				row.add_child(sell_all_btn)
+			if i >= 12:
+				var hotbar_btn := Button.new()
+				hotbar_btn.text = "Ke Hotbar"
+				var h_idx := i
+				hotbar_btn.pressed.connect(func(): _move_to_hotbar(h_idx))
+				row.add_child(hotbar_btn)
 			_list.add_child(row)
 
 func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality: int, unit_price: int, sell_all: bool) -> void:
@@ -93,6 +99,19 @@ func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality
 		InventoryManager.add_gold(unit_price * sell_qty)
 		AudioManager.play_sfx_named("coin")
 		rebuild()
+
+func _move_to_hotbar(slot_index: int) -> void:
+	if slot_index < 12 or slot_index >= InventoryManager.slots.size():
+		return
+	var target: int = InventoryManager.active_slot
+	if target < 0 or target >= InventoryManager.slots.size():
+		return
+	var tmp: Dictionary = InventoryManager.slots[slot_index]
+	InventoryManager.slots[slot_index] = InventoryManager.slots[target]
+	InventoryManager.slots[target] = tmp
+	EventBus.inventory_updated.emit()
+	AudioManager.play_sfx_named("ui_click")
+	rebuild()
 
 func _sort_inventory() -> void:
 	var merged: Array[Dictionary] = []

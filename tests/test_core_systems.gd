@@ -823,3 +823,87 @@ func test_hud_topbar_fit_buff_badge_and_desktop_keyboard_controls() -> void:
 	TimeManager.is_paused = false
 	await get_tree().process_frame
 	root.free()
+
+func test_shipping_bin_panel_full_stack_and_quality_preview() -> void:
+	var panel_script: GDScript = load("res://scenes/ui/panels/ShippingBinPanel.gd")
+	assert_eq(int(panel_script.unit_price("crop_parsnip", 0)), 35)
+	assert_eq(int(panel_script.unit_price("crop_parsnip", 1)), 43)
+	assert_eq(int(panel_script.unit_price("crop_parsnip", 2)), 52)
+
+	InventoryManager.slots.resize(36)
+	for i in range(36):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "crop_parsnip", "qty": 4, "quality": 1 }
+	InventoryManager.slots[1] = { "item_id": "crop_parsnip", "qty": 2, "quality": 2 }
+	var bin: Node = load("res://scenes/objects/ShippingBin.gd").new()
+	add_child(bin)
+	var panel: PanelContainer = panel_script.new()
+	add_child(panel)
+	panel.open(bin)
+	panel._ship_from_slot(0, "crop_parsnip", 1, 43, true)
+	panel._ship_from_slot(1, "crop_parsnip", 2, 52, true)
+	assert_eq(bin.queued_items.size(), 2)
+	assert_eq(int(panel._estimate_queued_value()), 43 * 4 + 52 * 2)
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 0)
+	panel.free()
+	bin.free()
+
+func test_shipping_bin_take_back_returns_item() -> void:
+	InventoryManager.set_meta("quest_done", false)
+	InventoryManager.set_meta("quest_progress", 0)
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "crop_parsnip", "qty": 3, "quality": 0 }
+	var bin: Node = load("res://scenes/objects/ShippingBin.gd").new()
+	add_child(bin)
+	var panel: PanelContainer = load("res://scenes/ui/panels/ShippingBinPanel.gd").new()
+	add_child(panel)
+	panel.open(bin)
+	panel._ship_from_slot(0, "crop_parsnip", 0, 35, false)
+	assert_eq(bin.queued_items.size(), 1)
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 2)
+	panel._take_back(0)
+	assert_eq(bin.queued_items.size(), 0)
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 3, "Ambil Kembali must restore item to bag")
+	panel.free()
+	bin.free()
+	InventoryManager.set_meta("quest_done", false)
+	InventoryManager.set_meta("quest_progress", 0)
+
+func test_shipping_bin_take_back_guard_when_quest_done() -> void:
+	InventoryManager.set_meta("quest_done", true)
+	InventoryManager.set_meta("quest_progress", 2)
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "crop_parsnip", "qty": 3, "quality": 0 }
+	var bin: Node = load("res://scenes/objects/ShippingBin.gd").new()
+	add_child(bin)
+	var panel: PanelContainer = load("res://scenes/ui/panels/ShippingBinPanel.gd").new()
+	add_child(panel)
+	panel.open(bin)
+	panel._ship_from_slot(0, "crop_parsnip", 0, 35, false)
+	assert_eq(bin.queued_items.size(), 1)
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 2)
+	panel._take_back(0)
+	assert_eq(bin.queued_items.size(), 1, "Undo must be blocked when quest reward already cashed")
+	assert_eq(InventoryManager.count_item("crop_parsnip"), 2, "Item must not be returned when quest_done")
+	panel.free()
+	bin.free()
+	InventoryManager.set_meta("quest_done", false)
+	InventoryManager.set_meta("quest_progress", 0)
+
+func test_bag_panel_move_to_hotbar_swaps_slot_12_plus() -> void:
+	InventoryManager.slots.resize(36)
+	for i in range(36):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "tool_hoe", "qty": 1, "quality": 0 }
+	InventoryManager.slots[13] = { "item_id": "crop_parsnip", "qty": 5, "quality": 0 }
+	InventoryManager.active_slot = 0
+	var bag: PanelContainer = load("res://scenes/ui/panels/BagPanel.gd").new()
+	add_child(bag)
+	bag._move_to_hotbar(13)
+	assert_eq(str(InventoryManager.slots[0].get("item_id", "")), "crop_parsnip")
+	assert_eq(str(InventoryManager.slots[13].get("item_id", "")), "tool_hoe")
+	bag.free()

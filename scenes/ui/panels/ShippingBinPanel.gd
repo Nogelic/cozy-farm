@@ -1,0 +1,165 @@
+extends PanelContainer
+
+signal closed
+
+var _list: VBoxContainer
+var _banner: Label
+var _bin: Node
+
+func _ready() -> void:
+	visible = false
+	position = Vector2(180, 54)
+	custom_minimum_size = Vector2(340, 240)
+	var wrapper := VBoxContainer.new()
+	var top_row := HBoxContainer.new()
+	var close_btn := Button.new()
+	close_btn.text = "Tutup Kotak Jual (X)"
+	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_btn.pressed.connect(func():
+		visible = false
+		closed.emit()
+	)
+	top_row.add_child(close_btn)
+	wrapper.add_child(top_row)
+	_banner = Label.new()
+	_banner.add_theme_font_size_override("font_size", 11)
+	_banner.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45))
+	wrapper.add_child(_banner)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(320, 190)
+	_list = VBoxContainer.new()
+	scroll.add_child(_list)
+	wrapper.add_child(scroll)
+	add_child(wrapper)
+
+func open(bin: Node) -> void:
+	_bin = bin
+	visible = true
+	rebuild()
+
+static func unit_price(item_id: String, quality: int) -> int:
+	var item_def := GameData.get_item(item_id)
+	if item_def.is_empty():
+		return 0
+	var base_price: int = item_def.get("sell_price", 0)
+	var mult: float = 1.5 if quality == 2 else (1.25 if quality == 1 else 1.0)
+	return int(floor(base_price * mult))
+
+func _get_queued_items() -> Array:
+	if _bin == null:
+		return []
+	return _bin.get("queued_items")
+
+func _estimate_queued_value() -> int:
+	var total: int = 0
+	for entry in _get_queued_items():
+		var eid: String = str(entry.get("item_id", ""))
+		var eqty: int = int(entry.get("qty", 0))
+		var eq: int = int(entry.get("quality", 0))
+		total += unit_price(eid, eq) * eqty
+	return total
+
+func rebuild() -> void:
+	for c in _list.get_children():
+		c.queue_free()
+	_banner.text = "Estimasi Cair Besok: +%dg" % _estimate_queued_value()
+	var title := Label.new()
+	title.text = "Kirim ke Kotak Jual (harga 100%)"
+	_list.add_child(title)
+	for i in range(InventoryManager.slots.size()):
+		var slot: Dictionary = InventoryManager.slots[i]
+		var item_id: String = slot.get("item_id", "")
+		var qty: int = int(slot.get("qty", slot.get("quantity", 0)))
+		if item_id == "" or qty <= 0:
+			continue
+		var item_def := GameData.get_item(item_id)
+		var q: int = int(slot.get("quality", 0))
+		var q_tag: String = " ★★" if q == 2 else (" ★" if q == 1 else "")
+		var price: int = unit_price(item_id, q)
+		if item_id.begins_with("tool_") or price <= 0:
+			continue
+		var row := HBoxContainer.new()
+		var lbl := Label.new()
+		lbl.text = "%s%s x%d" % [item_def.get("name", item_id), q_tag, qty]
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(lbl)
+		var send1 := Button.new()
+		send1.text = "Kirim 1 (+%dg)" % price
+		var idx1 := i
+		send1.pressed.connect(func(): _ship_from_slot(idx1, item_id, q, price, false))
+		row.add_child(send1)
+		var send_all := Button.new()
+		send_all.text = "Semua (+%dg)" % (price * qty)
+		var idx2 := i
+		send_all.pressed.connect(func(): _ship_from_slot(idx2, item_id, q, price, true))
+		row.add_child(send_all)
+		_list.add_child(row)
+	var queued: Array = _get_queued_items()
+	if not queued.is_empty():
+		var q_title := Label.new()
+		q_title.text = "Antrean di Kotak:"
+		_list.add_child(q_title)
+		for qi in range(queued.size()):
+			var entry: Dictionary = queued[qi]
+			var eid: String = str(entry.get("item_id", ""))
+			var eqty: int = int(entry.get("qty", 0))
+			var eq: int = int(entry.get("quality", 0))
+			var edef := GameData.get_item(eid)
+			var eq_tag: String = " ★★" if eq == 2 else (" ★" if eq == 1 else "")
+			var qrow := HBoxContainer.new()
+			var qlbl := Label.new()
+			qlbl.text = "%s%s x%d" % [edef.get("name", eid), eq_tag, eqty]
+			qlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			qrow.add_child(qlbl)
+			var undo_btn := Button.new()
+			undo_btn.text = "Ambil Kembali"
+			var qi2 := qi
+			undo_btn.pressed.connect(func(): _take_back(qi2))
+			qrow.add_child(undo_btn)
+			_list.add_child(qrow)
+
+func _ship_from_slot(slot_index: int, expected_item_id: String, expected_quality: int, unit_price_val: int, ship_all: bool) -> void:
+	if unit_price_val <= 0 or slot_index < 0 or slot_index >= InventoryManager.slots.size():
+		return
+	var slot: Dictionary = InventoryManager.slots[slot_index]
+	if slot.is_empty() or str(slot.get("item_id", "")) != expected_item_id or int(slot.get("quality", 0)) != expected_quality:
+		rebuild()
+		return
+	var qty: int = int(slot.get("qty", slot.get("quantity", 0)))
+	var ship_qty: int = qty if ship_all else mini(1, qty)
+	if ship_qty <= 0:
+		rebuild()
+		return
+	if InventoryManager.remove_item_at(slot_index, ship_qty):
+		InventoryManager.set_meta("daily_action_done", true)
+		EventBus.item_shipped.emit(expected_item_id, ship_qty, expected_quality)
+		AudioManager.play_tone(580.0, 0.08, 0.16)
+		EventBus.toast_requested.emit("Dikirim ke kotak: %s x%d" % [GameData.get_item(expected_item_id).get("name", expected_item_id), ship_qty])
+		rebuild()
+
+func _take_back(entry_index: int) -> void:
+	var queued: Array = _get_queued_items()
+	if entry_index < 0 or entry_index >= queued.size():
+		return
+	if bool(InventoryManager.get_meta("quest_done", false)):
+		EventBus.toast_requested.emit("Hadiah Quest Harian sudah cair — item tidak bisa diambil kembali.")
+		return
+	var entry: Dictionary = queued[entry_index]
+	var eid: String = str(entry.get("item_id", ""))
+	var eqty: int = int(entry.get("qty", 0))
+	var eq: int = int(entry.get("quality", 0))
+	if eid == "" or eqty <= 0:
+		return
+	if not InventoryManager.can_add_item(eid, eqty, eq):
+		EventBus.toast_requested.emit("Tas penuh! Tidak bisa mengambil kembali.")
+		return
+	queued.remove_at(entry_index)
+	InventoryManager.add_item(eid, eqty, eq)
+	var progress: int = int(InventoryManager.get_meta("quest_progress", 0))
+	InventoryManager.set_meta("quest_progress", maxi(0, progress - eqty))
+	var hud: Node = get_parent()
+	if hud and hud.has_method("refresh_quest_toast"):
+		hud.refresh_quest_toast()
+	AudioManager.play_sfx_named("ui_click")
+	EventBus.toast_requested.emit("Diambil kembali: %s x%d" % [GameData.get_item(eid).get("name", eid), eqty])
+	rebuild()
