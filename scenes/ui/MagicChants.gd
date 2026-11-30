@@ -2,28 +2,50 @@ extends Node
 
 signal mana_changed
 
+func _resolve_scene_root() -> Node:
+	if is_inside_tree() and get_tree().current_scene != null:
+		var cs: Node = get_tree().current_scene
+		if cs.get_node_or_null("Player") != null or cs.get_node_or_null("FarmTileManager") != null:
+			return cs
+	var cur: Node = get_parent()
+	while cur != null:
+		if cur.get_node_or_null("Player") != null or cur.get_node_or_null("FarmTileManager") != null:
+			return cur
+		cur = cur.get_parent()
+	if is_inside_tree():
+		return get_tree().current_scene
+	return null
+
 func cast_rain_chant() -> void:
 	if TimeManager.is_paused:
 		return
-	if not InventoryManager.consume_mana(20):
-		AudioManager.play_tone(220.0, 0.1)
-		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 20)" % [InventoryManager.mana, InventoryManager.max_mana])
+	var scene := _resolve_scene_root()
+	if not scene:
 		return
-	var scene := get_tree().current_scene
 	var player := scene.get_node_or_null("Player")
 	var farm_tiles := scene.get_node_or_null("FarmTileManager")
 	if not player or not farm_tiles:
 		return
 	var center: Vector2i = player.get_target_grid_pos()
-	var count: int = 0
+	var valid_tiles: Array[Dictionary] = []
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
 			var k := "%d,%d" % [center.x + dx, center.y + dy]
 			if farm_tiles.tiles.has(k):
-				var t: Dictionary = farm_tiles.tiles[k]
-				if typeof(t) == TYPE_DICTIONARY and t.get("tilled", false):
-					t["watered"] = true
-					count += 1
+				var t: Variant = farm_tiles.tiles[k]
+				if typeof(t) == TYPE_DICTIONARY and t.get("tilled", false) and not t.get("watered", false):
+					valid_tiles.append(t)
+	if valid_tiles.is_empty():
+		AudioManager.play_tone(220.0, 0.08)
+		EventBus.toast_requested.emit("Tidak ada petak tanah kering di sekitar!")
+		return
+	if not InventoryManager.consume_mana(20):
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 20)" % [InventoryManager.mana, InventoryManager.max_mana])
+		return
+	for t in valid_tiles:
+		t["watered"] = true
+	var count: int = valid_tiles.size()
 	if farm_tiles.has_method("mark_dirty"):
 		farm_tiles.mark_dirty()
 	else:
@@ -35,28 +57,36 @@ func cast_rain_chant() -> void:
 func cast_bloom_song() -> void:
 	if TimeManager.is_paused:
 		return
-	if not InventoryManager.consume_mana(30):
-		AudioManager.play_tone(220.0, 0.1)
-		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 30)" % [InventoryManager.mana, InventoryManager.max_mana])
+	var scene := _resolve_scene_root()
+	if not scene:
 		return
-	var scene := get_tree().current_scene
 	var player := scene.get_node_or_null("Player")
 	var farm_tiles := scene.get_node_or_null("FarmTileManager")
 	if not player or not farm_tiles:
 		return
 	var center: Vector2i = player.get_target_grid_pos()
-	var count: int = 0
+	var valid_tiles: Array[Dictionary] = []
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
 			var k := "%d,%d" % [center.x + dx, center.y + dy]
 			if farm_tiles.tiles.has(k):
-				var t: Dictionary = farm_tiles.tiles[k]
-				if typeof(t) == TYPE_DICTIONARY and t.get("crop_id", "") != "" and not t.get("withered", false) and not t.get("ready", false):
-					t["days_grown"] = int(t.get("days_grown", 0)) + 1
-					var crop_def := GameData.get_crop(t["crop_id"])
-					if t["days_grown"] >= crop_def.get("total_days", 4):
-						t["ready"] = true
-					count += 1
+				var t: Variant = farm_tiles.tiles[k]
+				if typeof(t) == TYPE_DICTIONARY and str(t.get("crop_id", "")) != "" and not t.get("withered", false) and not t.get("ready", false):
+					valid_tiles.append(t)
+	if valid_tiles.is_empty():
+		AudioManager.play_tone(220.0, 0.08)
+		EventBus.toast_requested.emit("Tidak ada tanaman tumbuh di sekitar!")
+		return
+	if not InventoryManager.consume_mana(30):
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 30)" % [InventoryManager.mana, InventoryManager.max_mana])
+		return
+	for t in valid_tiles:
+		t["days_grown"] = int(t.get("days_grown", 0)) + 1
+		var crop_def := GameData.get_crop(t["crop_id"])
+		if t["days_grown"] >= crop_def.get("total_days", 4):
+			t["ready"] = true
+	var count: int = valid_tiles.size()
 	if farm_tiles.has_method("mark_dirty"):
 		farm_tiles.mark_dirty()
 	else:

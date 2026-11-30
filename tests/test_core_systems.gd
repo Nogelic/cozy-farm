@@ -53,6 +53,11 @@ func test_batch4_items_and_buff_expiration() -> void:
 	assert_true(not InventoryManager.has_meta("active_buff"), "active_buff should expire on day_started")
 
 func test_weekly_npc_quest() -> void:
+	FriendshipManager.weekly_quests.clear()
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.set_active_slot(0)
 	var q: Dictionary = FriendshipManager.get_weekly_quest("npc_aria", "spring")
 	assert_eq(q.get("item_id", ""), "crop_parsnip")
 	assert_eq(bool(q.get("completed", true)), false)
@@ -77,6 +82,17 @@ class DummyMain extends Node2D:
 	var coop_spot: Node2D = null
 	var mine_spot: Node2D = null
 	var shipping_bin: Node2D = null
+	var fishing_logic: Node = null
+	var mine_generator: Node = null
+	var current_mine_floor: int = 1
+	var max_mine_floor: int = 1
+	var _cached_mine_floor: int = -1
+	var _cached_floor_layout: Dictionary = {}
+
+class DummyGridPlayer extends Node2D:
+	var grid_pos: Vector2i = Vector2i(5, 5)
+	func get_target_grid_pos() -> Vector2i:
+		return grid_pos
 
 func test_interaction_handler_context_labels() -> void:
 	var handler := load("res://scenes/main/InteractionHandler.gd")
@@ -161,7 +177,7 @@ func test_inventory_count_remove_and_craft_full_bag_safety() -> void:
 	for i in range(24):
 		InventoryManager.slots[i] = { "item_id": "crop_parsnip", "qty": 99, "quality": 0 }
 	InventoryManager.slots[0] = { "item_id": "res_wood", "qty": 10, "quality": 0 }
-	var crafter := load("res://scenes/ui/CraftingSystem.gd").new()
+	var crafter = load("res://scenes/ui/CraftingSystem.gd").new()
 	var fake_recipe := {
 		"output_item_id": "craft_scarecrow",
 		"output_qty": 1,
@@ -177,7 +193,7 @@ func test_hoe_and_water_no_stamina_drain_on_duplicate_click() -> void:
 	InventoryManager.set_meta("watering_lv2", false)
 	InventoryManager.set_meta("watering_lv3", false)
 	InventoryManager.stamina = 100
-	var ft := load("res://scenes/farm/FarmTileManager.gd").new()
+	var ft = load("res://scenes/farm/FarmTileManager.gd").new()
 	ft.tiles.clear()
 	ft._on_tile_interacted(Vector2i(3, 3), "tool_hoe")
 	assert_eq(InventoryManager.stamina, 98)
@@ -196,7 +212,7 @@ func test_harvest_all_ready_and_tile_status_tooltip() -> void:
 	InventoryManager.slots.resize(24)
 	for i in range(24):
 		InventoryManager.slots[i] = {}
-	var ft := load("res://scenes/farm/FarmTileManager.gd").new()
+	var ft = load("res://scenes/farm/FarmTileManager.gd").new()
 	ft.tiles.clear()
 	ft.tiles["2,2"] = { "tilled": true, "watered": true, "crop_id": "crop_parsnip", "days_grown": 4, "withered": false, "ready": true }
 	ft.tiles["3,2"] = { "tilled": true, "watered": false, "crop_id": "crop_strawberry", "days_grown": 5, "withered": false, "ready": true }
@@ -214,3 +230,155 @@ func test_harvest_all_ready_and_tile_status_tooltip() -> void:
 	assert_false(bool(ft.tiles["3,2"].get("ready", true)))
 	assert_eq(str(ft.tiles["2,2"].get("crop_id", "")), "")
 	ft.free()
+
+func test_full_bag_mine_and_pond_preserve_stamina_and_rocks() -> void:
+	var handler := load("res://scenes/main/InteractionHandler.gd")
+	TimeManager.is_paused = false
+	InventoryManager.set_meta("pickaxe_lv2", true)
+	InventoryManager.set_meta("pickaxe_lv3", false)
+	InventoryManager.set_meta("rod_lv2", false)
+	InventoryManager.set_meta("rod_lv3", false)
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = { "item_id": "crop_parsnip", "qty": 99, "quality": 0 }
+	InventoryManager.active_slot = 0
+	InventoryManager.stamina = 100
+
+	var dummy_main := DummyMain.new()
+	var p := Node2D.new()
+	p.position = Vector2.ZERO
+	dummy_main.player = p
+	dummy_main.add_child(p)
+
+	var mine_spot := Node2D.new()
+	mine_spot.position = Vector2(8, 0)
+	dummy_main.mine_spot = mine_spot
+	dummy_main.add_child(mine_spot)
+
+	var mine_gen = load("res://scenes/mine/MineGenerator.gd").new()
+	dummy_main.mine_generator = mine_gen
+	dummy_main.add_child(mine_gen)
+	dummy_main.current_mine_floor = 1
+	dummy_main._cached_mine_floor = 1
+	dummy_main._cached_floor_layout = {
+		"3,3": { "type": "copper", "hp": 2 },
+		"4,4": { "type": "rock", "hp": 1 }
+	}
+
+	var toasts: Array[String] = []
+	var on_toast := func(msg: String): toasts.append(msg)
+	EventBus.toast_requested.connect(on_toast)
+
+	handler.handle_action_pressed(dummy_main)
+	assert_eq(InventoryManager.stamina, 100, "Full bag mining must not drain stamina")
+	assert_eq(dummy_main._cached_floor_layout.size(), 2, "Full bag mining must not remove rock node")
+	assert_true(toasts.size() >= 1)
+
+	# Stack overflow check: 998/999 copper cannot fit qty=2 from pickaxe_lv2
+	InventoryManager.slots[0] = { "item_id": "ore_copper", "qty": 998, "quality": 0 }
+	dummy_main._cached_floor_layout = { "3,3": { "type": "copper", "hp": 2 } }
+	handler.handle_action_pressed(dummy_main)
+	assert_eq(InventoryManager.stamina, 100, "Overflowing stack mining must not drain stamina")
+	assert_eq(dummy_main._cached_floor_layout.size(), 1, "Overflowing stack mining must not remove rock node")
+
+	# Pond full-bag check
+	InventoryManager.slots[0] = { "item_id": "crop_parsnip", "qty": 99, "quality": 0 }
+	dummy_main.mine_spot = null
+	var pond_spot := Node2D.new()
+	pond_spot.position = Vector2(8, 0)
+	dummy_main.pond_spot = pond_spot
+	dummy_main.add_child(pond_spot)
+
+	var fishing_logic = load("res://scenes/minigames/FishingMinigame.gd").new()
+	dummy_main.fishing_logic = fishing_logic
+	dummy_main.add_child(fishing_logic)
+
+	toasts.clear()
+	handler.handle_action_pressed(dummy_main)
+	assert_eq(InventoryManager.stamina, 100, "Full bag fishing must not drain stamina")
+	assert_false(fishing_logic.is_active, "Full bag fishing must not start minigame")
+	assert_true(toasts.size() >= 1)
+
+	EventBus.toast_requested.disconnect(on_toast)
+	TimeManager.is_paused = false
+	dummy_main.free()
+
+func test_magic_chants_empty_area_preserves_mana() -> void:
+	TimeManager.is_paused = false
+	InventoryManager.mana = 80
+	var root := Node2D.new()
+	add_child(root)
+
+	var player := DummyGridPlayer.new()
+	player.name = "Player"
+	player.grid_pos = Vector2i(5, 5)
+	root.add_child(player)
+
+	var ft = load("res://scenes/farm/FarmTileManager.gd").new()
+	ft.name = "FarmTileManager"
+	root.add_child(ft)
+	ft.tiles.clear()
+
+	var chants = load("res://scenes/ui/MagicChants.gd").new()
+	root.add_child(chants)
+
+	# Untilled empty area -> 0 valid tiles -> mana stays 80
+	chants.cast_rain_chant()
+	assert_eq(InventoryManager.mana, 80, "Rain chant on empty area must not drain mana")
+	chants.cast_bloom_song()
+	assert_eq(InventoryManager.mana, 80, "Bloom song on empty area must not drain mana")
+
+	# Already-watered tilled tile and already-ready crop -> 0 valid tiles -> mana stays 80
+	ft.tiles["5,5"] = { "tilled": true, "watered": true, "crop_id": "crop_parsnip", "days_grown": 4, "withered": false, "ready": true }
+	chants.cast_rain_chant()
+	assert_eq(InventoryManager.mana, 80, "Rain chant on already watered tile must not drain mana")
+	chants.cast_bloom_song()
+	assert_eq(InventoryManager.mana, 80, "Bloom song on already ready crop must not drain mana")
+
+	# Valid dry tilled growing crop -> consumes 20 + 30 mana and applies effects
+	ft.tiles["5,5"] = { "tilled": true, "watered": false, "crop_id": "crop_parsnip", "days_grown": 1, "withered": false, "ready": false }
+	chants.cast_rain_chant()
+	assert_eq(InventoryManager.mana, 60)
+	assert_true(bool(ft.tiles["5,5"]["watered"]))
+	chants.cast_bloom_song()
+	assert_eq(InventoryManager.mana, 30)
+	assert_eq(int(ft.tiles["5,5"]["days_grown"]), 2)
+
+	root.free()
+
+func test_touch_controls_single_fire_and_pause_resets_hold() -> void:
+	TimeManager.is_paused = false
+	var tc_scene := load("res://scenes/ui/TouchControls.tscn") as PackedScene
+	var tc = tc_scene.instantiate()
+	add_child(tc)
+
+	var tracker := { "count": 0 }
+	var on_act := func(): tracker["count"] = int(tracker["count"]) + 1
+	EventBus.action_button_pressed.connect(on_act)
+
+	# Tap down -> fires once immediately; releasing (pressed + button_up) must not double-fire
+	tc.action_btn.button_down.emit()
+	assert_eq(int(tracker["count"]), 1, "button_down must trigger action exactly once")
+	assert_true(tc._action_held)
+	tc._process(0.20)
+	tc.action_btn.pressed.emit()
+	tc.action_btn.button_up.emit()
+	assert_eq(int(tracker["count"]), 1, "Releasing/pressed must not double-fire action")
+	assert_false(tc._action_held)
+
+	# Hold -> repeats after 0.28s, then pausing resets _action_held even without button_up
+	tc.action_btn.button_down.emit()
+	assert_eq(int(tracker["count"]), 2)
+	tc._process(0.30)
+	assert_eq(int(tracker["count"]), 3, "Holding >=0.28s must hold-repeat")
+	TimeManager.is_paused = true
+	tc._process(0.016)
+	assert_false(tc._action_held, "Pausing must force _action_held = false")
+	assert_eq(tc._action_repeat_timer, 0.0)
+	TimeManager.is_paused = false
+	tc._process(0.50)
+	assert_eq(int(tracker["count"]), 3, "Must not repeat after unpausing when button_up was swallowed")
+
+	EventBus.action_button_pressed.disconnect(on_act)
+	TimeManager.is_paused = false
+	tc.free()
