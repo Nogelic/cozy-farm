@@ -335,6 +335,12 @@ func test_magic_chants_empty_area_preserves_mana() -> void:
 	chants.cast_bloom_song()
 	assert_eq(InventoryManager.mana, 80, "Bloom song on already ready crop must not drain mana")
 
+	# Withered crops cannot benefit from watering -> no mana cost and no state change
+	ft.tiles["5,5"] = { "tilled": true, "watered": false, "crop_id": "crop_parsnip", "days_grown": 1, "withered": true, "ready": false }
+	chants.cast_rain_chant()
+	assert_eq(InventoryManager.mana, 80, "Rain chant on withered crop must not drain mana")
+	assert_false(bool(ft.tiles["5,5"]["watered"]), "Rain chant must not water withered crop")
+
 	# Valid dry tilled growing crop -> consumes 20 + 30 mana and applies effects
 	ft.tiles["5,5"] = { "tilled": true, "watered": false, "crop_id": "crop_parsnip", "days_grown": 1, "withered": false, "ready": false }
 	chants.cast_rain_chant()

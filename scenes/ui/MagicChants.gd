@@ -33,7 +33,7 @@ func cast_rain_chant() -> void:
 			var k := "%d,%d" % [center.x + dx, center.y + dy]
 			if farm_tiles.tiles.has(k):
 				var t: Variant = farm_tiles.tiles[k]
-				if typeof(t) == TYPE_DICTIONARY and t.get("tilled", false) and not t.get("watered", false):
+				if typeof(t) == TYPE_DICTIONARY and t.get("tilled", false) and not t.get("watered", false) and not t.get("withered", false):
 					valid_tiles.append(t)
 	if valid_tiles.is_empty():
 		AudioManager.play_tone(220.0, 0.08)
