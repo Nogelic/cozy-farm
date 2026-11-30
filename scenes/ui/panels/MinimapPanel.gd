@@ -15,9 +15,11 @@ func _ready() -> void:
 	bg.add_child(_player_dot)
 
 func _process(_delta: float) -> void:
-	if _player_dot == null:
+	if _player_dot == null or not is_inside_tree():
 		return
-	var player := get_tree().current_scene.get_node_or_null("Player") as Node2D
+	var tree: SceneTree = get_tree()
+	var scene: Node = tree.current_scene if tree else null
+	var player: Node2D = scene.get_node_or_null("Player") as Node2D if scene else null
 	if player:
 		var nx: float = clampf((player.global_position.x + 400.0) / 800.0, 0.0, 1.0)
 		var ny: float = clampf((player.global_position.y + 400.0) / 800.0, 0.0, 1.0)

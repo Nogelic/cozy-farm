@@ -223,6 +223,16 @@ static func _handle_mine(main: Node2D) -> void:
 				got_item = "ore_gold"
 	var bonus_ore: bool = pick_lv3 and randf() < 0.5
 	var qty: int = 3 if bonus_ore else (2 if (using_pickaxe or pick_lv2 or pick_lv3) else 1)
+	var has_mining_buff: bool = false
+	var inv_buff: Variant = InventoryManager.get_meta("active_buff", {})
+	if typeof(inv_buff) == TYPE_DICTIONARY and str((inv_buff as Dictionary).get("type", "")) == "mining":
+		has_mining_buff = true
+	elif main.get("player") != null and main.player.has_meta("active_buff"):
+		var player_buff: Variant = main.player.get_meta("active_buff", {})
+		if typeof(player_buff) == TYPE_DICTIONARY and str((player_buff as Dictionary).get("type", "")) == "mining":
+			has_mining_buff = true
+	if has_mining_buff:
+		qty += 1
 	if not InventoryManager.can_add_item(got_item, qty):
 		EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
 		return

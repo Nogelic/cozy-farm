@@ -9,12 +9,24 @@ var has_target: bool = false
 
 func _ready() -> void:
 	npc_def = GameData.npcs.get(npc_id, {})
-	EventBus.minute_changed.connect(_on_minute_changed)
-	var name_lbl := Label.new()
+	if not EventBus.minute_changed.is_connected(_on_minute_changed):
+		EventBus.minute_changed.connect(_on_minute_changed)
+	var name_lbl: Label = get_node_or_null("NameLabel") as Label
+	if name_lbl == null:
+		name_lbl = Label.new()
+		name_lbl.name = "NameLabel"
+		name_lbl.position = Vector2(-36, -24)
+		name_lbl.custom_minimum_size = Vector2(72, 14)
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(name_lbl)
+	else:
+		name_lbl.offset_left = -36.0
+		name_lbl.offset_top = -24.0
+		name_lbl.offset_right = 36.0
+		name_lbl.offset_bottom = -10.0
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.text = str(npc_def.get("name", npc_id))
-	name_lbl.position = Vector2(-24, -28)
 	name_lbl.add_theme_font_size_override("font_size", 10)
-	add_child(name_lbl)
 
 func _physics_process(_delta: float) -> void:
 	if TimeManager.is_paused or not has_target:
@@ -30,7 +42,14 @@ func _physics_process(_delta: float) -> void:
 
 func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> void:
 	var schedules: Dictionary = npc_def.get("schedules", {})
-	var sched_key: String = "rainy" if TimeManager.weather_today == "rainy" and schedules.has("rainy") else "default"
+	var sched_key: String = "default"
+	if TimeManager.weather_today in ["rain", "storm"]:
+		if TimeManager.weather_today == "storm" and schedules.has("storm"):
+			sched_key = "storm"
+		elif schedules.has("rain"):
+			sched_key = "rain"
+		elif schedules.has("rainy"):
+			sched_key = "rainy"
 	var sched: Array = schedules.get(sched_key, [])
 	for entry in sched:
 		if entry.get("minute", -1) == minute:
@@ -41,7 +60,7 @@ func interact() -> void:
 	var npc_name: String = npc_def.get("name", npc_id)
 	var active: Dictionary = InventoryManager.get_active_item()
 	var item_id: String = active.get("item_id", "")
-	var is_giftable: bool = item_id != "" and not item_id.begins_with("tool_") and not item_id.begins_with("seed_") and not item_id.begins_with("sprinkler")
+	var is_giftable: bool = item_id != "" and not item_id.begins_with("tool_") and not item_id.begins_with("seed_") and not item_id.begins_with("craft_") and not item_id.begins_with("sprinkler")
 	if is_giftable:
 		if FriendshipManager.give_gift(npc_id, item_id, npc_def):
 			InventoryManager.remove_item_at(InventoryManager.active_slot, 1)

@@ -561,3 +561,265 @@ func test_modal_pause_sync_shop_and_fishing_with_hud_panels() -> void:
 	TimeManager.is_paused = false
 	await get_tree().process_frame
 	root.free()
+
+func test_npc_single_name_label_craft_gift_guard_and_rain_schedule() -> void:
+	var prev_weather: String = TimeManager.weather_today
+	var prev_day: int = TimeManager.day
+	TimeManager.day = 2
+	TimeManager.weather_today = "sunny"
+
+	var npc_scene: PackedScene = load("res://scenes/npc/NPCBase.tscn") as PackedScene
+	var npc: CharacterBody2D = npc_scene.instantiate() as CharacterBody2D
+	npc.set("npc_id", "npc_bima")
+	add_child(npc)
+
+	var label_count: int = 0
+	for ch in npc.get_children():
+		if ch is Label:
+			label_count += 1
+	assert_eq(label_count, 1, "NPCBase must have exactly 1 NameLabel without duplicate Label")
+	var name_lbl: Label = npc.get_node_or_null("NameLabel") as Label
+	assert_not_null(name_lbl)
+	assert_eq(name_lbl.text, "Bima (Dwarf)")
+
+	# Holding craft_sprinkler must NOT gift/consume it on interact()
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "craft_sprinkler", "qty": 2, "quality": 0 }
+	InventoryManager.set_active_slot(0)
+	FriendshipManager.relations.erase("npc_bima")
+
+	npc.call("interact")
+	assert_eq(InventoryManager.count_item("craft_sprinkler"), 2, "craft_sprinkler must not be consumed when talking to NPC")
+
+	# Rain/storm schedule check (fixes legacy 'rainy' weather mismatch)
+	var custom_def: Dictionary = (npc.get("npc_def") as Dictionary).duplicate(true)
+	custom_def["schedules"] = {
+		"default": [{ "minute": 420, "x": 2, "y": 3 }],
+		"rainy": [{ "minute": 420, "x": 10, "y": 5 }]
+	}
+	npc.set("npc_def", custom_def)
+	TimeManager.weather_today = "rain"
+	npc.call("_on_minute_changed", 1, "spring", 2, 420)
+	assert_true(bool(npc.get("has_target")))
+	assert_eq(npc.get("target_pos"), Vector2(160, 80), "Weather 'rain' must match rainy/rain NPC schedule")
+
+	TimeManager.weather_today = prev_weather
+	TimeManager.day = prev_day
+	npc.free()
+
+func test_mining_buff_increases_yield_and_guards_full_bag() -> void:
+	var handler: GDScript = load("res://scenes/main/InteractionHandler.gd") as GDScript
+	TimeManager.is_paused = false
+	InventoryManager.remove_meta("active_buff")
+	InventoryManager.set_meta("pickaxe_lv2", false)
+	InventoryManager.set_meta("pickaxe_lv3", false)
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "tool_hoe", "qty": 1, "quality": 0 }
+	InventoryManager.slots[1] = { "item_id": "food_cheese", "qty": 1, "quality": 0 }
+	InventoryManager.set_active_slot(0)
+	InventoryManager.stamina = 100
+
+	var dummy_main: DummyMain = DummyMain.new()
+	var p: Node2D = Node2D.new()
+	p.position = Vector2.ZERO
+	dummy_main.player = p
+	dummy_main.add_child(p)
+
+	var mine_spot: Node2D = Node2D.new()
+	mine_spot.position = Vector2(8, 0)
+	dummy_main.mine_spot = mine_spot
+	dummy_main.add_child(mine_spot)
+
+	var mine_gen: Node = load("res://scenes/mine/MineGenerator.gd").new()
+	dummy_main.mine_generator = mine_gen
+	dummy_main.add_child(mine_gen)
+	dummy_main.current_mine_floor = 1
+	dummy_main._cached_mine_floor = 1
+	dummy_main._cached_floor_layout = {
+		"1,1": { "type": "copper", "hp": 2 },
+		"2,2": { "type": "copper", "hp": 2 }
+	}
+
+	# Base mine without pickaxe/buff -> 1 copper
+	handler.handle_action_pressed(dummy_main)
+	assert_eq(InventoryManager.count_item("ore_copper"), 1, "Base mining without buff yields 1 ore")
+
+	# Eat food_cheese -> activates +Mining buff -> next mine yields 1 + 1 = 2 copper (total 3)
+	assert_true(InventoryManager.eat_item_at(1))
+	var active_buff: Dictionary = InventoryManager.get_meta("active_buff", {})
+	assert_eq(str(active_buff.get("type", "")), "mining")
+	dummy_main.current_mine_floor = 1
+	dummy_main._cached_mine_floor = 1
+	dummy_main._cached_floor_layout = {
+		"2,2": { "type": "copper", "hp": 2 },
+		"3,3": { "type": "copper", "hp": 2 }
+	}
+	handler.handle_action_pressed(dummy_main)
+	assert_eq(InventoryManager.count_item("ore_copper"), 3, "Mining with +Mining buff must add +1 ore yield")
+
+	# Full-bag stack overflow check: 998/999 copper has space for 1, NOT qty=2 (1 base + 1 mining buff)
+	for i in range(24):
+		InventoryManager.slots[i] = { "item_id": "crop_parsnip", "qty": 99, "quality": 0 }
+	InventoryManager.slots[0] = { "item_id": "ore_copper", "qty": 998, "quality": 0 }
+	InventoryManager.set_active_slot(0)
+	InventoryManager.stamina = 100
+	dummy_main.current_mine_floor = 1
+	dummy_main._cached_mine_floor = 1
+	dummy_main._cached_floor_layout = { "4,4": { "type": "copper", "hp": 2 } }
+	handler.handle_action_pressed(dummy_main)
+	assert_eq(InventoryManager.stamina, 100, "+Mining qty must be checked before consuming stamina on full bag")
+	assert_eq(dummy_main._cached_floor_layout.size(), 1, "+Mining full bag guard must preserve mine rock")
+
+	InventoryManager.remove_meta("active_buff")
+	dummy_main.free()
+
+func test_hud_topbar_fit_buff_badge_and_desktop_keyboard_controls() -> void:
+	var prev_day: int = TimeManager.day
+	var prev_season_idx: int = TimeManager.season_index
+	TimeManager.day = 2
+	TimeManager.season_index = 0
+	TimeManager.is_paused = false
+	InventoryManager.remove_meta("active_buff")
+
+	var root: Node2D = Node2D.new()
+	add_child(root)
+
+	var hud_scene: PackedScene = load("res://scenes/ui/HUD.tscn") as PackedScene
+	var hud: CanvasLayer = hud_scene.instantiate() as CanvasLayer
+	hud.name = "HUD"
+	root.add_child(hud)
+	await get_tree().process_frame
+
+	# TopBar width & combined minimum width must fit comfortably < 616px (both normal & longest festival day)
+	var top_bar: Control = hud.get_node("TopBar") as Control
+	assert_lt(top_bar.get_combined_minimum_size().x, 616.0, "TopBar combined minimum width must be < 616px")
+	assert_lt(top_bar.size.x, 616.0, "TopBar width must be < 616px inside 640px viewport")
+	TimeManager.season_index = 3
+	TimeManager.day = 25
+	hud.call("_on_minute_changed", 1, "winter", 25, 360)
+	assert_lt(top_bar.get_combined_minimum_size().x, 616.0, "TopBar combined minimum width on Winter Star festival must stay < 616px")
+	TimeManager.season_index = 0
+	TimeManager.day = 2
+	hud.call("_on_minute_changed", 1, "spring", 2, 360)
+	var rain_btn: Button = hud.get("_rain_btn") as Button
+	var chant_bar: Control = hud.get("_chant_bar") as Control
+	assert_not_null(chant_bar)
+	assert_eq(rain_btn.get_parent(), chant_bar, "Spell buttons must live in ChantBar below Mana bar, not TopBar")
+
+	# Buff badge auto-updates on eat, save/load, and day_started
+	var slot3_had_save: bool = FileAccess.file_exists(SaveManager.get_save_path(3))
+	var buff_lbl: Label = hud.get("_buff_label") as Label
+	assert_not_null(buff_lbl)
+	assert_false(buff_lbl.visible, "Buff badge hidden when no active_buff")
+	InventoryManager.slots.resize(24)
+	for i in range(24):
+		InventoryManager.slots[i] = {}
+	InventoryManager.slots[0] = { "item_id": "food_cheese", "qty": 1, "quality": 0 }
+	assert_true(InventoryManager.eat_item_at(0))
+	assert_true(buff_lbl.visible, "Buff badge visible after eating buff food")
+	assert_true(buff_lbl.text.find("+Mining") != -1)
+	assert_true(SaveManager.save_game({}, [], {}, 3))
+	EventBus.day_started.emit(1, "spring", 3, "sunny")
+	assert_false(buff_lbl.visible, "Buff badge hides when buff expires on day_started")
+	assert_false(SaveManager.load_game(3).is_empty())
+	assert_true(buff_lbl.visible, "Buff badge restores automatically on SaveManager.load_game")
+	assert_true(buff_lbl.text.find("+Mining") != -1)
+	EventBus.day_started.emit(1, "spring", 3, "sunny")
+	assert_false(buff_lbl.visible)
+	if not slot3_had_save:
+		DirAccess.remove_absolute(SaveManager.get_save_path(3))
+		DirAccess.remove_absolute(SaveManager.get_bak_path(3))
+
+	# HotbarUI keyboard number keys & mouse wheel shortcuts
+	var hotbar_scene: PackedScene = load("res://scenes/ui/HotbarUI.tscn") as PackedScene
+	var hotbar: CanvasLayer = hotbar_scene.instantiate() as CanvasLayer
+	root.add_child(hotbar)
+	InventoryManager.set_active_slot(0)
+
+	var ev5: InputEventKey = InputEventKey.new()
+	ev5.keycode = KEY_5
+	ev5.pressed = true
+	hotbar._unhandled_input(ev5)
+	assert_eq(InventoryManager.active_slot, 4, "KEY_5 must select slot 4")
+
+	var ev0: InputEventKey = InputEventKey.new()
+	ev0.keycode = KEY_0
+	ev0.pressed = true
+	hotbar._unhandled_input(ev0)
+	assert_eq(InventoryManager.active_slot, 9, "KEY_0 must select slot 9")
+
+	var ev_eq: InputEventKey = InputEventKey.new()
+	ev_eq.keycode = KEY_EQUAL
+	ev_eq.pressed = true
+	hotbar._unhandled_input(ev_eq)
+	assert_eq(InventoryManager.active_slot, 11, "KEY_EQUAL must select slot 11")
+
+	var wheel_down: InputEventMouseButton = InputEventMouseButton.new()
+	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel_down.pressed = true
+	hotbar._unhandled_input(wheel_down)
+	assert_eq(InventoryManager.active_slot, 0, "Wheel down from slot 11 wraps to slot 0")
+
+	var wheel_up: InputEventMouseButton = InputEventMouseButton.new()
+	wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_up.pressed = true
+	hotbar._unhandled_input(wheel_up)
+	assert_eq(InventoryManager.active_slot, 11, "Wheel up from slot 0 wraps to slot 11")
+
+	TimeManager.is_paused = true
+	var ev1: InputEventKey = InputEventKey.new()
+	ev1.keycode = KEY_1
+	ev1.pressed = true
+	hotbar._unhandled_input(ev1)
+	assert_eq(InventoryManager.active_slot, 11, "Hotbar shortcuts must be ignored while game is paused")
+	TimeManager.is_paused = false
+
+	# DialogUI keyboard accept (ignores echo) & cancel
+	var dlg_scene: PackedScene = load("res://scenes/ui/DialogUI.tscn") as PackedScene
+	var dlg: CanvasLayer = dlg_scene.instantiate() as CanvasLayer
+	dlg.name = "DialogUI"
+	root.add_child(dlg)
+	dlg.call("_on_dialog_requested", "npc_aria", ["Baris 1", "Baris 2"])
+	assert_true((dlg.get_node("Panel") as Control).visible)
+	var echo_space: InputEventKey = InputEventKey.new()
+	echo_space.keycode = KEY_SPACE
+	echo_space.pressed = true
+	echo_space.echo = true
+	dlg._input(echo_space)
+	assert_eq(int(dlg.get("_index")), 0, "DialogUI must ignore key echo on ui_accept")
+	var press_space: InputEventKey = InputEventKey.new()
+	press_space.keycode = KEY_SPACE
+	press_space.pressed = true
+	dlg._input(press_space)
+	assert_eq(int(dlg.get("_index")), 1, "ui_accept must advance dialog line")
+	var press_esc: InputEventKey = InputEventKey.new()
+	press_esc.keycode = KEY_ESCAPE
+	press_esc.pressed = true
+	dlg._input(press_esc)
+	assert_false((dlg.get_node("Panel") as Control).visible, "ui_cancel must close dialog")
+
+	# FishingMinigame keyboard hold/release (ignores echo)
+	var fish: Node = load("res://scenes/minigames/FishingMinigame.gd").new()
+	fish.name = "FishingMinigame"
+	root.add_child(fish)
+	fish.call("start_minigame", "fish_carp")
+	fish._input(echo_space)
+	assert_false(bool(fish.get("_is_holding")), "FishingMinigame must ignore echo press")
+	fish._input(press_space)
+	assert_true(bool(fish.get("_is_holding")), "FishingMinigame ui_accept press holds bar")
+	var rel_space: InputEventKey = InputEventKey.new()
+	rel_space.keycode = KEY_SPACE
+	rel_space.pressed = false
+	fish._input(rel_space)
+	assert_false(bool(fish.get("_is_holding")), "FishingMinigame ui_accept release drops bar")
+	fish.call("_finish", false)
+
+	TimeManager.day = prev_day
+	TimeManager.season_index = prev_season_idx
+	TimeManager.is_paused = false
+	await get_tree().process_frame
+	root.free()
