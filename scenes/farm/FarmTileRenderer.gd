@@ -1,14 +1,36 @@
 extends RefCounted
 
+static var _coord_cache: Dictionary = {}
+static var _seed_crop_cache: Dictionary = {}
+static var _seed_cache_size: int = -1
+
 static func draw_tiles(canvas: Node2D, tiles: Dictionary, target_grid_pos: Vector2i, tile_size: int) -> void:
+	var cull_rect := Rect2()
+	var do_cull: bool = false
+	var vp: Viewport = canvas.get_viewport() if canvas != null else null
+	if vp != null:
+		var to_local: Transform2D = (vp.get_canvas_transform() * canvas.get_global_transform()).affine_inverse()
+		cull_rect = (to_local * vp.get_visible_rect()).grow(float(tile_size) * 2.0)
+		do_cull = true
 	for k in tiles.keys():
-		var parts: PackedStringArray = k.split(",")
-		if parts.size() != 2:
-			continue
-		var gx: int = int(parts[0])
-		var gy: int = int(parts[1])
+		var key: String = str(k)
+		var gx: int = 0
+		var gy: int = 0
+		if _coord_cache.has(key):
+			var cached: Vector2i = _coord_cache[key]
+			gx = cached.x
+			gy = cached.y
+		else:
+			var parts: PackedStringArray = key.split(",")
+			if parts.size() != 2:
+				continue
+			gx = int(parts[0])
+			gy = int(parts[1])
+			_coord_cache[key] = Vector2i(gx, gy)
 		var state: Dictionary = tiles[k]
 		var rect := Rect2(gx * tile_size, gy * tile_size, tile_size, tile_size)
+		if do_cull and not cull_rect.intersects(rect):
+			continue
 
 		if state.get("tilled", false):
 			var soil_color := Color(0.26, 0.15, 0.07) if state.get("watered", false) else Color(0.45, 0.28, 0.14)
@@ -62,11 +84,12 @@ static func draw_tiles(canvas: Node2D, tiles: Dictionary, target_grid_pos: Vecto
 				canvas.draw_rect(Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size), Color(0.45, 0.85, 0.95, 0.35), false, 1.0)
 	var cursor_color := Color(1.0, 1.0, 1.0, 0.65)
 	if active_id.begins_with("seed_"):
-		var seed_crop_id: String = ""
-		for cid in GameData.crops.keys():
-			if GameData.crops[cid].get("seed_item_id", "") == active_id:
-				seed_crop_id = cid
-				break
+		if _seed_cache_size != GameData.crops.size():
+			_seed_crop_cache.clear()
+			for cid in GameData.crops.keys():
+				_seed_crop_cache[str(GameData.crops[cid].get("seed_item_id", ""))] = str(cid)
+			_seed_cache_size = GameData.crops.size()
+		var seed_crop_id: String = str(_seed_crop_cache.get(active_id, ""))
 		var seed_crop_def: Dictionary = GameData.get_crop(seed_crop_id) if seed_crop_id != "" else {}
 		var season_ok: bool = seed_crop_id != "" and (TimeManager.get_season() in seed_crop_def.get("seasons", []))
 		var target_key: String = "%d,%d" % [target_grid_pos.x, target_grid_pos.y]

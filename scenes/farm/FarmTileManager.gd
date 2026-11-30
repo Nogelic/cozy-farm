@@ -1,6 +1,7 @@
 extends Node2D
 
 const TILE_SIZE: int = 16
+const MAX_HARVEST_FX: int = 6
 const FarmTileRenderer = preload("res://scenes/farm/FarmTileRenderer.gd")
 
 # Key: "x,y" -> { tilled: bool, watered: bool, crop_id: String, days_grown: int, withered: bool, ready: bool }
@@ -174,7 +175,7 @@ func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: 
 		AudioManager.play_sfx_named("plant")
 		_spawn_vfx(grid_pos, vfx_color)
 
-func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent: bool = false) -> int:
+func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent: bool = false, fx: bool = true) -> int:
 	var crop_def := GameData.get_crop(str(state.get("crop_id", "")))
 	if crop_def.is_empty():
 		return 0
@@ -194,9 +195,10 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 	if InventoryManager.add_item(harvest_id, qty, quality):
 		if not silent:
 			AudioManager.play_sfx_named("harvest")
-		_spawn_vfx(grid_pos, Color(0.98, 0.86, 0.25))
 		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
-		_spawn_floating_text(grid_pos, "+%d%s" % [qty, q_tag], Color(1.0, 0.94, 0.45))
+		if fx:
+			_spawn_vfx(grid_pos, Color(0.98, 0.86, 0.25))
+			_spawn_floating_text(grid_pos, "+%d%s" % [qty, q_tag], Color(1.0, 0.94, 0.45))
 		if not silent and quality > 0:
 			EventBus.toast_requested.emit("Panen kualitas %s!" % q_tag)
 		var regrow: int = int(crop_def.get("regrow_days", 0))
@@ -218,6 +220,13 @@ func harvest_all_ready() -> Dictionary:
 	var plots_harvested: int = 0
 	var items_collected: int = 0
 	var bag_full: bool = false
+	var fx_origin: Vector2i = target_grid_pos
+	var scene: Node = get_tree().current_scene if is_inside_tree() and get_tree() != null else null
+	var player: Node2D = scene.get_node_or_null("Player") as Node2D if scene != null else null
+	if player != null:
+		var local_pos: Vector2 = to_local(player.global_position)
+		fx_origin = Vector2i(int(local_pos.x / float(TILE_SIZE)), int(local_pos.y / float(TILE_SIZE)))
+	var candidates: Array[Dictionary] = []
 	for k in tiles.keys():
 		var state: Variant = tiles[k]
 		if typeof(state) != TYPE_DICTIONARY:
@@ -227,7 +236,27 @@ func harvest_all_ready() -> Dictionary:
 			continue
 		var parts: PackedStringArray = str(k).split(",")
 		var gpos := Vector2i(int(parts[0]), int(parts[1])) if parts.size() == 2 else Vector2i.ZERO
-		var got: int = _harvest_tile(st, gpos, true)
+		candidates.append({ "key": str(k), "state": st, "pos": gpos })
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: Vector2i = a["pos"]
+		var pb: Vector2i = b["pos"]
+		var da: int = absi(pa.x - fx_origin.x) + absi(pa.y - fx_origin.y)
+		var db: int = absi(pb.x - fx_origin.x) + absi(pb.y - fx_origin.y)
+		return da < db if da != db else str(a["key"]) < str(b["key"])
+	)
+	var fx_positions: Array[Vector2i] = []
+	for i in range(mini(MAX_HARVEST_FX, candidates.size())):
+		fx_positions.append(candidates[i]["pos"])
+	for k in tiles.keys():
+		var state: Variant = tiles[k]
+		if typeof(state) != TYPE_DICTIONARY:
+			continue
+		var st: Dictionary = state
+		if not st.get("ready", false) or st.get("crop_id", "") == "" or st.get("withered", false):
+			continue
+		var parts: PackedStringArray = str(k).split(",")
+		var gpos := Vector2i(int(parts[0]), int(parts[1])) if parts.size() == 2 else Vector2i.ZERO
+		var got: int = _harvest_tile(st, gpos, true, fx_positions.has(gpos))
 		if got > 0:
 			plots_harvested += 1
 			items_collected += got

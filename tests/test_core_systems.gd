@@ -913,3 +913,67 @@ func test_bag_panel_move_to_hotbar_swaps_slot_12_plus() -> void:
 	assert_eq(str(InventoryManager.slots[0].get("item_id", "")), "crop_parsnip")
 	assert_eq(str(InventoryManager.slots[13].get("item_id", "")), "tool_hoe")
 	bag.free()
+
+func test_harvest_all_ready_mass_caps_vfx_and_keeps_totals() -> void:
+	InventoryManager.slots.resize(36)
+	for i in range(36):
+		InventoryManager.slots[i] = {}
+	var root := Node2D.new()
+	add_child(root)
+	var ft = load("res://scenes/farm/FarmTileManager.gd").new()
+	ft.name = "FarmTileManager"
+	root.add_child(ft)
+	ft.tiles.clear()
+	for i in range(40):
+		ft.tiles["%d,%d" % [i, 0]] = { "tilled": true, "watered": true, "crop_id": "crop_parsnip", "days_grown": 4, "withered": false, "ready": true }
+	var res: Dictionary = ft.harvest_all_ready()
+	assert_eq(int(res.get("plots", 0)), 40)
+	assert_eq(int(res.get("items", 0)), 40)
+	assert_eq(ft.count_ready_crops(), 0)
+	var burst_count: int = 0
+	var text_count: int = 0
+	for c in ft.get_children():
+		if c is CPUParticles2D:
+			burst_count += 1
+		elif c is Label:
+			text_count += 1
+	assert_eq(burst_count, 6, "mass harvest must cap particle bursts at 6")
+	assert_eq(text_count, 6, "mass harvest must cap floating text at 6")
+	root.free()
+
+func test_minimap_caches_player_pause_and_landmarks() -> void:
+	var root := Node2D.new()
+	add_child(root)
+	var scene := Node2D.new()
+	scene.name = "Main"
+	root.add_child(scene)
+	var player := Node2D.new()
+	player.name = "Player"
+	player.global_position = Vector2(64, -48)
+	scene.add_child(player)
+	for n in ["Bed", "ShopCounter", "PondSpot", "CoopSpot", "MineSpot"]:
+		var marker := Node2D.new()
+		marker.name = n
+		marker.position = Vector2(64, -48)
+		scene.add_child(marker)
+	var mini = load("res://scenes/ui/panels/MinimapPanel.gd").new()
+	scene.add_child(mini)
+	var bg: Node = mini.get_child(0)
+	var landmarks: Array[Node] = []
+	for c in bg.get_children():
+		if c.has_meta("landmark"):
+			landmarks.append(c)
+	assert_eq(landmarks.size(), 5, "minimap must mark Bed, Shop, Pond, Coop and Mine")
+	TimeManager.is_paused = false
+	mini._process(0.016)
+	assert_eq(mini._player, player, "player reference must be cached")
+	var p0: Vector2 = mini._player_dot.position
+	assert_true(p0.x > 0.0 and p0.y > 0.0)
+	player.global_position = Vector2(200, 120)
+	TimeManager.is_paused = true
+	mini._process(0.016)
+	assert_eq(mini._player_dot.position, p0, "paused minimap must not move")
+	TimeManager.is_paused = false
+	mini._process(0.016)
+	assert_ne(mini._player_dot.position, p0, "unpaused minimap must follow player")
+	root.free()
