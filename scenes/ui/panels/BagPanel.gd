@@ -53,7 +53,18 @@ func rebuild() -> void:
 		if item_id.begins_with("tool_") or sell_price <= 0:
 			btn.text = "%s%s x%d" % [item_def.get("name", item_id), q_tag, qty]
 			btn.disabled = true
-			_list.add_child(btn)
+			if i >= 12:
+				var tool_row := HBoxContainer.new()
+				btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				tool_row.add_child(btn)
+				var tool_hb_btn := Button.new()
+				tool_hb_btn.text = "Ke Hotbar"
+				var th_idx := i
+				tool_hb_btn.pressed.connect(func(): _move_to_hotbar(th_idx))
+				tool_row.add_child(tool_hb_btn)
+				_list.add_child(tool_row)
+			else:
+				_list.add_child(btn)
 		else:
 			var row := HBoxContainer.new()
 			if item_def.get("edible", false):
@@ -75,6 +86,12 @@ func rebuild() -> void:
 				sell_all_btn.text = "Semua (+%dg)" % (quick_sell_price * qty)
 				sell_all_btn.pressed.connect(func(): _sell_from_slot(idx, item_id, q, quick_sell_price, true))
 				row.add_child(sell_all_btn)
+			if i >= 12:
+				var hotbar_btn := Button.new()
+				hotbar_btn.text = "Ke Hotbar"
+				var h_idx := i
+				hotbar_btn.pressed.connect(func(): _move_to_hotbar(h_idx))
+				row.add_child(hotbar_btn)
 			_list.add_child(row)
 
 func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality: int, unit_price: int, sell_all: bool) -> void:
@@ -93,6 +110,20 @@ func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality
 		InventoryManager.add_gold(unit_price * sell_qty)
 		AudioManager.play_sfx_named("coin")
 		rebuild()
+
+func _move_to_hotbar(slot_index: int) -> void:
+	if slot_index < 12 or slot_index >= InventoryManager.slots.size():
+		return
+	var max_hb: int = mini(InventoryManager.HOTBAR_SIZE, InventoryManager.slots.size()) - 1
+	if max_hb < 0:
+		return
+	var target: int = clampi(InventoryManager.active_slot, 0, max_hb)
+	var tmp: Dictionary = InventoryManager.slots[slot_index]
+	InventoryManager.slots[slot_index] = InventoryManager.slots[target]
+	InventoryManager.slots[target] = tmp
+	EventBus.inventory_updated.emit()
+	AudioManager.play_sfx_named("ui_click")
+	rebuild()
 
 func _sort_inventory() -> void:
 	var merged: Array[Dictionary] = []

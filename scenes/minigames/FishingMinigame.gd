@@ -117,9 +117,33 @@ func start_minigame(fish_id: String, extra_bar_height: float = 0.0) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_active:
 		return
-	if event is InputEventScreenTouch or event is InputEventMouseButton:
-		_is_holding = event.pressed
-		get_viewport().set_input_as_handled()
+	if event is InputEventScreenTouch:
+		_is_holding = (event as InputEventScreenTouch).pressed
+		var vp_touch: Viewport = get_viewport()
+		if vp_touch:
+			vp_touch.set_input_as_handled()
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if not (mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]):
+			_is_holding = mb.pressed
+			var vp_mb: Viewport = get_viewport()
+			if vp_mb:
+				vp_mb.set_input_as_handled()
+		return
+	if event.is_action("ui_accept"):
+		if event is InputEventKey and (event as InputEventKey).echo:
+			var vp_echo: Viewport = get_viewport()
+			if vp_echo:
+				vp_echo.set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_accept", false):
+			_is_holding = true
+		elif event.is_action_released("ui_accept"):
+			_is_holding = false
+		var vp_key: Viewport = get_viewport()
+		if vp_key:
+			vp_key.set_input_as_handled()
 
 func _process(delta: float) -> void:
 	if not is_active:
@@ -158,12 +182,32 @@ func _process(delta: float) -> void:
 	elif progress <= 0.0:
 		_finish(false)
 
+func _find_hud() -> Node:
+	if not is_inside_tree():
+		return null
+	var tree: SceneTree = get_tree()
+	if tree and tree.current_scene:
+		var scene_hud: Node = tree.current_scene.get_node_or_null("HUD")
+		if scene_hud:
+			return scene_hud
+	var p: Node = get_parent()
+	while p != null:
+		var sibling_hud: Node = p.get_node_or_null("HUD")
+		if sibling_hud:
+			return sibling_hud
+		p = p.get_parent()
+	return null
+
 func _finish(won: bool) -> void:
 	is_active = false
 	_is_holding = false
-	TimeManager.is_paused = false
 	if _ui_root:
 		_ui_root.visible = false
+	var hud: Node = _find_hud()
+	if hud and hud.has_method("_sync_pause_state"):
+		hud._sync_pause_state()
+	else:
+		TimeManager.is_paused = false
 	if won:
 		if InventoryManager.add_item(target_fish_id, 1):
 			fish_caught.emit(target_fish_id)

@@ -84,18 +84,10 @@ static func handle_action_pressed(main: Node2D) -> void:
 	var item_id: String = active_item.get("item_id", "")
 
 	if main.shipping_bin and p.distance_to(main.shipping_bin.global_position) <= INTERACT_RANGE:
-		if item_id != "" and not item_id.begins_with("tool_"):
-			var item_def: Dictionary = GameData.get_item(item_id)
-			var item_name: String = item_def.get("name", item_id)
-			if int(item_def.get("sell_price", 0)) <= 0:
-				EventBus.toast_requested.emit("%s tidak bisa dijual ke kotak." % item_name)
-				return
-			var quality: int = active_item.get("quality", 0)
-			if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
-				InventoryManager.set_meta("daily_action_done", true)
-				EventBus.item_shipped.emit(item_id, 1, quality)
-				AudioManager.play_tone(580.0, 0.08, 0.16)
-				EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
+		if main.get("hud") != null and main.hud.has_method("show_shipping_bin"):
+			main.hud.show_shipping_bin(main.shipping_bin)
+		else:
+			_ship_active_item_to_bin(item_id)
 		return
 
 	var grid_pos: Vector2i = main.player.get_target_grid_pos()
@@ -105,18 +97,66 @@ static func handle_action_pressed(main: Node2D) -> void:
 	EventBus.tile_interacted.emit(grid_pos, item_id)
 	main.farm_tiles.queue_redraw()
 
+static func _ship_active_item_to_bin(item_id: String) -> void:
+	if item_id != "" and not item_id.begins_with("tool_"):
+		var item_def: Dictionary = GameData.get_item(item_id)
+		var item_name: String = item_def.get("name", item_id)
+		if int(item_def.get("sell_price", 0)) <= 0:
+			EventBus.toast_requested.emit("%s tidak bisa dijual ke kotak." % item_name)
+			return
+		var quality: int = InventoryManager.get_active_item().get("quality", 0)
+		if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+			InventoryManager.set_meta("daily_action_done", true)
+			EventBus.item_shipped.emit(item_id, 1, quality)
+			AudioManager.play_tone(580.0, 0.08, 0.16)
+			EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
+
+static func _get_pond_candidates(season: String, weather: String, rod_lv2: bool) -> Array[String]:
+	var s: String = season.to_lower()
+	var w: String = weather.to_lower()
+	var pool: Array[String] = ["fish_carp"]
+	if w == "rain" or w == "storm":
+		pool.append("fish_catfish")
+	match s:
+		"spring", "fall":
+			pool.append("fish_salmon")
+		"summer":
+			pool.append("fish_tuna")
+		"winter":
+			pool.append("fish_ice_perch")
+	if (w == "rain" or w == "storm") and rod_lv2:
+		match s:
+			"spring": pool.append("fish_legend_spring")
+			"summer": pool.append("fish_legend_summer")
+			"fall": pool.append("fish_legend_fall")
+			"winter": pool.append("fish_legend_winter")
+	return pool
+
 static func _handle_pond(main: Node2D) -> void:
 	var rod_lv2: bool = InventoryManager.get_meta("rod_lv2", false)
 	var rod_lv3: bool = InventoryManager.get_meta("rod_lv3", false)
 	var using_rod: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_rod"
+	var fishing_logic: Node = main.get("fishing_logic")
+	if not fishing_logic:
+		var any_pond_space: bool = false
+		for fid in _get_pond_candidates(TimeManager.get_season(), TimeManager.weather_today, rod_lv2):
+			if InventoryManager.can_add_item(fid, 1):
+				any_pond_space = true
+				break
+		if not any_pond_space:
+			EventBus.toast_requested.emit("Tas penuh! Kosongkan 1 slot untuk memancing.")
+		return
+	var fish_id: String = fishing_logic.pick_fish_for_conditions(TimeManager.get_season(), TimeManager.weather_today)
+	if not InventoryManager.can_add_item(fish_id, 1):
+		EventBus.toast_requested.emit("Tas penuh! Kosongkan 1 slot untuk memancing.")
+		return
 	var fish_cost: int = 3 if rod_lv3 else (5 if rod_lv2 else 8)
 	if not InventoryManager.consume_stamina(fish_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
-	elif main.fishing_logic:
-		InventoryManager.set_meta("daily_action_done", true)
-		var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0) + (18.0 if rod_lv3 else 0.0)
-		var fish_id: String = main.fishing_logic.pick_fish_for_conditions(TimeManager.get_season(), TimeManager.weather_today)
-		main.fishing_logic.start_minigame(fish_id, bonus_bar)
+		return
+	InventoryManager.set_meta("daily_action_done", true)
+	var bonus_bar: float = (18.0 if using_rod else 0.0) + (18.0 if rod_lv2 else 0.0) + (18.0 if rod_lv3 else 0.0)
+	fishing_logic.start_minigame(fish_id, bonus_bar)
 
 static func _handle_coop(main: Node2D) -> void:
 	if main.animal_manager and main.animal_manager.animals.size() > 0:
@@ -161,37 +201,65 @@ static func _handle_mine(main: Node2D) -> void:
 			EventBus.toast_requested.emit("Elevator ke Lantai %d" % main.current_mine_floor)
 		)
 		return
-	var has_bag_space: bool = false
-	for mine_probe in ["res_stone", "ore_copper", "ore_iron", "ore_gold", "prod_slime_jelly"]:
-		if InventoryManager.can_add_item(mine_probe, 1):
-			has_bag_space = true
-			break
-	if not has_bag_space:
-		EventBus.toast_requested.emit("Tas penuh! Kosongkan 1 slot untuk menambang.")
+	var mine_gen: Node = main.get("mine_generator")
+	if not mine_gen:
+		return
+	if main._cached_mine_floor != main.current_mine_floor or main._cached_floor_layout.is_empty():
+		main._cached_mine_floor = main.current_mine_floor
+		main._cached_floor_layout = mine_gen.generate_floor(main.current_mine_floor)
+	var picked_key: String = ""
+	var got_item: String = "res_stone"
+	var fallback_ladder: bool = false
+	if main._cached_floor_layout.is_empty():
+		var fallback_res: Dictionary = mine_gen.mine_at_floor(main.current_mine_floor)
+		got_item = str(fallback_res.get("item_id", "res_stone"))
+		fallback_ladder = bool(fallback_res.get("found_ladder", false))
+	else:
+		var keys: Array = main._cached_floor_layout.keys()
+		picked_key = str(keys[randi() % keys.size()])
+		var node: Dictionary = main._cached_floor_layout[picked_key]
+		match str(node.get("type", "rock")):
+			"slime":
+				got_item = "prod_slime_jelly"
+			"copper":
+				got_item = "ore_copper"
+			"iron":
+				got_item = "ore_iron"
+			"gold":
+				got_item = "ore_gold"
+	var bonus_ore: bool = pick_lv3 and randf() < 0.5
+	var qty: int = 3 if bonus_ore else (2 if (using_pickaxe or pick_lv2 or pick_lv3) else 1)
+	var has_mining_buff: bool = false
+	var inv_buff: Variant = InventoryManager.get_meta("active_buff", {})
+	if typeof(inv_buff) == TYPE_DICTIONARY and str((inv_buff as Dictionary).get("type", "")) == "mining":
+		has_mining_buff = true
+	elif main.get("player") != null and main.player.has_meta("active_buff"):
+		var player_buff: Variant = main.player.get_meta("active_buff", {})
+		if typeof(player_buff) == TYPE_DICTIONARY and str((player_buff as Dictionary).get("type", "")) == "mining":
+			has_mining_buff = true
+	if has_mining_buff:
+		qty += 1
+	if not InventoryManager.can_add_item(got_item, qty):
+		EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
 		return
 	var mine_cost: int = 1 if pick_lv3 else (2 if pick_lv2 else 4)
 	if not InventoryManager.consume_stamina(mine_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
-	elif main.mine_generator:
-		InventoryManager.set_meta("daily_action_done", true)
-		if main._cached_mine_floor != main.current_mine_floor or main._cached_floor_layout.is_empty():
-			main._cached_mine_floor = main.current_mine_floor
-			main._cached_floor_layout = main.mine_generator.generate_floor(main.current_mine_floor)
-		var mine_res: Dictionary = main.mine_generator.mine_from_layout(main._cached_floor_layout, main.current_mine_floor)
-		var got_item: String = mine_res["item_id"]
-		var bonus_ore: bool = pick_lv3 and randf() < 0.5
-		var qty: int = 3 if bonus_ore else (2 if (using_pickaxe or pick_lv2 or pick_lv3) else 1)
-		if not InventoryManager.add_item(got_item, qty):
-			EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
-			return
-		AudioManager.play_sfx_named("bonus" if bonus_ore else "till")
-		if bonus_ore:
-			EventBus.toast_requested.emit("★ Beliung Lv.3: Bonus Bijih!")
-		var item_def := GameData.get_item(got_item)
-		var msg := "Lantai %d (%d batu tersisa): dapat %s x%d!" % [main.current_mine_floor, main._cached_floor_layout.size(), item_def.get("name", got_item), qty]
-		if mine_res["found_ladder"]:
-			main.current_mine_floor += 1
-			main.max_mine_floor = maxi(main.max_mine_floor, main.current_mine_floor)
-			main._cached_floor_layout.clear()
-			msg += " Menemukan tangga ke lantai %d!" % main.current_mine_floor
-		EventBus.dialog_requested.emit("Tambang", [msg])
+		return
+	InventoryManager.set_meta("daily_action_done", true)
+	var found_ladder: bool = fallback_ladder
+	if picked_key != "":
+		main._cached_floor_layout.erase(picked_key)
+		found_ladder = main._cached_floor_layout.is_empty() or randf() < 0.35
+	InventoryManager.add_item(got_item, qty)
+	AudioManager.play_sfx_named("bonus" if bonus_ore else "till")
+	if bonus_ore:
+		EventBus.toast_requested.emit("★ Beliung Lv.3: Bonus Bijih!")
+	var item_def := GameData.get_item(got_item)
+	var msg := "Lantai %d (%d batu tersisa): dapat %s x%d!" % [main.current_mine_floor, main._cached_floor_layout.size(), item_def.get("name", got_item), qty]
+	if found_ladder:
+		main.current_mine_floor += 1
+		main.max_mine_floor = maxi(main.max_mine_floor, main.current_mine_floor)
+		main._cached_floor_layout.clear()
+		msg += " Menemukan tangga ke lantai %d!" % main.current_mine_floor
+	EventBus.dialog_requested.emit("Tambang", [msg])
