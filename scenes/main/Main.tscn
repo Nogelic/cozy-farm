@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
@@ -23,6 +23,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/mine_entrance.png" id="21_mine_tex"]
 [ext_resource type="Script" path="res://scenes/main/EnvironmentDecor.gd" id="22_env"]
 [ext_resource type="Script" path="res://scenes/main/AmbientTint.gd" id="23_tint"]
+[ext_resource type="Script" path="res://scenes/main/PondShimmer.gd" id="24_shimmer"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -130,6 +131,7 @@ position = Vector2(-112, 48)
 texture_filter = 1
 scale = Vector2(1.5, 1.5)
 texture = ExtResource("19_pond_tex")
+script = ExtResource("24_shimmer")
 
 [node name="PondLabel" type="Label" parent="PondSpot"]
 offset_left = -20.0
