@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
@@ -21,6 +21,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/pond.png" id="19_pond_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/coop.png" id="20_coop_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/mine_entrance.png" id="21_mine_tex"]
+[ext_resource type="Script" path="res://scenes/main/EnvironmentDecor.gd" id="22_env"]
+[ext_resource type="Script" path="res://scenes/main/AmbientTint.gd" id="23_tint"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -35,6 +37,13 @@ offset_right = 400.0
 offset_bottom = 400.0
 texture = ExtResource("15_grass")
 stretch_mode = 1
+
+[node name="EnvironmentDecor" type="Node2D" parent="."]
+z_index = -9
+script = ExtResource("22_env")
+
+[node name="AmbientTint" type="CanvasModulate" parent="."]
+script = ExtResource("23_tint")
 
 [node name="FarmTileManager" type="Node2D" parent="."]
 script = ExtResource("6_farm")
