@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
@@ -14,16 +14,27 @@
 [ext_resource type="PackedScene" path="res://scenes/minigames/FishingMinigame.tscn" id="12_fish"]
 [ext_resource type="Script" path="res://scenes/farm/AnimalManager.gd" id="13_animal"]
 [ext_resource type="Script" path="res://scenes/mine/MineGenerator.gd" id="14_mine"]
+[ext_resource type="Texture2D" path="res://assets/sprites/grass_tile.png" id="15_grass"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bed.png" id="16_bed_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/shipping_bin.png" id="17_bin_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/shop_counter.png" id="18_shop_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/pond.png" id="19_pond_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/coop.png" id="20_coop_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/mine_entrance.png" id="21_mine_tex"]
 
 [node name="Main" type="Node2D"]
+y_sort_enabled = true
 script = ExtResource("1_main_gd")
 
-[node name="GrassBackground" type="ColorRect" parent="."]
+[node name="GrassBackground" type="TextureRect" parent="."]
+z_index = -10
+texture_filter = 1
 offset_left = -400.0
 offset_top = -400.0
 offset_right = 400.0
 offset_bottom = 400.0
-color = Color(0.28, 0.52, 0.24, 1)
+texture = ExtResource("15_grass")
+stretch_mode = 1
 
 [node name="FarmTileManager" type="Node2D" parent="."]
 script = ExtResource("6_farm")
@@ -34,12 +45,10 @@ script = ExtResource("7_bed")
 shipping_bin_path = NodePath("../ShippingBin")
 farm_tile_manager_path = NodePath("../FarmTileManager")
 
-[node name="BedVisual" type="ColorRect" parent="Bed"]
-offset_left = -10.0
-offset_top = -8.0
-offset_right = 10.0
-offset_bottom = 8.0
-color = Color(0.85, 0.25, 0.25, 1)
+[node name="BedVisual" type="Sprite2D" parent="Bed"]
+texture_filter = 1
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("16_bed_tex")
 
 [node name="BedLabel" type="Label" parent="Bed"]
 offset_left = -16.0
@@ -53,12 +62,10 @@ horizontal_alignment = 1
 position = Vector2(-64, -48)
 script = ExtResource("8_bin")
 
-[node name="BinVisual" type="ColorRect" parent="ShippingBin"]
-offset_left = -10.0
-offset_top = -8.0
-offset_right = 10.0
-offset_bottom = 8.0
-color = Color(0.55, 0.35, 0.15, 1)
+[node name="BinVisual" type="Sprite2D" parent="ShippingBin"]
+texture_filter = 1
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("17_bin_tex")
 
 [node name="BinLabel" type="Label" parent="ShippingBin"]
 offset_left = -16.0
@@ -76,12 +83,10 @@ position = Vector2(80, 48)
 [node name="ShopCounter" type="Node2D" parent="."]
 position = Vector2(112, 48)
 
-[node name="ShopVisual" type="ColorRect" parent="ShopCounter"]
-offset_left = -10.0
-offset_top = -8.0
-offset_right = 10.0
-offset_bottom = 8.0
-color = Color(0.25, 0.55, 0.85, 1)
+[node name="ShopVisual" type="Sprite2D" parent="ShopCounter"]
+texture_filter = 1
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("18_shop_tex")
 
 [node name="ShopLabel" type="Label" parent="ShopCounter"]
 offset_left = -20.0
@@ -112,12 +117,10 @@ script = ExtResource("14_mine")
 [node name="PondSpot" type="Node2D" parent="."]
 position = Vector2(-112, 48)
 
-[node name="PondVisual" type="ColorRect" parent="PondSpot"]
-offset_left = -12.0
-offset_top = -10.0
-offset_right = 12.0
-offset_bottom = 10.0
-color = Color(0.15, 0.45, 0.85, 1)
+[node name="PondVisual" type="Sprite2D" parent="PondSpot"]
+texture_filter = 1
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("19_pond_tex")
 
 [node name="PondLabel" type="Label" parent="PondSpot"]
 offset_left = -20.0
@@ -130,12 +133,10 @@ horizontal_alignment = 1
 [node name="CoopSpot" type="Node2D" parent="."]
 position = Vector2(-112, -48)
 
-[node name="CoopVisual" type="ColorRect" parent="CoopSpot"]
-offset_left = -12.0
-offset_top = -10.0
-offset_right = 12.0
-offset_bottom = 10.0
-color = Color(0.85, 0.72, 0.35, 1)
+[node name="CoopVisual" type="Sprite2D" parent="CoopSpot"]
+texture_filter = 1
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("20_coop_tex")
 
 [node name="CoopLabel" type="Label" parent="CoopSpot"]
 offset_left = -20.0
@@ -148,12 +149,10 @@ horizontal_alignment = 1
 [node name="MineSpot" type="Node2D" parent="."]
 position = Vector2(112, -48)
 
-[node name="MineVisual" type="ColorRect" parent="MineSpot"]
-offset_left = -12.0
-offset_top = -10.0
-offset_right = 12.0
-offset_bottom = 10.0
-color = Color(0.45, 0.45, 0.50, 1)
+[node name="MineVisual" type="Sprite2D" parent="MineSpot"]
+texture_filter = 1
+scale = Vector2(1.5, 1.5)
+texture = ExtResource("21_mine_tex")
 
 [node name="MineLabel" type="Label" parent="MineSpot"]
 offset_left = -20.0
