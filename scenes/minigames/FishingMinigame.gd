@@ -21,7 +21,7 @@ var _base_bar_height: float = 60.0
 
 var _ui_root: Control
 var _catch_bar: ColorRect
-var _fish_icon: ColorRect
+var _fish_icon: TextureRect
 var _progress_fill: ColorRect
 
 func _ready() -> void:
@@ -57,10 +57,12 @@ func _build_ui() -> void:
 	_catch_bar.size = Vector2(30, bar_height)
 	track.add_child(_catch_bar)
 
-	_fish_icon = ColorRect.new()
-	_fish_icon.color = Color(1.0, 0.75, 0.2, 1.0)
-	_fish_icon.position = Vector2(9, fish_y - 6.0)
-	_fish_icon.size = Vector2(16, 12)
+	_fish_icon = TextureRect.new()
+	_fish_icon.texture = preload("res://assets/sprites/fish.png")
+	_fish_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fish_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_fish_icon.position = Vector2(9, fish_y - 8.0)
+	_fish_icon.size = Vector2(16, 16)
 	track.add_child(_fish_icon)
 
 	var prog_bg := ColorRect.new()
