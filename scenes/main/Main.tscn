@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://scenes/main/EnvironmentDecor.gd" id="22_env"]
 [ext_resource type="Script" path="res://scenes/main/AmbientTint.gd" id="23_tint"]
 [ext_resource type="Script" path="res://scenes/main/PondShimmer.gd" id="24_shimmer"]
+[ext_resource type="Script" path="res://scenes/main/AnimalVisuals.gd" id="25_animal_vis"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -156,6 +157,10 @@ offset_right = 20.0
 offset_bottom = -10.0
 text = "KANDANG"
 horizontal_alignment = 1
+
+[node name="AnimalVisuals" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("25_animal_vis")
 
 [node name="MineSpot" type="Node2D" parent="."]
 position = Vector2(112, -48)
