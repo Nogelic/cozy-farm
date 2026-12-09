@@ -3,9 +3,20 @@ extends CharacterBody2D
 @export var npc_id: String = "npc_aria"
 @export var move_speed: float = 55.0
 
+const NPC_TINTS: Dictionary = {
+	"npc_aria": Color(1.0, 0.92, 0.96),
+	"npc_budi": Color(0.85, 0.95, 1.0),
+	"npc_citra": Color(1.0, 0.96, 0.82),
+	"npc_dewi": Color(0.90, 1.0, 0.88),
+	"npc_eko": Color(0.95, 0.88, 1.0),
+}
+
 var npc_def: Dictionary = {}
 var target_pos: Vector2 = Vector2.ZERO
 var has_target: bool = false
+var _walk_time: float = 0.0
+
+@onready var visual: Sprite2D = get_node_or_null("Visual") as Sprite2D
 
 func _ready() -> void:
 	npc_def = GameData.npcs.get(npc_id, {})
@@ -27,17 +38,30 @@ func _ready() -> void:
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.text = str(npc_def.get("name", npc_id))
 	name_lbl.add_theme_font_size_override("font_size", 10)
+	if visual:
+		visual.modulate = NPC_TINTS.get(npc_id, Color.from_hsv(fmod(float(abs(npc_id.hash())) * 0.17, 1.0), 0.20, 1.0))
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if TimeManager.is_paused or not has_target:
 		velocity = Vector2.ZERO
+		_walk_time = 0.0
+		if visual:
+			visual.position.y = -4.0
 		return
 	var diff: Vector2 = target_pos - global_position
 	if diff.length() <= 4.0:
 		velocity = Vector2.ZERO
 		has_target = false
+		_walk_time = 0.0
+		if visual:
+			visual.position.y = -4.0
 	else:
 		velocity = diff.normalized() * move_speed
+		_walk_time += delta * 10.0
+		if visual:
+			visual.position.y = -4.0 - abs(sin(_walk_time)) * 2.0
+			if abs(velocity.x) > 1.0:
+				visual.flip_h = velocity.x < 0.0
 		move_and_slide()
 
 func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> void:

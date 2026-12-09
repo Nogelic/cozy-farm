@@ -28,6 +28,8 @@ func _physics_process(delta: float) -> void:
 		if sprite:
 			sprite.position.y = -4.0 - abs(sin(_walk_time)) * 2.5
 			sprite.scale = Vector2(1.0 + sin(_walk_time) * 0.06, 1.0 - sin(_walk_time) * 0.06)
+			if abs(input_dir.x) > 0.1:
+				sprite.flip_h = input_dir.x < 0.0
 	else:
 		velocity = Vector2.ZERO
 		_walk_time = 0.0
