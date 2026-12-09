@@ -6,7 +6,7 @@ signal joystick_moved(vector: Vector2)
 @export var deadzone: float = 0.15
 
 @onready var joystick_base: Control = $SafeArea/JoystickBase
-@onready var joystick_knob: ColorRect = $SafeArea/JoystickBase/Knob
+@onready var joystick_knob: TextureRect = $SafeArea/JoystickBase/Knob
 @onready var action_btn: Button = $SafeArea/ActionButton
 
 var _touch_index: int = -1
