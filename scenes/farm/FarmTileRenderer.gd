@@ -1,5 +1,15 @@
 extends RefCounted
 
+const TEX_SOIL: Texture2D = preload("res://assets/sprites/soil.png")
+const TEX_SOIL_WATERED: Texture2D = preload("res://assets/sprites/soil_watered.png")
+const TEX_CROP_SPROUT: Texture2D = preload("res://assets/sprites/crop_sprout.png")
+const TEX_CROP_GROWING: Texture2D = preload("res://assets/sprites/crop_growing.png")
+const TEX_CROP_READY: Texture2D = preload("res://assets/sprites/crop_ready.png")
+const TEX_CROP_WITHERED: Texture2D = preload("res://assets/sprites/crop_withered.png")
+const TEX_TREE: Texture2D = preload("res://assets/sprites/tree.png")
+const TEX_SPRINKLER: Texture2D = preload("res://assets/sprites/sprinkler.png")
+const TEX_SCARECROW: Texture2D = preload("res://assets/sprites/scarecrow.png")
+
 static var _coord_cache: Dictionary = {}
 static var _seed_crop_cache: Dictionary = {}
 static var _seed_cache_size: int = -1
@@ -34,26 +44,21 @@ static func draw_tiles(canvas: Variant, tiles: Dictionary, target_grid_pos: Vect
 			continue
 
 		if state.get("tilled", false):
-			var soil_color := Color(0.26, 0.15, 0.07) if state.get("watered", false) else Color(0.45, 0.28, 0.14)
-			canvas.draw_rect(rect.grow(-1.0), soil_color)
-			if state.get("watered", false):
-				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(3, 3)), Color(0.35, 0.72, 0.98, 0.85))
+			var soil_tex: Texture2D = TEX_SOIL_WATERED if state.get("watered", false) else TEX_SOIL
+			canvas.draw_texture_rect(soil_tex, rect, false)
 
 		var crop_id: String = state.get("crop_id", "")
 		if crop_id != "":
 			if state.get("withered", false):
-				canvas.draw_rect(Rect2(rect.position + Vector2(4, 4), Vector2(8, 8)), Color(0.42, 0.36, 0.30))
+				canvas.draw_texture_rect(TEX_CROP_WITHERED, rect, false)
 			elif state.get("ready", false):
-				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(12, 12)), Color(0.95, 0.85, 0.25))
-				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(12, 12)), Color(1.0, 0.96, 0.65, 0.9), false, 1.0)
-				canvas.draw_rect(Rect2(rect.position + Vector2(4, 4), Vector2(3, 3)), Color(1.0, 1.0, 0.88))
+				canvas.draw_texture_rect(TEX_CROP_READY, rect, false)
 			else:
 				var days: int = int(state.get("days_grown", 0))
 				var crop_def: Dictionary = GameData.get_crop(crop_id)
 				var total_days: int = maxi(1, int(crop_def.get("total_days", 4)))
-				var sz: float = clampf(4.0 + float(days) * 2.0, 4.0, 10.0)
-				var offset: float = (tile_size - sz) * 0.5
-				canvas.draw_rect(Rect2(rect.position + Vector2(offset, offset), Vector2(sz, sz)), Color(0.30, 0.82, 0.30))
+				var crop_tex: Texture2D = TEX_CROP_SPROUT if float(days) / float(total_days) < 0.5 else TEX_CROP_GROWING
+				canvas.draw_texture_rect(crop_tex, rect, false)
 				# Mini growth progress bar & dry indicator
 				var prog_w: float = clampf(float(days) / float(total_days), 0.0, 1.0) * 12.0
 				canvas.draw_rect(Rect2(rect.position + Vector2(2, 13), Vector2(12, 2)), Color(0.08, 0.08, 0.08, 0.7))
@@ -63,14 +68,13 @@ static func draw_tiles(canvas: Variant, tiles: Dictionary, target_grid_pos: Vect
 					canvas.draw_rect(Rect2(rect.position + Vector2(11, 2), Vector2(3, 3)), Color(1.0, 0.65, 0.20, 0.9))
 
 		if state.get("tree", false):
-			canvas.draw_rect(Rect2(rect.position + Vector2(6, 9), Vector2(4, 6)), Color(0.42, 0.24, 0.12))
-			canvas.draw_rect(Rect2(rect.position + Vector2(3, 2), Vector2(10, 8)), Color(0.18, 0.56, 0.22))
+			canvas.draw_texture_rect(TEX_TREE, rect, false)
 
 		if state.get("sprinkler", false):
-			canvas.draw_rect(Rect2(rect.position + Vector2(5, 5), Vector2(6, 6)), Color(0.45, 0.85, 0.95))
+			canvas.draw_texture_rect(TEX_SPRINKLER, rect, false)
 
 		if state.get("scarecrow", false):
-			canvas.draw_rect(Rect2(rect.position + Vector2(5, 3), Vector2(6, 10)), Color(0.95, 0.55, 0.20))
+			canvas.draw_texture_rect(TEX_SCARECROW, rect, false)
 
 	# Target tile cursor & Lv.2 / Sprinkler area preview
 	var active_id: String = InventoryManager.get_active_item().get("item_id", "")
