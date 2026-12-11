@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
 
 @onready var panel: PanelContainer = $Panel
 @onready var name_label: Label = $Panel/VBox/NameLabel
@@ -10,6 +11,7 @@ var _lines: Array = []
 var _index: int = 0
 
 func _ready() -> void:
+	CozyTheme.apply_to_control(panel)
 	panel.visible = false
 	EventBus.dialog_requested.connect(_on_dialog_requested)
 	_apply_safe_area()

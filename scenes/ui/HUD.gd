@@ -48,6 +48,10 @@ var _safe_margins: Dictionary = { "left": 0.0, "top": 0.0, "right": 0.0, "bottom
 func _ready() -> void:
 	_apply_style()
 	_setup_hud_extras()
+	var cozy_theme: Theme = load("res://scenes/ui/CozyTheme.gd").get_theme()
+	for child in get_children():
+		if child is Control:
+			child.theme = cozy_theme
 	EventBus.minute_changed.connect(_on_minute_changed)
 	EventBus.gold_changed.connect(_on_gold_changed)
 	EventBus.day_started.connect(_on_day_started)

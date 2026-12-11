@@ -1,24 +1,30 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scenes/player/PlayerController.gd" id="1_player"]
+[ext_resource type="Texture2D" path="res://assets/sprites/shadow_ellipse.png" id="2_shadow"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
-size = Vector2(12, 12)
+size = Vector2(12, 10)
 
 [node name="Player" type="CharacterBody2D"]
 script = ExtResource("1_player")
 
-[node name="PlaceholderSprite" type="ColorRect" parent="."]
-offset_left = -6.0
-offset_top = -12.0
-offset_right = 6.0
-offset_bottom = 4.0
-mouse_filter = 2
-color = Color(0.2, 0.7, 0.9, 1)
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(0, 2)
+texture = ExtResource("2_shadow")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -8)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_1")
 
 [node name="Camera2D" type="Camera2D" parent="."]
+zoom = Vector2(2.2, 2.2)
+limit_left = -416
+limit_top = -416
+limit_right = 416
+limit_bottom = 416
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0

@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
+
 @onready var panel: PanelContainer = $Panel
 @onready var list_container: VBoxContainer = $Panel/VBox/Scroll/List
 
@@ -7,6 +9,7 @@ var shop_items: Array[String] = ["seed_parsnip", "seed_strawberry", "seed_melon"
 
 func _ready() -> void:
 	if panel:
+		CozyTheme.apply_to_control(panel)
 		panel.visible = false
 	EventBus.shop_requested.connect(_on_shop_requested)
 

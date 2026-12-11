@@ -3,6 +3,7 @@ extends Node2D
 const TILE_SIZE: int = 16
 const MAX_HARVEST_FX: int = 6
 const FarmTileRenderer = preload("res://scenes/farm/FarmTileRenderer.gd")
+const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 
 # Key: "x,y" -> { tilled: bool, watered: bool, crop_id: String, days_grown: int, withered: bool, ready: bool }
 var tiles: Dictionary = {}
@@ -10,17 +11,43 @@ var target_grid_pos: Vector2i = Vector2i.ZERO
 var _cached_ready_count: int = 0
 var _ready_dirty: bool = true
 var _tile_revision: int = 0
+var _visual_revision: int = -1
+var soil_layer: TileMapLayer = null
+var _prop_sprites: Dictionary = {}
+var _crops_tex: Texture2D = null
+var _tree_tex: Texture2D = null
+var _particle_tex: Texture2D = null
 
 func _ready() -> void:
+	y_sort_enabled = true
+	_ensure_visual_layers()
 	EventBus.tile_interacted.connect(_on_tile_interacted)
 	EventBus.day_started.connect(_on_day_started)
 	EventBus.active_hotbar_changed.connect(func(_idx: int): queue_redraw())
 	if tiles.is_empty():
 		_spawn_trees(6)
+	_sync_tile_visuals()
+
+func _ensure_visual_layers() -> void:
+	if soil_layer == null:
+		soil_layer = get_node_or_null("SoilLayer") as TileMapLayer
+		if soil_layer == null:
+			soil_layer = TileMapLayer.new()
+			soil_layer.name = "SoilLayer"
+			soil_layer.z_index = -8
+			add_child(soil_layer)
+		soil_layer.tile_set = WorldTilemapBuilder.get_terrain_tileset()
+	if _crops_tex == null and ResourceLoader.exists(FarmTileRenderer.CROPS_TEX_PATH):
+		_crops_tex = load(FarmTileRenderer.CROPS_TEX_PATH) as Texture2D
+	if _tree_tex == null and ResourceLoader.exists("res://assets/sprites/tree.png"):
+		_tree_tex = load("res://assets/sprites/tree.png") as Texture2D
+	if _particle_tex == null and ResourceLoader.exists("res://assets/sprites/particle_firefly.png"):
+		_particle_tex = load("res://assets/sprites/particle_firefly.png") as Texture2D
 
 func mark_dirty() -> void:
 	_ready_dirty = true
 	_tile_revision += 1
+	_sync_tile_visuals()
 	queue_redraw()
 
 func set_tiles_data(data: Dictionary) -> void:
@@ -40,7 +67,63 @@ func set_target_grid_pos(pos: Vector2i) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	FarmTileRenderer.draw_tiles(self, tiles, target_grid_pos, TILE_SIZE)
+	FarmTileRenderer.draw_cursor_overlay(self, tiles, target_grid_pos, TILE_SIZE)
+
+func _sync_tile_visuals() -> void:
+	if _visual_revision == _tile_revision:
+		return
+	_visual_revision = _tile_revision
+	_ensure_visual_layers()
+	if soil_layer != null:
+		soil_layer.clear()
+	var active_cells: Dictionary = {}
+	for k in tiles.keys():
+		var parts: PackedStringArray = str(k).split(",")
+		if parts.size() != 2:
+			continue
+		var cell := Vector2i(int(parts[0]), int(parts[1]))
+		var state: Dictionary = tiles[k]
+		if state.get("tilled", false) and soil_layer != null:
+			var col_idx: int = (4 if state.get("watered", false) else 0) + (absi(cell.x + cell.y) % 4)
+			soil_layer.set_cell(cell, 0, Vector2i(col_idx, 3))
+		var crop_id: String = str(state.get("crop_id", ""))
+		var is_tree: bool = bool(state.get("tree", false))
+		var is_sprinkler: bool = bool(state.get("sprinkler", false))
+		var is_scarecrow: bool = bool(state.get("scarecrow", false))
+		if crop_id != "" or is_tree or is_sprinkler or is_scarecrow:
+			active_cells[cell] = true
+			var sp: Sprite2D = _prop_sprites.get(cell, null) as Sprite2D
+			if sp == null or not is_instance_valid(sp):
+				sp = Sprite2D.new()
+				sp.centered = true
+				add_child(sp)
+				_prop_sprites[cell] = sp
+			sp.position = Vector2(cell.x * TILE_SIZE + TILE_SIZE * 0.5, cell.y * TILE_SIZE + TILE_SIZE * 0.5)
+			if is_tree and _tree_tex != null:
+				sp.texture = _tree_tex
+				sp.region_enabled = false
+				sp.offset = Vector2(0, -10)
+			elif crop_id != "" and _crops_tex != null:
+				sp.texture = _crops_tex
+				sp.region_enabled = true
+				sp.region_rect = FarmTileRenderer.get_crop_region(crop_id, state)
+				sp.offset = Vector2(0, -2)
+			elif is_sprinkler and _crops_tex != null:
+				sp.texture = _crops_tex
+				sp.region_enabled = true
+				sp.region_rect = Rect2(0, 96, 16, 16)
+				sp.offset = Vector2.ZERO
+			elif is_scarecrow and _crops_tex != null:
+				sp.texture = _crops_tex
+				sp.region_enabled = true
+				sp.region_rect = Rect2(16, 96, 16, 16)
+				sp.offset = Vector2(0, -2)
+	for cell_key in _prop_sprites.keys():
+		if not active_cells.has(cell_key):
+			var old_sp: Sprite2D = _prop_sprites[cell_key] as Sprite2D
+			if old_sp != null and is_instance_valid(old_sp):
+				old_sp.queue_free()
+			_prop_sprites.erase(cell_key)
 
 func _key(pos: Vector2i) -> String:
 	return "%d,%d" % [pos.x, pos.y]
@@ -163,6 +246,8 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 		_place_farm_object(grid_pos, k, state, "scarecrow", Color(0.95, 0.55, 0.20))
 	elif state.get("ready", false):
 		_harvest_tile(state, grid_pos)
+	_sync_tile_visuals()
+	queue_redraw()
 
 func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: String, vfx_color: Color) -> void:
 	if state.get(prop, false) or state.get("tree", false):
@@ -347,8 +432,10 @@ func _spawn_vfx(grid_pos: Vector2i, color: Color) -> void:
 	p.initial_velocity_min = 18.0
 	p.initial_velocity_max = 38.0
 	p.gravity = Vector2(0, 90)
-	p.scale_amount_min = 1.5
-	p.scale_amount_max = 2.5
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.1
+	if _particle_tex != null:
+		p.texture = _particle_tex
 	p.color = color
 	add_child(p)
 	get_tree().create_timer(0.45).timeout.connect(p.queue_free)
@@ -400,6 +487,7 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 	_spawn_trees(6)
 	_ready_dirty = true
 	_tile_revision += 1
+	_sync_tile_visuals()
 	queue_redraw()
 
 func _find_crop_by_seed(seed_id: String) -> String:

@@ -4,6 +4,7 @@ signal joystick_moved(vector: Vector2)
 
 const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
 const InteractionHandler = preload("res://scenes/main/InteractionHandler.gd")
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
 
 const JOYSTICK_DRAG_THRESHOLD: float = 8.0
 const TAP_MAX_DRAG: float = 14.0
@@ -13,7 +14,7 @@ const TAP_MAX_DRAG: float = 14.0
 
 @onready var safe_area_ctrl: Control = $SafeArea
 @onready var joystick_base: Control = $SafeArea/JoystickBase
-@onready var joystick_knob: ColorRect = $SafeArea/JoystickBase/Knob
+@onready var joystick_knob: Control = $SafeArea/JoystickBase/Knob
 @onready var action_btn: Button = $SafeArea/ActionButton
 
 var _touch_index: int = -1
@@ -29,6 +30,7 @@ var _action_bounce_tween: Tween
 var _safe_margins: Dictionary = { "left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0 }
 
 func _ready() -> void:
+	CozyTheme.apply_to_control(safe_area_ctrl)
 	joystick_base.visible = false
 	action_btn.button_down.connect(_on_action_button_down)
 	action_btn.button_up.connect(_on_action_button_up)

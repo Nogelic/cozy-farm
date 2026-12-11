@@ -1,14 +1,23 @@
 extends CharacterBody2D
 
+const CharacterSpriteHelper = preload("res://scenes/main/CharacterSpriteHelper.gd")
+
 @export var npc_id: String = "npc_aria"
 @export var move_speed: float = 55.0
 
 var npc_def: Dictionary = {}
 var target_pos: Vector2 = Vector2.ZERO
 var has_target: bool = false
+var _facing: Vector2 = Vector2.DOWN
+@onready var sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+@onready var interact_bubble: Sprite2D = get_node_or_null("InteractBubble") as Sprite2D
 
 func _ready() -> void:
 	npc_def = GameData.npcs.get(npc_id, {})
+	if sprite != null and sprite.sprite_frames == null:
+		var sheet_path := "res://assets/sprites/npc_bima_sheet.png" if npc_id == "npc_bima" else "res://assets/sprites/npc_aria_sheet.png"
+		sprite.sprite_frames = CharacterSpriteHelper.build_character_frames(sheet_path, false)
+		sprite.play("idle_down")
 	if not EventBus.minute_changed.is_connected(_on_minute_changed):
 		EventBus.minute_changed.connect(_on_minute_changed)
 	var name_lbl: Label = get_node_or_null("NameLabel") as Label
@@ -29,15 +38,25 @@ func _ready() -> void:
 	name_lbl.add_theme_font_size_override("font_size", 10)
 
 func _physics_process(_delta: float) -> void:
+	if interact_bubble != null and is_inside_tree() and get_tree() and get_tree().current_scene:
+		var p := get_tree().current_scene.get_node_or_null("Player") as Node2D
+		interact_bubble.visible = p != null and p.global_position.distance_to(global_position) <= 42.0
 	if TimeManager.is_paused or not has_target:
 		velocity = Vector2.ZERO
+		if sprite != null:
+			sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(_facing))
 		return
 	var diff: Vector2 = target_pos - global_position
 	if diff.length() <= 4.0:
 		velocity = Vector2.ZERO
 		has_target = false
+		if sprite != null:
+			sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(_facing))
 	else:
-		velocity = diff.normalized() * move_speed
+		_facing = diff.normalized()
+		velocity = _facing * move_speed
+		if sprite != null:
+			sprite.play("walk_" + CharacterSpriteHelper.dir_suffix(_facing))
 		move_and_slide()
 
 func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> void:

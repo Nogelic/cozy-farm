@@ -1,7 +1,13 @@
 extends Node2D
 
 const InteractionHandler = preload("res://scenes/main/InteractionHandler.gd")
+const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 
+@onready var ground_layer: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
+@onready var path_layer: TileMapLayer = get_node_or_null("PathLayer") as TileMapLayer
+@onready var day_night_modulate: CanvasModulate = get_node_or_null("DayNightModulate") as CanvasModulate
+@onready var house_light: PointLight2D = get_node_or_null("Bed/HouseLight") as PointLight2D
+@onready var mine_light: PointLight2D = get_node_or_null("MineSpot/MineLight") as PointLight2D
 @onready var player: CharacterBody2D = $Player
 @onready var farm_tiles: Node2D = $FarmTileManager
 @onready var bed: Node2D = $Bed
@@ -39,7 +45,9 @@ func _ready() -> void:
 	EventBus.stamina_changed.connect(_on_stamina_changed)
 	EventBus.minute_changed.connect(_on_minute_changed)
 	_setup_weather_particles()
+	WorldTilemapBuilder.populate_world_layers(ground_layer, path_layer)
 	_update_weather_particles(TimeManager.weather_today)
+	_update_day_night_lighting(TimeManager.minute_of_day)
 	_spawn_npc_bima()
 	if animal_manager and animal_manager.animals.is_empty():
 		animal_manager.add_animal("chicken", "Chicky")
@@ -179,10 +187,37 @@ func _on_stamina_changed(cur: int, _max_val: int) -> void:
 		_low_stamina_warned = false
 
 func _on_minute_changed(_year: int, _season: String, _day: int, minute_of_day: int) -> void:
+	_update_day_night_lighting(minute_of_day)
 	if minute_of_day >= 1440 and not _midnight_warned:
 		_midnight_warned = true
 		AudioManager.play_tone(330.0, 0.12)
 		EventBus.toast_requested.emit("Sudah larut malam (12:00 AM)! Segera tidur.")
+
+func _update_day_night_lighting(minute_of_day: int) -> void:
+	var target_col := Color(1.0, 1.0, 1.0, 1.0)
+	var light_energy: float = 0.0
+	if minute_of_day < 450:
+		var t: float = clampf(float(minute_of_day - 360) / 90.0, 0.0, 1.0)
+		target_col = Color(0.88, 0.90, 0.98, 1.0).lerp(Color(1.0, 1.0, 1.0, 1.0), t)
+	elif minute_of_day >= 960 and minute_of_day < 1140:
+		var t: float = clampf(float(minute_of_day - 960) / 180.0, 0.0, 1.0)
+		target_col = Color(1.0, 1.0, 1.0, 1.0).lerp(Color(1.0, 0.80, 0.62, 1.0), t)
+		light_energy = t * 0.45
+	elif minute_of_day >= 1140:
+		var t: float = clampf(float(minute_of_day - 1140) / 120.0, 0.0, 1.0)
+		target_col = Color(1.0, 0.80, 0.62, 1.0).lerp(Color(0.42, 0.48, 0.72, 1.0), t)
+		light_energy = 0.45 + t * 0.45
+	if day_night_modulate != null:
+		day_night_modulate.color = target_col
+	if house_light != null:
+		house_light.energy = light_energy
+	if mine_light != null:
+		mine_light.energy = light_energy
+	if _weather_particles != null and TimeManager.weather_today == "sunny":
+		if minute_of_day >= 1140:
+			_weather_particles.apply_weather("fireflies")
+		else:
+			_weather_particles.apply_weather("sunny")
 
 func _on_day_started(_year: int, _season: String, _day: int, weather: String) -> void:
 	_midnight_warned = false
@@ -217,5 +252,4 @@ func _spawn_npc_bima() -> void:
 		npc_bima.name = "NPCBima"
 		npc_bima.npc_id = "npc_bima"
 		npc_bima.position = Vector2(288, 96)
-		npc_bima.modulate = Color(1.0, 0.72, 0.55, 1.0)
 		add_child(npc_bima)

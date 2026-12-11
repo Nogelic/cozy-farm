@@ -1,25 +1,18 @@
 extends CanvasLayer
 
 const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
 
 @onready var container: HBoxContainer = $HotbarContainer
 
 var _buttons: Array[Button] = []
-var _style_normal: StyleBoxFlat
-var _style_active: StyleBoxFlat
+var _style_normal: StyleBox
+var _style_active: StyleBox
 
 func _ready() -> void:
-	_style_normal = StyleBoxFlat.new()
-	_style_normal.bg_color = Color(0.18, 0.14, 0.10, 0.85)
-	_style_normal.border_color = Color(0.45, 0.35, 0.25, 0.9)
-	_style_normal.set_border_width_all(2)
-	_style_normal.set_corner_radius_all(5)
-
-	_style_active = StyleBoxFlat.new()
-	_style_active.bg_color = Color(0.28, 0.22, 0.14, 0.95)
-	_style_active.border_color = Color(1.0, 0.82, 0.25, 1.0)
-	_style_active.set_border_width_all(2)
-	_style_active.set_corner_radius_all(5)
+	CozyTheme.apply_to_control(container)
+	_style_normal = CozyTheme.get_slot_stylebox(false)
+	_style_active = CozyTheme.get_slot_stylebox(true)
 
 	for i in range(InventoryManager.HOTBAR_SIZE):
 		var btn: Button = Button.new()

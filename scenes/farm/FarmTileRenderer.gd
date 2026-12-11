@@ -1,8 +1,87 @@
 extends RefCounted
 
+const TERRAIN_TEX_PATH := "res://assets/sprites/terrain_tileset.png"
+const CROPS_TEX_PATH := "res://assets/sprites/crops_and_props.png"
+const CURSOR_TEX_PATH := "res://assets/sprites/tile_cursor.png"
+
+const CROP_ROW_MAP := {
+	"crop_parsnip": 0,
+	"crop_strawberry": 1,
+	"crop_melon": 2,
+	"crop_pumpkin": 3,
+	"crop_moonberry": 4,
+	"crop_glowshroom": 5,
+}
+
 static var _coord_cache: Dictionary = {}
 static var _seed_crop_cache: Dictionary = {}
 static var _seed_cache_size: int = -1
+static var _cursor_tex: Texture2D = null
+
+static func get_cursor_texture() -> Texture2D:
+	if _cursor_tex == null and ResourceLoader.exists(CURSOR_TEX_PATH):
+		_cursor_tex = load(CURSOR_TEX_PATH) as Texture2D
+	return _cursor_tex
+
+static func get_crop_region(crop_id: String, state: Dictionary) -> Rect2:
+	var row: int = int(CROP_ROW_MAP.get(crop_id, 0))
+	var col: int = 0
+	if state.get("withered", false):
+		col = 4
+	elif state.get("ready", false):
+		col = 3
+	else:
+		var days: int = int(state.get("days_grown", 0))
+		var crop_def: Dictionary = GameData.get_crop(crop_id)
+		var total_days: int = maxi(1, int(crop_def.get("total_days", 4)))
+		var ratio: float = float(days) / float(total_days)
+		if days <= 0:
+			col = 0
+		elif ratio < 0.5:
+			col = 1
+		else:
+			col = 2
+	return Rect2(col * 16, row * 16, 16, 16)
+
+static func draw_cursor_overlay(canvas: CanvasItem, tiles: Dictionary, target_grid_pos: Vector2i, tile_size: int) -> void:
+	var active_id: String = InventoryManager.get_active_item().get("item_id", "")
+	var cursor_tex := get_cursor_texture()
+	if (active_id == "tool_hoe" and InventoryManager.get_meta("hoe_lv2", false)) or (active_id == "tool_watering_can" and InventoryManager.get_meta("watering_lv2", false)):
+		for off in [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]:
+			var p: Vector2i = target_grid_pos + off
+			var r := Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size)
+			if cursor_tex != null:
+				canvas.draw_texture_rect(cursor_tex, r, false, Color(0.55, 0.92, 1.0, 0.65))
+	elif active_id == "craft_sprinkler":
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				var p: Vector2i = target_grid_pos + Vector2i(dx, dy)
+				var r := Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size)
+				if cursor_tex != null:
+					canvas.draw_texture_rect(cursor_tex, r, false, Color(0.55, 0.92, 1.0, 0.45))
+
+	var cursor_color := Color(1.0, 0.97, 0.80, 0.85)
+	if active_id.begins_with("seed_"):
+		if _seed_cache_size != GameData.crops.size():
+			_seed_crop_cache.clear()
+			for cid in GameData.crops.keys():
+				_seed_crop_cache[str(GameData.crops[cid].get("seed_item_id", ""))] = str(cid)
+			_seed_cache_size = GameData.crops.size()
+		var seed_crop_id: String = str(_seed_crop_cache.get(active_id, ""))
+		var seed_crop_def: Dictionary = GameData.get_crop(seed_crop_id) if seed_crop_id != "" else {}
+		var season_ok: bool = seed_crop_id != "" and (TimeManager.get_season() in seed_crop_def.get("seasons", []))
+		var target_key: String = "%d,%d" % [target_grid_pos.x, target_grid_pos.y]
+		var target_state: Dictionary = tiles.get(target_key, {})
+		var tile_ready_plant: bool = target_state.get("tilled", false) and str(target_state.get("crop_id", "")) == "" and not target_state.get("tree", false)
+		var crop_ready: bool = target_state.get("ready", false) and str(target_state.get("crop_id", "")) != ""
+		if season_ok and (tile_ready_plant or crop_ready):
+			cursor_color = Color(0.45, 0.96, 0.52, 0.95)
+		else:
+			cursor_color = Color(0.96, 0.38, 0.35, 0.75)
+
+	var cursor_rect := Rect2(target_grid_pos.x * tile_size, target_grid_pos.y * tile_size, tile_size, tile_size)
+	if cursor_tex != null:
+		canvas.draw_texture_rect(cursor_tex, cursor_rect, false, cursor_color)
 
 static func draw_tiles(canvas: Variant, tiles: Dictionary, target_grid_pos: Vector2i, tile_size: int) -> void:
 	var cull_rect := Rect2()
@@ -13,6 +92,11 @@ static func draw_tiles(canvas: Variant, tiles: Dictionary, target_grid_pos: Vect
 		var to_local: Transform2D = (vp.get_canvas_transform() * gtrans).affine_inverse()
 		cull_rect = (to_local * vp.get_visible_rect()).grow(float(tile_size) * 2.0)
 		do_cull = true
+
+	var use_tex: bool = canvas != null and canvas.has_method("draw_texture_rect_region")
+	var terrain_tex: Texture2D = load(TERRAIN_TEX_PATH) as Texture2D if use_tex else null
+	var crops_tex: Texture2D = load(CROPS_TEX_PATH) as Texture2D if use_tex else null
+
 	for k in tiles.keys():
 		var key: String = str(k)
 		var gx: int = 0
@@ -34,72 +118,28 @@ static func draw_tiles(canvas: Variant, tiles: Dictionary, target_grid_pos: Vect
 			continue
 
 		if state.get("tilled", false):
-			var soil_color := Color(0.26, 0.15, 0.07) if state.get("watered", false) else Color(0.45, 0.28, 0.14)
-			canvas.draw_rect(rect.grow(-1.0), soil_color)
-			if state.get("watered", false):
-				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(3, 3)), Color(0.35, 0.72, 0.98, 0.85))
+			if use_tex and terrain_tex != null:
+				var col_idx: int = (4 if state.get("watered", false) else 0) + (absi(gx + gy) % 4)
+				canvas.draw_texture_rect_region(terrain_tex, rect, Rect2(col_idx * 16, 48, 16, 16))
+			else:
+				var soil_color := Color(0.26, 0.15, 0.07) if state.get("watered", false) else Color(0.45, 0.28, 0.14)
+				canvas.draw_rect(rect.grow(-1.0), soil_color)
 
 		var crop_id: String = state.get("crop_id", "")
 		if crop_id != "":
-			if state.get("withered", false):
-				canvas.draw_rect(Rect2(rect.position + Vector2(4, 4), Vector2(8, 8)), Color(0.42, 0.36, 0.30))
-			elif state.get("ready", false):
-				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(12, 12)), Color(0.95, 0.85, 0.25))
-				canvas.draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(12, 12)), Color(1.0, 0.96, 0.65, 0.9), false, 1.0)
-				canvas.draw_rect(Rect2(rect.position + Vector2(4, 4), Vector2(3, 3)), Color(1.0, 1.0, 0.88))
+			if use_tex and crops_tex != null:
+				canvas.draw_texture_rect_region(crops_tex, rect, get_crop_region(crop_id, state))
 			else:
-				var days: int = int(state.get("days_grown", 0))
-				var crop_def: Dictionary = GameData.get_crop(crop_id)
-				var total_days: int = maxi(1, int(crop_def.get("total_days", 4)))
-				var sz: float = clampf(4.0 + float(days) * 2.0, 4.0, 10.0)
-				var offset: float = (tile_size - sz) * 0.5
-				canvas.draw_rect(Rect2(rect.position + Vector2(offset, offset), Vector2(sz, sz)), Color(0.30, 0.82, 0.30))
-				# Mini growth progress bar & dry indicator
-				var prog_w: float = clampf(float(days) / float(total_days), 0.0, 1.0) * 12.0
-				canvas.draw_rect(Rect2(rect.position + Vector2(2, 13), Vector2(12, 2)), Color(0.08, 0.08, 0.08, 0.7))
-				if prog_w > 0.0:
-					canvas.draw_rect(Rect2(rect.position + Vector2(2, 13), Vector2(prog_w, 2)), Color(0.55, 0.95, 0.40))
-				if not state.get("watered", false):
-					canvas.draw_rect(Rect2(rect.position + Vector2(11, 2), Vector2(3, 3)), Color(1.0, 0.65, 0.20, 0.9))
+				canvas.draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(10, 10)), Color(0.30, 0.82, 0.30))
 
-		if state.get("tree", false):
-			canvas.draw_rect(Rect2(rect.position + Vector2(6, 9), Vector2(4, 6)), Color(0.42, 0.24, 0.12))
-			canvas.draw_rect(Rect2(rect.position + Vector2(3, 2), Vector2(10, 8)), Color(0.18, 0.56, 0.22))
-
-		if state.get("sprinkler", false):
-			canvas.draw_rect(Rect2(rect.position + Vector2(5, 5), Vector2(6, 6)), Color(0.45, 0.85, 0.95))
-
-		if state.get("scarecrow", false):
-			canvas.draw_rect(Rect2(rect.position + Vector2(5, 3), Vector2(6, 10)), Color(0.95, 0.55, 0.20))
-
-	# Target tile cursor & Lv.2 / Sprinkler area preview
-	var active_id: String = InventoryManager.get_active_item().get("item_id", "")
-	if (active_id == "tool_hoe" and InventoryManager.get_meta("hoe_lv2", false)) or (active_id == "tool_watering_can" and InventoryManager.get_meta("watering_lv2", false)):
-		for off in [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]:
-			var p: Vector2i = target_grid_pos + off
-			canvas.draw_rect(Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size), Color(0.4, 0.9, 1.0, 0.45), false, 1.0)
-	elif active_id == "craft_sprinkler":
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				var p: Vector2i = target_grid_pos + Vector2i(dx, dy)
-				canvas.draw_rect(Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size), Color(0.45, 0.85, 0.95, 0.35), false, 1.0)
-	var cursor_color := Color(1.0, 1.0, 1.0, 0.65)
-	if active_id.begins_with("seed_"):
+	if use_tex and canvas is CanvasItem:
+		draw_cursor_overlay(canvas, tiles, target_grid_pos, tile_size)
+	else:
+		# Fallback for headless MockDrawCanvas tests
 		if _seed_cache_size != GameData.crops.size():
 			_seed_crop_cache.clear()
 			for cid in GameData.crops.keys():
 				_seed_crop_cache[str(GameData.crops[cid].get("seed_item_id", ""))] = str(cid)
 			_seed_cache_size = GameData.crops.size()
-		var seed_crop_id: String = str(_seed_crop_cache.get(active_id, ""))
-		var seed_crop_def: Dictionary = GameData.get_crop(seed_crop_id) if seed_crop_id != "" else {}
-		var season_ok: bool = seed_crop_id != "" and (TimeManager.get_season() in seed_crop_def.get("seasons", []))
-		var target_key: String = "%d,%d" % [target_grid_pos.x, target_grid_pos.y]
-		var target_state: Dictionary = tiles.get(target_key, {})
-		var tile_ready_plant: bool = target_state.get("tilled", false) and str(target_state.get("crop_id", "")) == "" and not target_state.get("tree", false)
-		var crop_ready: bool = target_state.get("ready", false) and str(target_state.get("crop_id", "")) != ""
-		if season_ok and (tile_ready_plant or crop_ready):
-			cursor_color = Color(0.35, 0.92, 0.42, 0.85)
-		else:
-			cursor_color = Color(0.92, 0.30, 0.30, 0.55)
-	var cursor_rect := Rect2(target_grid_pos.x * tile_size, target_grid_pos.y * tile_size, tile_size, tile_size)
-	canvas.draw_rect(cursor_rect, cursor_color, false, 1.0)
+		var cursor_rect := Rect2(target_grid_pos.x * tile_size, target_grid_pos.y * tile_size, tile_size, tile_size)
+		canvas.draw_rect(cursor_rect, Color(1.0, 1.0, 1.0, 0.65), false, 1.0)

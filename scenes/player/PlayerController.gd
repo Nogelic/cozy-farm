@@ -1,10 +1,13 @@
 extends CharacterBody2D
 
+const CharacterSpriteHelper = preload("res://scenes/main/CharacterSpriteHelper.gd")
+
 @export var move_speed: float = 95.0
 
 var facing_dir: Vector2 = Vector2.DOWN
 var joystick_vector: Vector2 = Vector2.ZERO
 var _walk_time: float = 0.0
+var _action_anim_timer: float = 0.0
 var _tap_target_world: Vector2 = Vector2.ZERO
 var _has_tap_target: bool = false
 var _tap_stop_distance: float = 4.0
@@ -13,15 +16,23 @@ var _tap_callback: Callable = Callable()
 var _tap_stuck_timer: float = 0.0
 var _tap_last_pos: Vector2 = Vector2.ZERO
 
-@onready var sprite: ColorRect = $PlaceholderSprite
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+
+func _ready() -> void:
+	if sprite != null and sprite.sprite_frames == null:
+		sprite.sprite_frames = CharacterSpriteHelper.build_character_frames("res://assets/sprites/player_sheet.png", true)
+		sprite.play("idle_down")
 
 func _physics_process(delta: float) -> void:
+	if _action_anim_timer > 0.0:
+		_action_anim_timer = maxf(0.0, _action_anim_timer - delta)
 	if TimeManager.is_paused:
 		velocity = Vector2.ZERO
 		_walk_time = 0.0
 		if sprite:
-			sprite.position.y = -12.0
+			sprite.position.y = -8.0
 			sprite.scale = Vector2.ONE
+			sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
 		return
 	var input_dir: Vector2 = joystick_vector
 	if input_dir == Vector2.ZERO:
@@ -42,8 +53,9 @@ func _physics_process(delta: float) -> void:
 				velocity = Vector2.ZERO
 				_walk_time = 0.0
 				if sprite:
-					sprite.position.y = -12.0
+					sprite.position.y = -8.0
 					sprite.scale = Vector2.ONE
+					sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
 				return
 		else:
 			_tap_last_pos = global_position
@@ -63,14 +75,18 @@ func _physics_process(delta: float) -> void:
 		facing_dir = dir_norm
 		_walk_time += delta * 12.0
 		if sprite:
-			sprite.position.y = -12.0 - abs(sin(_walk_time)) * 2.5
-			sprite.scale = Vector2(1.0 + sin(_walk_time) * 0.06, 1.0 - sin(_walk_time) * 0.06)
+			sprite.position.y = -8.0 - abs(sin(_walk_time)) * 1.2
+			sprite.scale = Vector2(1.0 + sin(_walk_time) * 0.04, 1.0 - sin(_walk_time) * 0.04)
+			if _action_anim_timer <= 0.0:
+				sprite.play("walk_" + CharacterSpriteHelper.dir_suffix(facing_dir))
 	else:
 		velocity = Vector2.ZERO
 		_walk_time = 0.0
 		if sprite:
-			sprite.position.y = -12.0
+			sprite.position.y = -8.0
 			sprite.scale = Vector2.ONE
+			if _action_anim_timer <= 0.0:
+				sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
 
 	move_and_slide()
 	if _has_tap_target and global_position.distance_to(_tap_target_world) <= _tap_stop_distance:
@@ -103,8 +119,9 @@ func _finish_tap_move() -> void:
 	velocity = Vector2.ZERO
 	_walk_time = 0.0
 	if sprite:
-		sprite.position.y = -12.0
+		sprite.position.y = -8.0
 		sprite.scale = Vector2.ONE
+		sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
 	if cb.is_valid():
 		cb.call()
 
@@ -117,9 +134,13 @@ func play_action_bump() -> void:
 	if sprite == null or not is_inside_tree():
 		return
 	var dir := facing_dir.normalized() if facing_dir.length() > 0.0 else Vector2.DOWN
+	_action_anim_timer = 0.22
+	var tool_anim := "tool_" + CharacterSpriteHelper.dir_suffix(dir)
+	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(tool_anim):
+		sprite.play(tool_anim)
 	var tw := create_tween()
-	tw.tween_property(sprite, "position", Vector2(-6.0, -12.0) + dir * 3.0, 0.06)
-	tw.tween_property(sprite, "position", Vector2(-6.0, -12.0), 0.06)
+	tw.tween_property(sprite, "position", Vector2(0.0, -8.0) + dir * 3.0, 0.06)
+	tw.tween_property(sprite, "position", Vector2(0.0, -8.0), 0.08)
 
 func get_target_grid_pos(tile_size: int = 16) -> Vector2i:
 	var target_world: Vector2 = global_position + (facing_dir.normalized() * float(tile_size))
