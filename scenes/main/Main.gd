@@ -17,6 +17,8 @@ const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 @onready var pond_spot: Node2D = $PondSpot
 @onready var coop_spot: Node2D = $CoopSpot
 @onready var mine_spot: Node2D = $MineSpot
+@onready var festival_stand: Node2D = get_node_or_null("FestivalStand") as Node2D
+@onready var festival_decor: Node2D = get_node_or_null("FestivalDecor") as Node2D
 @onready var fishing_logic: Node = $FishingMinigame/Logic
 @onready var animal_manager: Node = $AnimalManager
 @onready var mine_generator: Node = $MineGenerator
@@ -52,6 +54,7 @@ func _ready() -> void:
 	if animal_manager and animal_manager.animals.is_empty():
 		animal_manager.add_animal("chicken", "Chicky")
 		animal_manager.add_animal("cow", "Moomoo")
+	_update_festival_decor()
 	if fishing_logic:
 		fishing_logic.fish_caught.connect(func(fid):
 			AudioManager.play_tone(660.0, 0.12)
@@ -67,6 +70,9 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
 	if farm_tiles:
 		farm_tiles.set_tiles_data(tiles_raw if typeof(tiles_raw) == TYPE_DICTIONARY else {})
+		var decos_raw: Variant = saved.get("decorations", {})
+		if farm_tiles.has_method("set_decorations_data"):
+			farm_tiles.set_decorations_data(decos_raw if typeof(decos_raw) == TYPE_DICTIONARY else {})
 	_last_tile_rev = -1
 	_last_hud_gpos = Vector2i(999999, 999999)
 	_last_ctx_pos = Vector2(999999, 999999)
@@ -84,6 +90,9 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 		for a in saved_animals:
 			if typeof(a) == TYPE_DICTIONARY:
 				animal_manager.animals.append(a)
+		animal_manager.trough_hay = maxi(0, int(saved.get("trough_hay", 0)))
+		if animal_manager.has_method("sync_entities"):
+			animal_manager.sync_entities()
 	FriendshipManager.weekly_quests = SaveManager.clone_weekly_quests(saved.get("weekly_quests", {}))
 	var ppos_raw: Variant = saved.get("player_pos", null)
 	if player and typeof(ppos_raw) == TYPE_DICTIONARY:
@@ -130,6 +139,8 @@ func _get_context_action_label() -> String:
 func _get_save_extra() -> Dictionary:
 	var extra: Dictionary = {
 		"animals": animal_manager.animals if animal_manager else [],
+		"trough_hay": animal_manager.trough_hay if animal_manager else 0,
+		"decorations": farm_tiles.decorations.duplicate(true) if farm_tiles else {},
 		"mine_floor": current_mine_floor,
 		"max_mine_floor": max_mine_floor,
 		"weekly_quests": SaveManager.clone_weekly_quests(FriendshipManager.weekly_quests)
@@ -238,14 +249,20 @@ func _on_day_started(_year: int, _season: String, _day: int, weather: String) ->
 			farm_tiles.mark_dirty()
 			EventBus.toast_requested.emit("Roh Wisp menyiram %d tanaman!" % watered_by_wisp)
 	var fest: String = TimeManager.get_today_festival()
+	_update_festival_decor()
 	if fest != "":
 		InventoryManager.add_gold(100)
-		AudioManager.play_sfx_named("quest_complete")
+		AudioManager.play_sfx_named("festival_fanfare")
+		EventBus.toast_requested.emit("★ %s dimulai hari ini!" % fest)
 		EventBus.dialog_requested.emit("Festival", [
 			"Selamat datang di %s!" % fest,
-			"Warga desa memberimu hadiah festival +100g!"
+			"Warga desa memberimu hadiah festival +100g! Kunjungi Stan Festival untuk Pameran Panen!"
 		])
 	SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
+
+func _update_festival_decor() -> void:
+	if festival_decor != null:
+		festival_decor.visible = TimeManager.is_end_of_season_festival() or TimeManager.get_today_festival() != ""
 
 func _spawn_npc_bima() -> void:
 	var npc_scene := load("res://scenes/npc/NPCBase.tscn") as PackedScene

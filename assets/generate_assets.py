@@ -703,6 +703,180 @@ def gen_ui_9slice() -> None:
     jk.save("ui/joystick_knob.png")
 
 
+def gen_animals_and_decor() -> None:
+    # 8 cols x 4 rows of 16x16 = 128x64
+    c = Canvas(128, 64)
+    CREAM = (248, 240, 224, 255)
+    CREAM_SHADE = (224, 210, 186, 255)
+    COMB = (214, 68, 56, 255)
+    BEAK = (238, 168, 52, 255)
+    COW_SPOT = (64, 46, 38, 255)
+    COW_NOSE = (236, 174, 164, 255)
+    GOLD = (246, 202, 68, 255)
+    GOLD_LIGHT = (255, 236, 148, 255)
+    HAY = (226, 184, 72, 255)
+    HAY_DARK = (178, 134, 44, 255)
+    STONE_L = (178, 174, 166, 255)
+    STONE_M = (138, 134, 128, 255)
+    STONE_D = (96, 92, 88, 255)
+    HEART = (228, 72, 92, 255)
+    HEART_HI = (252, 168, 178, 255)
+
+    def draw_chicken(ox: int, oy: int, step: int) -> None:
+        c.ellipse(ox + 8, oy + 10, 4.5, 3.5, OUTLINE)
+        c.ellipse(ox + 8, oy + 10, 3.6, 2.7, CREAM)
+        c.ellipse(ox + 8, oy + 11, 2.6, 1.5, CREAM_SHADE)
+        c.ellipse(ox + 10, oy + 6, 2.5, 2.2, OUTLINE)
+        c.ellipse(ox + 10, oy + 6, 1.8, 1.6, CREAM)
+        c.rect(ox + 9, oy + 3, 3, 2, COMB)
+        c.px(ox + 13, oy + 6, BEAK)
+        c.px(ox + 11, oy + 5, OUTLINE)
+        c.rect(ox + 6, oy + 9, 3, 2, CREAM_SHADE)
+        lx1 = ox + (6 if step == 0 else 5)
+        lx2 = ox + (10 if step == 0 else 11)
+        c.vline(lx1, oy + 13, 2, BEAK)
+        c.vline(lx2, oy + 13, 2, BEAK)
+
+    def draw_cow(ox: int, oy: int, step: int) -> None:
+        c.rect(ox + 2, oy + 6, 11, 7, OUTLINE)
+        c.rect(ox + 3, oy + 7, 9, 5, CREAM)
+        c.rect(ox + 4, oy + 8, 3, 3, COW_SPOT)
+        c.rect(ox + 8, oy + 7, 2, 2, COW_SPOT)
+        c.rect(ox + 10, oy + 4, 5, 5, OUTLINE)
+        c.rect(ox + 11, oy + 5, 3, 3, CREAM)
+        c.rect(ox + 11, oy + 8, 3, 2, COW_NOSE)
+        c.px(ox + 12, oy + 6, OUTLINE)
+        c.px(ox + 10, oy + 3, PARCHMENT)
+        c.px(ox + 14, oy + 3, PARCHMENT)
+        c.vline(ox + (4 if step != 1 else 3), oy + 13, 2, COW_SPOT)
+        c.vline(ox + (10 if step != 2 else 11), oy + 13, 2, COW_SPOT)
+
+    # Row 0: Chicken(0..2), Cow(3..5), Heart(6), Sparkle(7)
+    for s in range(3):
+        draw_chicken(s * 16, 0, s)
+        draw_cow((3 + s) * 16, 0, s)
+    hx, hy = 6 * 16, 0
+    for dx, dy in [(5, 5), (6, 4), (7, 5), (9, 5), (10, 4), (11, 5)]:
+        c.px(hx + dx, hy + dy, HEART)
+    c.rect(hx + 5, hy + 6, 7, 3, HEART)
+    c.rect(hx + 6, hy + 9, 5, 2, HEART)
+    c.rect(hx + 7, hy + 11, 3, 1, HEART)
+    c.px(hx + 8, hy + 12, HEART)
+    c.px(hx + 6, hy + 6, HEART_HI)
+    sx, sy = 7 * 16, 0
+    c.vline(sx + 8, sy + 3, 10, GOLD)
+    c.hline(sx + 3, sy + 8, 10, GOLD)
+    c.rect(sx + 7, sy + 7, 3, 3, GOLD_LIGHT)
+
+    # Row 1: Egg(0), Golden Egg(1), Milk(2), Golden Milk(3), Hay(4), Trough Empty(5), Trough Filled(6), Post(7)
+    for idx, (col_b, col_l) in enumerate([(CREAM, (255, 255, 255, 255)), (GOLD, GOLD_LIGHT)]):
+        ox = idx * 16
+        c.ellipse(ox + 8, 16 + 9, 4.2, 5.2, OUTLINE)
+        c.ellipse(ox + 8, 16 + 9, 3.2, 4.2, col_b)
+        c.px(ox + 7, 16 + 7, col_l)
+        c.px(ox + 7, 16 + 8, col_l)
+    for idx, (col_b, col_l) in enumerate([(CREAM, (214, 236, 250, 255)), (GOLD, GOLD_LIGHT)]):
+        ox = (2 + idx) * 16
+        c.rect(ox + 5, 16 + 4, 6, 10, OUTLINE)
+        c.rect(ox + 6, 16 + 5, 4, 8, col_b)
+        c.rect(ox + 6, 16 + 3, 4, 2, WOOD_MID)
+        c.hline(ox + 6, 16 + 8, 4, col_l)
+    # Hay bundle (4,1)
+    ox = 4 * 16
+    c.rect(ox + 2, 16 + 5, 12, 8, OUTLINE)
+    c.rect(ox + 3, 16 + 6, 10, 6, HAY)
+    c.hline(ox + 3, 16 + 9, 10, HAY_DARK)
+    c.vline(ox + 6, 16 + 6, 6, WOOD_MID)
+    c.vline(ox + 10, 16 + 6, 6, WOOD_MID)
+    # Trough empty (5,1) & filled (6,1)
+    for filled in (0, 1):
+        ox = (5 + filled) * 16
+        c.rect(ox + 1, 16 + 6, 14, 8, WOOD_DARK)
+        c.rect(ox + 2, 16 + 7, 12, 6, WOOD_MID)
+        c.rect(ox + 3, 16 + 8, 10, 3, HAY if filled else WOOD_DARK)
+        if filled:
+            c.hline(ox + 4, 16 + 9, 8, GOLD_LIGHT)
+    # Pasture fence post (7,1)
+    ox = 7 * 16
+    c.rect(ox + 6, 16 + 3, 4, 12, WOOD_DARK)
+    c.rect(ox + 7, 16 + 4, 2, 10, WOOD_LIGHT)
+
+    # Row 2: Lantern(0), StonePath(1), Fence(2), FlowerPot(3), Bench(4), CoopSign(5), Shadow(6)
+    # Lantern (0,2)
+    ox, oy = 0, 32
+    c.rect(ox + 6, oy + 2, 4, 13, OUTLINE)
+    c.rect(ox + 7, oy + 7, 2, 7, WOOD_MID)
+    c.rect(ox + 4, oy + 3, 8, 5, OUTLINE)
+    c.rect(ox + 5, oy + 4, 6, 3, GOLD_LIGHT)
+    c.hline(ox + 5, oy + 2, 6, STONE_D)
+    # Stone path (1,2)
+    ox = 16
+    c.rect(ox + 1, oy + 1, 14, 14, GRASS_DARK)
+    c.rect(ox + 2, oy + 2, 6, 5, STONE_M)
+    c.rect(ox + 3, oy + 3, 4, 3, STONE_L)
+    c.rect(ox + 9, oy + 3, 5, 5, STONE_M)
+    c.rect(ox + 10, oy + 4, 3, 3, STONE_L)
+    c.rect(ox + 3, oy + 9, 6, 5, STONE_M)
+    c.rect(ox + 4, oy + 10, 4, 3, STONE_L)
+    c.rect(ox + 10, oy + 9, 4, 4, STONE_D)
+    # Wooden fence (2,2)
+    ox = 32
+    c.rect(ox + 2, oy + 3, 4, 12, WOOD_DARK)
+    c.rect(ox + 10, oy + 3, 4, 12, WOOD_DARK)
+    c.rect(ox + 3, oy + 4, 2, 10, WOOD_LIGHT)
+    c.rect(ox + 11, oy + 4, 2, 10, WOOD_LIGHT)
+    c.rect(ox + 1, oy + 6, 14, 3, WOOD_MID)
+    c.rect(ox + 1, oy + 10, 14, 3, WOOD_MID)
+    # Flower pot (3,2)
+    ox = 48
+    c.rect(ox + 4, oy + 9, 8, 6, OUTLINE)
+    c.rect(ox + 5, oy + 10, 6, 4, (176, 92, 54, 255))
+    c.rect(ox + 4, oy + 8, 8, 2, (206, 114, 68, 255))
+    c.rect(ox + 6, oy + 5, 4, 4, GRASS_BASE)
+    c.rect(ox + 5, oy + 3, 3, 3, HEART)
+    c.rect(ox + 9, oy + 4, 3, 3, GOLD)
+    # Wooden bench (4,2)
+    ox = 64
+    c.rect(ox + 1, oy + 6, 14, 8, WOOD_DARK)
+    c.rect(ox + 2, oy + 7, 12, 3, WOOD_HIGH)
+    c.rect(ox + 2, oy + 11, 2, 4, WOOD_MID)
+    c.rect(ox + 12, oy + 11, 2, 4, WOOD_MID)
+    # Coop sign (5,2)
+    ox = 80
+    c.rect(ox + 3, oy + 3, 10, 8, WOOD_DARK)
+    c.rect(ox + 4, oy + 4, 8, 6, PARCHMENT)
+    c.rect(ox + 7, oy + 11, 2, 4, WOOD_MID)
+    # Contact shadow (6,2)
+    c.ellipse(6 * 16 + 8, oy + 11, 6.0, 2.5, (20, 14, 10, 95))
+
+    # Row 3: Festival bunting(0..2), Fest Lantern(3), Trophies(4..7)
+    oy = 48
+    bunting_cols = [(228, 72, 92, 255), GOLD, (76, 168, 224, 255), GRASS_LIGHT]
+    for seg in range(3):
+        ox = seg * 16
+        c.hline(ox, oy + 3, 16, WOOD_DARK)
+        for f in range(4):
+            fx = ox + f * 4 + 1
+            col = bunting_cols[(seg + f) % len(bunting_cols)]
+            c.rect(fx, oy + 4, 3, 4, col)
+            c.px(fx + 1, oy + 8, col)
+    # Fest lantern (3,3)
+    ox = 3 * 16
+    c.ellipse(ox + 8, oy + 8, 5, 6, OUTLINE)
+    c.ellipse(ox + 8, oy + 8, 4, 5, (238, 88, 72, 255))
+    c.hline(ox + 5, oy + 8, 6, GOLD_LIGHT)
+    # Trophies (4..7,3)
+    trophy_cols = [GRASS_LIGHT, GOLD, (226, 124, 52, 255), (144, 208, 246, 255)]
+    for t_idx, t_col in enumerate(trophy_cols):
+        ox = (4 + t_idx) * 16
+        c.rect(ox + 4, oy + 3, 8, 6, OUTLINE)
+        c.rect(ox + 5, oy + 4, 6, 4, t_col)
+        c.rect(ox + 7, oy + 9, 2, 3, GOLD)
+        c.rect(ox + 5, oy + 12, 6, 2, WOOD_DARK)
+
+    c.save("sprites/animals_and_decor.png")
+
+
 if __name__ == "__main__":
     gen_terrain()
     gen_crops_and_props()
@@ -710,4 +884,5 @@ if __name__ == "__main__":
     gen_landmarks()
     gen_particles_and_lights()
     gen_ui_9slice()
+    gen_animals_and_decor()
     print("Generated all cozy pixel-art & 9-slice UI assets successfully.")

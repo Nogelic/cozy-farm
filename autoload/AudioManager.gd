@@ -20,7 +20,11 @@ const SFX_PATHS := {
 	"footstep": "res://assets/audio/sfx_footstep_grass.wav",
 	"coin": "res://assets/audio/sfx_coin_chime.wav",
 	"ui_click": "res://assets/audio/sfx_ui_click.wav",
-	"morning": "res://assets/audio/sfx_morning_rooster.wav"
+	"morning": "res://assets/audio/sfx_morning_rooster.wav",
+	"animal_happy": "res://assets/audio/sfx_animal_happy.wav",
+	"gift_love": "res://assets/audio/sfx_gift_love.wav",
+	"deco_place": "res://assets/audio/sfx_deco_place.wav",
+	"festival_fanfare": "res://assets/audio/sfx_festival_fanfare.wav"
 }
 
 var _bgm_player: AudioStreamPlayer

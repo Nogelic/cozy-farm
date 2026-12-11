@@ -158,30 +158,66 @@ func _rebuild_list() -> void:
 	var main_node := get_tree().current_scene
 	var animal_mgr := main_node.get_node_or_null("AnimalManager") if main_node else null
 	if animal_mgr:
-		var max_animals: int = animal_mgr.get_max_animals() if animal_mgr.has_method("get_max_animals") else (8 if InventoryManager.get_meta("coop_lv2", false) else 4)
+		var anim_header := Label.new()
+		anim_header.text = "── Ternak & Kandang ──"
+		anim_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		anim_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+		list_container.add_child(anim_header)
+
+		var hay_def := GameData.get_item("item_hay")
+		var hay_price: int = _get_effective_price(int(hay_def.get("buy_price", 15)))
+		var hay_row := HBoxContainer.new()
+		var hay_btn := Button.new()
+		hay_btn.text = "%s - %dg" % [hay_def.get("name", "Jerami"), hay_price]
+		hay_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hay_btn.pressed.connect(func(): _buy_item("item_hay", int(hay_def.get("buy_price", 15)), 1, true))
+		hay_row.add_child(hay_btn)
+		var hay_btn5 := Button.new()
+		hay_btn5.text = "x5 (%dg)" % (hay_price * 5)
+		hay_btn5.pressed.connect(func(): _buy_item("item_hay", int(hay_def.get("buy_price", 15)), 5, true))
+		hay_row.add_child(hay_btn5)
+		list_container.add_child(hay_row)
+
+		var max_animals: int = animal_mgr.get_max_animals() if animal_mgr.has_method("get_max_animals") else (8 if InventoryManager.get_meta("coop_lv2", false) else 6)
 		var cur_count: int = animal_mgr.animals.size()
 		for a_def in [
-			{ "type": "chicken", "label": "Beli Ayam", "price": 120 },
-			{ "type": "cow", "label": "Beli Sapi", "price": 250 },
-			{ "type": "spirit_fox", "label": "Beli Spirit Fox", "price": 400 },
-			{ "type": "slime", "label": "Beli Slime", "price": 320 }
+			{ "type": "chicken", "label": "Beli Ayam", "price": 120, "cap": 4 },
+			{ "type": "cow", "label": "Beli Sapi", "price": 250, "cap": 2 },
+			{ "type": "spirit_fox", "label": "Beli Spirit Fox", "price": 400, "cap": max_animals },
+			{ "type": "slime", "label": "Beli Slime", "price": 320, "cap": max_animals }
 		]:
+			var type_count: int = animal_mgr.get_animal_count_by_type(a_def["type"]) if animal_mgr.has_method("get_animal_count_by_type") else cur_count
+			var can_buy: bool = animal_mgr.can_buy_animal(a_def["type"]) if animal_mgr.has_method("can_buy_animal") else (cur_count < max_animals)
 			var abtn := Button.new()
-			abtn.text = "%s (%d/%d) - %dg" % [a_def["label"], cur_count, max_animals, a_def["price"]]
-			abtn.disabled = cur_count >= max_animals
+			abtn.text = "%s (%d/%d) - %dg" % [a_def["label"], type_count, a_def["cap"], a_def["price"]]
+			abtn.disabled = not can_buy
 			abtn.pressed.connect(func():
-				if animal_mgr.animals.size() >= max_animals:
-					EventBus.toast_requested.emit("Kandang penuh! Upgrade Kandang Lv.2.")
+				if not can_buy:
+					EventBus.toast_requested.emit("Kandang penuh atau batas jenis tercapai!")
 					return
 				if InventoryManager.gold < int(a_def["price"]):
 					EventBus.toast_requested.emit("Gold tidak cukup!")
 					return
-				InventoryManager.add_gold(-int(a_def["price"]))
-				animal_mgr.add_animal(a_def["type"], "%s #%d" % [a_def["type"].capitalize(), animal_mgr.animals.size() + 1])
-				AudioManager.play_sfx_named("quest_complete")
-				EventBus.toast_requested.emit("%s ditambahkan ke kandang!" % a_def["label"])
+				if animal_mgr.add_animal(a_def["type"], "%s #%d" % [a_def["type"].capitalize(), animal_mgr.animals.size() + 1]):
+					InventoryManager.add_gold(-int(a_def["price"]))
+					AudioManager.play_sfx_named("animal_happy")
+					EventBus.toast_requested.emit("%s ditambahkan ke kandang!" % a_def["label"])
 				_rebuild_list())
 			list_container.add_child(abtn)
+
+	var deco_header := Label.new()
+	deco_header.text = "── Dekorasi Kebun ──"
+	deco_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	deco_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	list_container.add_child(deco_header)
+	for deco_id in ["deco_lantern", "deco_stone_path", "deco_fence", "deco_flower_pot", "deco_bench"]:
+		var d_def := GameData.get_item(deco_id)
+		var d_base: int = int(d_def.get("buy_price", 20))
+		var d_eff: int = _get_effective_price(d_base)
+		var d_btn := Button.new()
+		d_btn.text = "%s - %dg" % [d_def.get("name", deco_id), d_eff]
+		d_btn.pressed.connect(func(): _buy_item(deco_id, d_base, 1, true))
+		list_container.add_child(d_btn)
 
 	if not InventoryManager.get_meta("wisp_helper", false):
 		var wisp_btn := Button.new()

@@ -4,9 +4,13 @@ const TILE_SIZE: int = 16
 const MAX_HARVEST_FX: int = 6
 const FarmTileRenderer = preload("res://scenes/farm/FarmTileRenderer.gd")
 const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
+const DECO_IDS: Array[String] = ["deco_lantern", "deco_stone_path", "deco_fence", "deco_flower_pot", "deco_bench"]
+const ANIM_DECOR_TEX_PATH: String = "res://assets/sprites/animals_and_decor.png"
+const GLOW_TEX_PATH: String = "res://assets/sprites/light_glow.png"
 
 # Key: "x,y" -> { tilled: bool, watered: bool, crop_id: String, days_grown: int, withered: bool, ready: bool }
 var tiles: Dictionary = {}
+var decorations: Dictionary = {}
 var target_grid_pos: Vector2i = Vector2i.ZERO
 var _cached_ready_count: int = 0
 var _ready_dirty: bool = true
@@ -14,15 +18,20 @@ var _tile_revision: int = 0
 var _visual_revision: int = -1
 var soil_layer: TileMapLayer = null
 var _prop_sprites: Dictionary = {}
+var _deco_sprites: Dictionary = {}
+var _lantern_glows: Array[Sprite2D] = []
 var _crops_tex: Texture2D = null
 var _tree_tex: Texture2D = null
 var _particle_tex: Texture2D = null
+var _anim_decor_tex: Texture2D = null
+var _glow_tex: Texture2D = null
 
 func _ready() -> void:
 	y_sort_enabled = true
 	_ensure_visual_layers()
 	EventBus.tile_interacted.connect(_on_tile_interacted)
 	EventBus.day_started.connect(_on_day_started)
+	EventBus.minute_changed.connect(_on_minute_changed_lantern)
 	EventBus.active_hotbar_changed.connect(func(_idx: int): queue_redraw())
 	if tiles.is_empty():
 		_spawn_trees(6)
@@ -43,6 +52,10 @@ func _ensure_visual_layers() -> void:
 		_tree_tex = load("res://assets/sprites/tree.png") as Texture2D
 	if _particle_tex == null and ResourceLoader.exists("res://assets/sprites/particle_firefly.png"):
 		_particle_tex = load("res://assets/sprites/particle_firefly.png") as Texture2D
+	if _anim_decor_tex == null and ResourceLoader.exists(ANIM_DECOR_TEX_PATH):
+		_anim_decor_tex = load(ANIM_DECOR_TEX_PATH) as Texture2D
+	if _glow_tex == null and ResourceLoader.exists(GLOW_TEX_PATH):
+		_glow_tex = load(GLOW_TEX_PATH) as Texture2D
 
 func mark_dirty() -> void:
 	_ready_dirty = true
@@ -131,6 +144,146 @@ func _sync_tile_visuals() -> void:
 			if old_sp != null and is_instance_valid(old_sp):
 				old_sp.queue_free()
 			_prop_sprites.erase(cell_key)
+	_sync_decoration_visuals()
+
+func set_decorations_data(data: Dictionary) -> void:
+	decorations = {}
+	for k in data.keys():
+		var did: String = str(data[k])
+		if did in DECO_IDS:
+			decorations[str(k)] = did
+	mark_dirty()
+
+func is_valid_decoration_tile(grid_pos: Vector2i) -> bool:
+	var k: String = _key(grid_pos)
+	if decorations.has(k):
+		return false
+	var st: Dictionary = tiles.get(k, {})
+	if not st.is_empty():
+		if st.get("tilled", false) or str(st.get("crop_id", "")) != "" or st.get("tree", false) or st.get("sprinkler", false) or st.get("scarecrow", false) or str(st.get("forage_id", "")) != "":
+			return false
+	# Block player spawn, doors, pond, pasture/coop, shop, mine, festival stand, NPC spawns
+	if grid_pos == Vector2i(0, 0) or grid_pos == Vector2i(4, -3) or grid_pos == Vector2i(-4, -3):
+		return false
+	if grid_pos == Vector2i(7, 3) or grid_pos == Vector2i(-7, 3) or grid_pos == Vector2i(7, -3) or grid_pos == Vector2i(1, 4):
+		return false
+	if grid_pos == Vector2i(5, 3) or grid_pos == Vector2i(18, 6):
+		return false
+	if grid_pos.x >= -10 and grid_pos.x <= -4 and grid_pos.y >= -5 and grid_pos.y <= -2:
+		return false
+	return true
+
+func place_decoration(grid_pos: Vector2i, deco_id: String, consume_inventory: bool = true) -> bool:
+	if not (deco_id in DECO_IDS):
+		return false
+	if not is_valid_decoration_tile(grid_pos):
+		EventBus.toast_requested.emit("Petak ini tidak bisa dipasangi dekorasi!")
+		return false
+	if consume_inventory:
+		if InventoryManager.get_active_item().get("item_id", "") == deco_id:
+			if not InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+				return false
+		elif not InventoryManager.remove_item(deco_id, 1):
+			return false
+	decorations[_key(grid_pos)] = deco_id
+	AudioManager.play_sfx_named("deco_place")
+	_spawn_vfx(grid_pos, Color(0.95, 0.85, 0.45))
+	mark_dirty()
+	return true
+
+func reclaim_decoration(grid_pos: Vector2i) -> bool:
+	var k: String = _key(grid_pos)
+	if not decorations.has(k):
+		return false
+	var deco_id: String = str(decorations[k])
+	if not InventoryManager.add_item(deco_id, 1):
+		EventBus.toast_requested.emit("Tas penuh!")
+		return false
+	decorations.erase(k)
+	AudioManager.play_sfx_named("deco_place")
+	_spawn_vfx(grid_pos, Color(0.85, 0.78, 0.55))
+	mark_dirty()
+	return true
+
+static func get_lantern_glow_alpha(minute_of_day: int) -> float:
+	if minute_of_day < 960:
+		return 0.0
+	if minute_of_day < 1140:
+		return clampf(float(minute_of_day - 960) / 180.0, 0.0, 1.0) * 0.45
+	return 0.45 + clampf(float(minute_of_day - 1140) / 120.0, 0.0, 1.0) * 0.35
+
+func _on_minute_changed_lantern(_year: int, _season: String, _day: int, minute_of_day: int) -> void:
+	update_lantern_glow(minute_of_day)
+
+func update_lantern_glow(minute_of_day: int) -> void:
+	var alpha: float = get_lantern_glow_alpha(minute_of_day)
+	for g in _lantern_glows:
+		if is_instance_valid(g):
+			g.modulate = Color(1.0, 0.82, 0.42, alpha)
+
+func _sync_decoration_visuals() -> void:
+	_ensure_visual_layers()
+	for k in _deco_sprites.keys():
+		var old_n: Node = _deco_sprites[k] as Node
+		if old_n != null and is_instance_valid(old_n):
+			old_n.queue_free()
+	_deco_sprites.clear()
+	_lantern_glows.clear()
+	if _anim_decor_tex == null:
+		return
+	var deco_cols: Dictionary = {
+		"deco_lantern": 0,
+		"deco_stone_path": 1,
+		"deco_fence": 2,
+		"deco_flower_pot": 3,
+		"deco_bench": 4
+	}
+	for k in decorations.keys():
+		var parts: PackedStringArray = str(k).split(",")
+		if parts.size() != 2:
+			continue
+		var cell := Vector2i(int(parts[0]), int(parts[1]))
+		var deco_id: String = str(decorations[k])
+		var col: int = int(deco_cols.get(deco_id, 0))
+		var holder := Node2D.new()
+		holder.position = Vector2(cell.x * TILE_SIZE + TILE_SIZE * 0.5, cell.y * TILE_SIZE + TILE_SIZE * 0.5)
+		holder.z_index = -7 if deco_id == "deco_stone_path" else 0
+		var sp := Sprite2D.new()
+		sp.texture = _anim_decor_tex
+		sp.region_enabled = true
+		sp.region_rect = Rect2(col * 16, 32, 16, 16)
+		holder.add_child(sp)
+		if deco_id != "deco_stone_path":
+			var shadow := Sprite2D.new()
+			shadow.texture = _anim_decor_tex
+			shadow.region_enabled = true
+			shadow.region_rect = Rect2(96, 32, 16, 16)
+			shadow.position = Vector2(0, 4)
+			shadow.z_index = -1
+			holder.add_child(shadow)
+			var body := StaticBody2D.new()
+			var shape := CollisionShape2D.new()
+			var rect := RectangleShape2D.new()
+			rect.size = Vector2(12, 10)
+			shape.shape = rect
+			body.add_child(shape)
+			holder.add_child(body)
+		if deco_id == "deco_lantern" and _glow_tex != null:
+			var glow := Sprite2D.new()
+			glow.name = "LanternGlow"
+			glow.texture = _glow_tex
+			glow.scale = Vector2(0.85, 0.85)
+			glow.position = Vector2(0, -3)
+			glow.z_index = 2
+			var mat := CanvasItemMaterial.new()
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			glow.material = mat
+			holder.add_child(glow)
+			_lantern_glows.append(glow)
+		add_child(holder)
+		_deco_sprites[str(k)] = holder
+	var cur_min: int = TimeManager.minute_of_day if is_instance_valid(TimeManager) else 360
+	update_lantern_glow(cur_min)
 
 func _key(pos: Vector2i) -> String:
 	return "%d,%d" % [pos.x, pos.y]
@@ -139,6 +292,13 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	_tile_revision += 1
 	var k := _key(grid_pos)
 	var state: Dictionary = tiles.get(k, {})
+
+	if decorations.has(k) and item_id in ["tool_hoe", "tool_axe", "tool_pickaxe"]:
+		reclaim_decoration(grid_pos)
+		return
+	if item_id in DECO_IDS:
+		place_decoration(grid_pos, item_id, true)
+		return
 
 	if str(state.get("forage_id", "")) != "":
 		var fid: String = str(state.get("forage_id", ""))
@@ -253,8 +413,15 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			_ready_dirty = true
 			AudioManager.play_sfx_named("till")
 			_spawn_vfx(grid_pos, Color(0.55, 0.50, 0.42))
+			if randf() < 0.20 and InventoryManager.add_item("item_hay", 1):
+				EventBus.toast_requested.emit("Dapat +1 Jerami!")
 		elif state.get("ready", false):
 			_harvest_tile(state, grid_pos)
+		elif state.is_empty():
+			AudioManager.play_sfx_named("till")
+			_spawn_vfx(grid_pos, Color(0.45, 0.78, 0.35))
+			if randf() < 0.20 and InventoryManager.add_item("item_hay", 1):
+				EventBus.toast_requested.emit("Dapat +1 Jerami!")
 	elif item_id.begins_with("seed_"):
 		if state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false):
 			var crop_id := _find_crop_by_seed(item_id)
@@ -425,6 +592,7 @@ func get_tile_status_text(grid_pos: Vector2i) -> String:
 		return ""
 	if state.get("tree", false):
 		return "🌲 Pohon (Tebang dgn Kapak)"
+
 	if str(state.get("forage_id", "")) != "":
 		var fid: String = str(state.get("forage_id", ""))
 		var fname: String = str(GameData.get_item(fid).get("name", fid))

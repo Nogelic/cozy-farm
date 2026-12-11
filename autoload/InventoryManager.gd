@@ -16,6 +16,8 @@ var slots: Array[Dictionary] = [] # [{ "item_id": String, "qty": int }]
 var discovered_items: Dictionary = {}
 var almanac: Dictionary = {} # item_id -> total count harvested/caught/foraged
 var daily_orders: Array[Dictionary] = []
+var festival_trophies: Dictionary = {}
+var festival_entered_season: String = ""
 
 func _ready() -> void:
 	slots.resize(MAX_SLOTS)
@@ -283,3 +285,34 @@ func fulfill_daily_order(order_index: int) -> bool:
 	AudioManager.play_sfx_named("coin")
 	EventBus.toast_requested.emit("Pesanan selesai! +%dg & +❤️ %s" % [gold_reward, npc_id.capitalize()])
 	return true
+
+func submit_festival_entry(item_id: String, quality: int = 0) -> Dictionary:
+	var season_key: String = "%s_%d" % [TimeManager.get_season(), TimeManager.year]
+	if festival_entered_season == season_key:
+		return { "ok": false, "reason": "already_entered" }
+	var item_def := GameData.get_item(item_id)
+	var cat: String = str(item_def.get("category", ""))
+	if not (cat in ["crop", "forage", "fish", "animal_product", "food"]):
+		return { "ok": false, "reason": "invalid_category" }
+	if not remove_item(item_id, 1):
+		return { "ok": false, "reason": "missing_item" }
+	var base_val: int = int(item_def.get("sell_price", 0))
+	var score: int = base_val + quality * 60 + (45 if item_id.begins_with("prod_golden_") else 0)
+	var rank: String = "Gold" if score >= 180 else ("Silver" if score >= 80 else "Bronze")
+	var reward_gold: int = 250 if rank == "Gold" else (140 if rank == "Silver" else 75)
+	add_gold(reward_gold)
+	if is_instance_valid(FriendshipManager):
+		FriendshipManager.add_points("npc_aria", 40)
+		FriendshipManager.add_points("npc_bima", 40)
+	festival_entered_season = season_key
+	festival_trophies[season_key] = {
+		"season": TimeManager.get_season(),
+		"year": TimeManager.year,
+		"rank": rank,
+		"item_id": item_id,
+		"item_name": str(item_def.get("name", item_id)),
+		"score": score
+	}
+	AudioManager.play_sfx_named("festival_fanfare")
+	EventBus.toast_requested.emit("Trofi %s! +%dg & +❤️ Warga!" % [rank, reward_gold])
+	return { "ok": true, "rank": rank, "gold": reward_gold, "score": score }

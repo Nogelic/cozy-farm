@@ -42,6 +42,8 @@ var _harvest_all_btn: Button
 var _daily_btn: Button
 var _last_ready_count: int = -1
 var _pause_panel: PanelContainer
+var _festival_panel: PanelContainer
+var _festival_list: VBoxContainer
 var _onboarding_banner: PanelContainer
 var _safe_margins: Dictionary = { "left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0 }
 
@@ -498,6 +500,8 @@ func _close_all_panels() -> void:
 		_shipping_panel.visible = false
 	if _pause_panel:
 		_pause_panel.visible = false
+	if _festival_panel:
+		_festival_panel.visible = false
 
 func handle_back_request() -> bool:
 	var fsh: Node = _find_fishing_logic()
@@ -542,7 +546,7 @@ func handle_back_request() -> bool:
 		_sync_pause_state()
 		return true
 
-	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_shipping_panel != null and _shipping_panel.visible)
+	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 	if has_hud_modal:
 		_close_all_panels()
 		_sync_pause_state()
@@ -693,6 +697,71 @@ func show_shipping_bin(bin: Node) -> void:
 func show_mine_elevator(max_floor: int, current_floor: int, on_select: Callable) -> void:
 	_close_all_panels()
 	_elevator_panel.open_floors(max_floor, current_floor, on_select)
+	_sync_pause_state()
+
+func show_festival_modal() -> void:
+	_close_all_panels()
+	if _festival_panel == null:
+		_festival_panel = PanelContainer.new()
+		_festival_panel.custom_minimum_size = Vector2(300, 210)
+		_festival_panel.position = Vector2(170, 56)
+		var cozy_theme: Theme = load("res://scenes/ui/CozyTheme.gd").get_theme()
+		_festival_panel.theme = cozy_theme
+		var vb := VBoxContainer.new()
+		var hdr := Label.new()
+		hdr.text = "★ Pameran Panen Musim ★"
+		hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(hdr)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(280, 140)
+		_festival_list = VBoxContainer.new()
+		scroll.add_child(_festival_list)
+		vb.add_child(scroll)
+		var close_btn := Button.new()
+		close_btn.text = "Tutup"
+		close_btn.pressed.connect(func():
+			_festival_panel.visible = false
+			_sync_pause_state()
+		)
+		vb.add_child(close_btn)
+		_festival_panel.add_child(vb)
+		add_child(_festival_panel)
+	for c in _festival_list.get_children():
+		c.queue_free()
+	var season_key: String = "%s_%d" % [TimeManager.get_season(), TimeManager.year]
+	if InventoryManager.festival_entered_season == season_key:
+		var done_lbl := Label.new()
+		done_lbl.text = "Kamu sudah mengikuti Pameran Panen musim ini!\nCek trofimu di menu Koleksi."
+		_festival_list.add_child(done_lbl)
+	else:
+		var shown_any: bool = false
+		for slot in InventoryManager.slots:
+			if slot.is_empty():
+				continue
+			var iid: String = str(slot.get("item_id", ""))
+			var qual: int = int(slot.get("quality", 0))
+			var def := GameData.get_item(iid)
+			var cat: String = str(def.get("category", ""))
+			if cat in ["crop", "forage", "fish", "animal_product", "food"]:
+				shown_any = true
+				var b := Button.new()
+				b.text = "Kirim %s (Nilai %dg)" % [str(def.get("name", iid)), int(def.get("sell_price", 0))]
+				b.pressed.connect(func():
+					var res: Dictionary = InventoryManager.submit_festival_entry(iid, qual)
+					if res.get("ok", false):
+						_festival_panel.visible = false
+						_sync_pause_state()
+						EventBus.dialog_requested.emit("Hasil Pameran Panen", [
+							"Selamat! Kamu meraih Trofi %s!" % str(res.get("rank", "Bronze")),
+							"Hadiah: +%dg & +40 Persahabatan Aria & Bima!" % int(res.get("gold", 75))
+						])
+				)
+				_festival_list.add_child(b)
+		if not shown_any:
+			var none_lbl := Label.new()
+			none_lbl.text = "Tas tidak punya hasil panen, ternak, ikan, atau forage."
+			_festival_list.add_child(none_lbl)
+	_festival_panel.visible = true
 	_sync_pause_state()
 
 func _show_calendar() -> void:

@@ -6,16 +6,25 @@
     "marriageable": true,
     "birthday": { "season": "spring", "day": 12 },
     "gifts": {
-      "loved": ["crop_strawberry", "food_cake"],
-      "liked": ["crop_parsnip", "crop_melon"],
+      "loved": ["crop_strawberry", "food_cake", "prod_golden_egg", "forage_wildflower"],
+      "liked": ["crop_parsnip", "crop_melon", "prod_egg", "forage_berry"],
       "disliked": ["res_stone", "res_wood"]
+    },
+    "reactions": {
+      "loved": "Wah! %s adalah kesukaanku! Harum dan segar sekali, terima kasih banyak!",
+      "liked": "Wah, terima kasih untuk %s-nya! Aku sangat menyukainya.",
+      "neutral": "Terima kasih untuk %s-nya! Semoga harimu menyenangkan.",
+      "disliked": "Hmm... aku kurang suka %s, tapi tetap kuhargai niatmu."
     },
     "schedules": {
       "default": [
-        { "minute": 360, "location": "loc_town", "x": 12, "y": 8 },
-        { "minute": 540, "location": "loc_town", "x": 14, "y": 10 },
-        { "minute": 1020, "location": "loc_town", "x": 20, "y": 15 },
-        { "minute": 1260, "location": "loc_town", "x": 12, "y": 8 }
+        { "minute": 360, "location": "loc_town", "x": 5, "y": 3 },
+        { "minute": 660, "location": "loc_town", "x": 2, "y": 2 },
+        { "minute": 1020, "location": "loc_town", "x": -5, "y": 3 },
+        { "minute": 1260, "location": "loc_town", "x": 5, "y": 3 }
+      ],
+      "festival": [
+        { "minute": 360, "location": "loc_town", "x": 0, "y": 4 }
       ]
     }
   },
@@ -26,15 +35,25 @@
     "marriageable": false,
     "birthday": { "season": "fall", "day": 8 },
     "gifts": {
-      "loved": ["ore_gold", "ore_iron"],
-      "liked": ["ore_copper", "fish_carp"],
+      "loved": ["ore_gold", "ore_iron", "prod_golden_milk", "forage_mushroom"],
+      "liked": ["ore_copper", "fish_carp", "prod_milk"],
       "disliked": ["res_wood"]
+    },
+    "reactions": {
+      "loved": "Mantap! %s ini barang langka kesukaanku! Terima kasih, kawan!",
+      "liked": "Haha, terima kasih %s-nya! Pas sekali untuk menemani kerja.",
+      "neutral": "Terima kasih untuk %s-nya!",
+      "disliked": "Hmm, aku kurang cocok dengan %s, tapi makasih ya."
     },
     "schedules": {
       "default": [
         { "minute": 360, "location": "loc_town", "x": 18, "y": 6 },
-        { "minute": 600, "location": "loc_town", "x": 22, "y": 10 },
-        { "minute": 1080, "location": "loc_town", "x": 18, "y": 6 }
+        { "minute": 660, "location": "loc_town", "x": 6, "y": -2 },
+        { "minute": 1080, "location": "loc_town", "x": -4, "y": 3 },
+        { "minute": 1260, "location": "loc_town", "x": 18, "y": 6 }
+      ],
+      "festival": [
+        { "minute": 360, "location": "loc_town", "x": 2, "y": 4 }
       ]
     }
   }

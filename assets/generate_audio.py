@@ -225,6 +225,37 @@ def generate_sfx() -> None:
         mix_into(buf, epiano_note(f, d, 0.36), int(st * SAMPLE_RATE))
     write_wav("sfx_morning_rooster.wav", buf)
 
+    # 10. animal_happy (gentle warm chime)
+    n = int(SAMPLE_RATE * 0.26)
+    buf = [0.0] * n
+    mix_into(buf, epiano_note(587.33, 0.12, 0.35), 0)
+    mix_into(buf, epiano_note(783.99, 0.18, 0.38), int(0.07 * SAMPLE_RATE))
+    write_wav("sfx_animal_happy.wav", buf)
+
+    # 11. gift_love (warm ascending sparkle chime)
+    n = int(SAMPLE_RATE * 0.38)
+    buf = [0.0] * n
+    for st, f, d in [(0.0, 659.25, 0.12), (0.08, 783.99, 0.14), (0.16, 1046.50, 0.20)]:
+        mix_into(buf, epiano_note(f, d, 0.34), int(st * SAMPLE_RATE))
+    write_wav("sfx_gift_love.wav", buf)
+
+    # 12. deco_place (soft wooden placement thud)
+    n = int(SAMPLE_RATE * 0.12)
+    buf = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        f = 240.0 * math.exp(-18.0 * t) + 110.0
+        env = math.exp(-26.0 * t)
+        buf.append(math.sin(2.0 * math.pi * f * t) * env * 0.45)
+    write_wav("sfx_deco_place.wav", buf)
+
+    # 13. festival_fanfare (bright celebratory triad)
+    n = int(SAMPLE_RATE * 0.60)
+    buf = [0.0] * n
+    for st, f, d in [(0.0, 523.25, 0.16), (0.11, 659.25, 0.16), (0.22, 783.99, 0.18), (0.33, 1046.50, 0.28)]:
+        mix_into(buf, epiano_note(f, d, 0.38), int(st * SAMPLE_RATE))
+    write_wav("sfx_festival_fanfare.wav", buf)
+
 
 if __name__ == "__main__":
     generate_bgm_day()

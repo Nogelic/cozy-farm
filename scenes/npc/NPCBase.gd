@@ -39,7 +39,8 @@ func _ready() -> void:
 
 var _player_ref: Node2D = null
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if interact_bubble != null and is_inside_tree() and get_tree() and get_tree().current_scene:
 		if _player_ref == null or not is_instance_valid(_player_ref):
 			_player_ref = get_tree().current_scene.get_node_or_null("Player") as Node2D
@@ -57,15 +58,20 @@ func _physics_process(_delta: float) -> void:
 			sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(_facing))
 	else:
 		_facing = diff.normalized()
-		velocity = _facing * move_speed
+		velocity = _facing * move_speed * (dt / maxf(0.001, delta))
 		if sprite != null:
 			sprite.play("walk_" + CharacterSpriteHelper.dir_suffix(_facing))
 		move_and_slide()
 
 func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> void:
+	apply_schedule_for_minute(minute)
+
+func apply_schedule_for_minute(minute: int) -> void:
 	var schedules: Dictionary = npc_def.get("schedules", {})
 	var sched_key: String = "default"
-	if TimeManager.weather_today in ["rain", "storm"]:
+	if TimeManager.get_today_festival() != "" and schedules.has("festival"):
+		sched_key = "festival"
+	elif TimeManager.weather_today in ["rain", "storm"]:
 		if TimeManager.weather_today == "storm" and schedules.has("storm"):
 			sched_key = "storm"
 		elif schedules.has("rain"):
@@ -74,39 +80,51 @@ func _on_minute_changed(_year: int, _season: String, _day: int, minute: int) -> 
 			sched_key = "rainy"
 	var sched: Array = schedules.get(sched_key, [])
 	for entry in sched:
-		if entry.get("minute", -1) == minute:
-			target_pos = Vector2(entry.get("x", 0) * 16, entry.get("y", 0) * 16)
+		if int(entry.get("minute", -1)) == minute:
+			target_pos = Vector2(float(entry.get("x", 0)) * 16.0, float(entry.get("y", 0)) * 16.0)
 			has_target = true
+
+func _spawn_heart_popup() -> void:
+	var tex_path: String = "res://assets/sprites/animals_and_decor.png"
+	if not is_inside_tree() or not ResourceLoader.exists(tex_path):
+		return
+	var heart := Sprite2D.new()
+	heart.texture = load(tex_path) as Texture2D
+	heart.region_enabled = true
+	heart.region_rect = Rect2(96, 0, 16, 16)
+	heart.position = Vector2(0, -24)
+	heart.z_index = 20
+	add_child(heart)
+	var tw: Tween = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(heart, "position", Vector2(0, -36), 0.75)
+	tw.tween_property(heart, "modulate:a", 0.0, 0.75)
+	tw.chain().tween_callback(heart.queue_free)
 
 func interact() -> void:
 	var npc_name: String = npc_def.get("name", npc_id)
 	var active: Dictionary = InventoryManager.get_active_item()
 	var item_id: String = active.get("item_id", "")
-	var is_giftable: bool = item_id != "" and not item_id.begins_with("tool_") and not item_id.begins_with("seed_") and not item_id.begins_with("craft_") and not item_id.begins_with("sprinkler")
-	if is_giftable:
+	var is_giftable: bool = item_id != "" and not item_id.begins_with("tool_") and not item_id.begins_with("seed_") and not item_id.begins_with("craft_") and not item_id.begins_with("deco_") and not item_id.begins_with("sprinkler")
+	if is_giftable and not FriendshipManager.has_gifted_today(npc_id):
 		if FriendshipManager.give_gift(npc_id, item_id, npc_def):
+			FriendshipManager.mark_gifted_today(npc_id)
 			InventoryManager.remove_item_at(InventoryManager.active_slot, 1)
-			AudioManager.play_sfx_named("quest_complete")
+			AudioManager.play_sfx_named("gift_love")
+			_spawn_heart_popup()
 			var hearts_after: int = FriendshipManager.get_hearts(npc_id)
 			var item_name: String = GameData.get_item(item_id).get("name", item_id)
-			var gifts: Dictionary = npc_def.get("gifts", {})
-			var reaction: String = "Terima kasih untuk %s-nya!" % item_name
-			if item_id in gifts.get("loved", []):
-				reaction = "Wah! %s adalah kesukaanku! Terima kasih banyak!" % item_name
-			elif item_id in gifts.get("liked", []):
-				reaction = "Wah, terima kasih untuk %s-nya!" % item_name
-			elif item_id in gifts.get("disliked", []):
-				reaction = "Hmm... aku kurang suka %s, tapi tetap kuhargai niatmu." % item_name
-			EventBus.dialog_requested.emit(npc_id, [
-				reaction,
-				"(%s — %d Hati)" % [npc_name, hearts_after]
-			])
-			return
-		else:
-			EventBus.dialog_requested.emit(npc_id, [
-				"Maaf, aku sudah menerima cukup banyak hadiah minggu ini!",
-				"(%s — %d Hati)" % [npc_name, FriendshipManager.get_hearts(npc_id)]
-			])
+			var tier: String = FriendshipManager.get_gift_tier(item_id, npc_def)
+			var reactions: Dictionary = npc_def.get("reactions", {})
+			var reaction_tpl: String = str(reactions.get(tier, "Terima kasih untuk %s-nya!"))
+			var reaction: String = reaction_tpl % item_name if "%s" in reaction_tpl else reaction_tpl
+			var lines: Array[String] = [reaction]
+			var milestone: Dictionary = FriendshipManager.check_and_grant_milestone(npc_id)
+			if not milestone.is_empty():
+				lines.append(str(milestone.get("reward_text", "")))
+				EventBus.toast_requested.emit(str(milestone.get("reward_text", "")))
+			lines.append("(%s — %d Hati)" % [npc_name, hearts_after])
+			EventBus.dialog_requested.emit(npc_id, lines)
 			return
 
 	FriendshipManager.talk_to_npc(npc_id)

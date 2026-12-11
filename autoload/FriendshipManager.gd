@@ -7,6 +7,8 @@ const MAX_GIFTS_PER_WEEK: int = 2
 # npc_id -> { points: int, talked_today: bool, gifts_this_week: int }
 var relations: Dictionary = {}
 var weekly_quests: Dictionary = {}
+var npc_gifted_today: Dictionary = {}
+var npc_milestones: Dictionary = {}
 
 func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
@@ -29,6 +31,40 @@ func add_points(npc_id: String, delta: int) -> void:
 	var rel := _ensure_npc(npc_id)
 	rel["points"] = clampi(rel["points"] + delta, 0, MAX_POINTS)
 
+func has_gifted_today(npc_id: String) -> bool:
+	return bool(npc_gifted_today.get(npc_id, false))
+
+func mark_gifted_today(npc_id: String) -> void:
+	npc_gifted_today[npc_id] = true
+
+func get_gift_tier(item_id: String, npc_def: Dictionary) -> String:
+	var gifts: Dictionary = npc_def.get("gifts", {})
+	if item_id in gifts.get("loved", []):
+		return "loved"
+	if item_id in gifts.get("liked", []):
+		return "liked"
+	if item_id in gifts.get("disliked", []):
+		return "disliked"
+	return "neutral"
+
+func check_and_grant_milestone(npc_id: String) -> Dictionary:
+	var hearts: int = get_hearts(npc_id)
+	var key2: String = "%s_2" % npc_id
+	if hearts >= 2 and not bool(npc_milestones.get(key2, false)):
+		npc_milestones[key2] = true
+		if npc_id == "npc_bima":
+			InventoryManager.add_item("item_hay", 3)
+			return { "hearts": 2, "reward_text": "Hadiah Persahabatan 2♥ dari Bima: +3 Jerami!" }
+		else:
+			InventoryManager.add_item("seed_strawberry", 2)
+			return { "hearts": 2, "reward_text": "Hadiah Persahabatan 2♥ dari Aria: +2 Benih Stroberi!" }
+	var key4: String = "%s_4" % npc_id
+	if hearts >= 4 and not bool(npc_milestones.get(key4, false)):
+		npc_milestones[key4] = true
+		InventoryManager.add_gold(150)
+		return { "hearts": 4, "reward_text": "Hadiah Persahabatan 4♥: +150g!" }
+	return {}
+
 func give_gift(npc_id: String, item_id: String, npc_def: Dictionary) -> bool:
 	var rel := _ensure_npc(npc_id)
 	var bday: Dictionary = npc_def.get("birthday", {})
@@ -37,14 +73,14 @@ func give_gift(npc_id: String, item_id: String, npc_def: Dictionary) -> bool:
 	if not is_bday and rel["gifts_this_week"] >= MAX_GIFTS_PER_WEEK:
 		return false
 
-	var gifts: Dictionary = npc_def.get("gifts", {})
-	var delta: int = 20 # neutral
-	if item_id in gifts.get("loved", []):
-		delta = 80
-	elif item_id in gifts.get("liked", []):
+	var tier: String = get_gift_tier(item_id, npc_def)
+	var delta: int = 10 # neutral
+	if tier == "loved":
 		delta = 45
-	elif item_id in gifts.get("disliked", []):
-		delta = -20
+	elif tier == "liked":
+		delta = 20
+	elif tier == "disliked":
+		delta = -10
 
 	if is_bday:
 		delta *= 8
@@ -55,6 +91,7 @@ func give_gift(npc_id: String, item_id: String, npc_def: Dictionary) -> bool:
 
 func _on_day_started(_year: int, _season: String, day: int, _weather: String) -> void:
 	var is_sunday: bool = (day % 7 == 0)
+	npc_gifted_today.clear()
 	for npc_id in relations.keys():
 		relations[npc_id]["talked_today"] = false
 		if is_sunday:
