@@ -33,6 +33,29 @@ const MILESTONES: Array[Dictionary] = [
 func rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	var orders_hdr := Label.new()
+	orders_hdr.text = "── Pesanan Harian ──"
+	orders_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	_list.add_child(orders_hdr)
+	for i in range(InventoryManager.daily_orders.size()):
+		var o: Dictionary = InventoryManager.daily_orders[i]
+		var iid: String = str(o.get("item_id", ""))
+		var req: int = int(o.get("required", 1))
+		var have: int = InventoryManager.count_item(iid)
+		var btn := Button.new()
+		if bool(o.get("completed", false)):
+			btn.text = "✓ %s (%s) [Selesai]" % [str(o.get("item_name", iid)), str(o.get("npc_id", "")).capitalize()]
+			btn.disabled = true
+		else:
+			btn.text = "Kirim %dx %s (%d/%d) → +%dg +❤️%s" % [req, str(o.get("item_name", iid)), mini(have, req), req, int(o.get("reward_gold", 0)), str(o.get("npc_id", "")).capitalize()]
+			btn.disabled = (have < req)
+			var idx: int = i
+			btn.pressed.connect(func():
+				if InventoryManager.fulfill_daily_order(idx):
+					rebuild()
+			)
+		_list.add_child(btn)
+
 	var total: int = GameData.items.size()
 	var found: int = InventoryManager.discovered_items.size()
 	var pct: int = int(floor((float(found) / maxf(1.0, float(total))) * 100.0))
@@ -64,6 +87,10 @@ func rebuild() -> void:
 	for item_id in GameData.items.keys():
 		var item_def: Dictionary = GameData.items[item_id]
 		var known: bool = InventoryManager.discovered_items.has(item_id)
+		var cnt: int = InventoryManager.get_almanac_count(item_id)
 		var lbl := Label.new()
-		lbl.text = ("[✓] %s" % item_def.get("name", item_id)) if known else "[ ] ???"
+		if known:
+			lbl.text = ("[✓] %s (%dx)" % [item_def.get("name", item_id), cnt]) if cnt > 0 else ("[✓] %s" % item_def.get("name", item_id))
+		else:
+			lbl.text = "[ ] ???"
 		_list.add_child(lbl)

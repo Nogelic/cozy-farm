@@ -136,6 +136,8 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 			"water_charge": InventoryManager.get_watering_can_charge(),
 			"inventory": InventoryManager.slots,
 			"discovered_items": InventoryManager.discovered_items,
+			"almanac": InventoryManager.almanac,
+			"daily_orders": InventoryManager.daily_orders,
 			"upgrades": upgrades_dict,
 			"active_buff": saved_buff
 		},
@@ -262,6 +264,16 @@ func load_game(slot_index: int = -1) -> Dictionary:
 		InventoryManager.water_charge = clampi(int(p.get("water_charge", max_water)), 0, max_water)
 	else:
 		InventoryManager.water_charge = max_water
+	var loaded_almanac: Variant = p.get("almanac", {})
+	InventoryManager.almanac = loaded_almanac.duplicate(true) if typeof(loaded_almanac) == TYPE_DICTIONARY else {}
+	var loaded_orders: Variant = p.get("daily_orders", [])
+	if typeof(loaded_orders) == TYPE_ARRAY and not (loaded_orders as Array).is_empty():
+		InventoryManager.daily_orders.clear()
+		for o in loaded_orders:
+			if typeof(o) == TYPE_DICTIONARY:
+				InventoryManager.daily_orders.append(o.duplicate(true))
+	else:
+		InventoryManager.generate_daily_orders()
 
 	var target_slots: int = 36 if bool(upg.get("bag_lv2", false)) else InventoryManager.MAX_SLOTS
 	if not bool(upg.get("bag_lv2", false)):

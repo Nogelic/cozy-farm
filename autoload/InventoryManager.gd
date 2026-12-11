@@ -14,6 +14,8 @@ var smart_auto_tool: bool = true
 var active_slot: int = 0
 var slots: Array[Dictionary] = [] # [{ "item_id": String, "qty": int }]
 var discovered_items: Dictionary = {}
+var almanac: Dictionary = {} # item_id -> total count harvested/caught/foraged
+var daily_orders: Array[Dictionary] = []
 
 func _ready() -> void:
 	slots.resize(MAX_SLOTS)
@@ -29,6 +31,8 @@ func _ready() -> void:
 	add_item("seed_parsnip", 15)
 	if EventBus.has_signal("day_started"):
 		EventBus.day_started.connect(_on_day_started)
+		EventBus.day_started.connect(func(_y, _s, _d, _w): generate_daily_orders())
+	generate_daily_orders()
 
 func _on_day_started(_year: int, _season: String, _day: int, _weather: String = "") -> void:
 	if has_meta("active_buff"):
@@ -223,3 +227,59 @@ func find_hotbar_slot(item_id: String) -> int:
 		if slots[i].get("item_id", "") == item_id:
 			return i
 	return -1
+
+func record_almanac(item_id: String, qty: int = 1) -> void:
+	if item_id == "" or qty <= 0:
+		return
+	almanac[item_id] = int(almanac.get(item_id, 0)) + qty
+	discovered_items[item_id] = true
+
+func get_almanac_count(item_id: String) -> int:
+	return int(almanac.get(item_id, 0))
+
+func generate_daily_orders(seed_val: int = -1) -> void:
+	var season: String = TimeManager.get_season() if is_instance_valid(TimeManager) else "spring"
+	var day_num: int = TimeManager.day if is_instance_valid(TimeManager) else 1
+	var s: int = seed_val if seed_val >= 0 else (day_num * 31 + TimeManager.season_index * 7)
+	var pool: Array[Dictionary] = [
+		{ "item_id": "crop_parsnip", "required": 3, "reward_gold": 135, "npc_id": "aria" },
+		{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "bima" },
+		{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "bima" },
+		{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "aria" },
+		{ "item_id": "crop_strawberry", "required": 2, "reward_gold": 210, "npc_id": "aria" },
+	]
+	if season == "summer":
+		pool[0] = { "item_id": "crop_melon", "required": 2, "reward_gold": 260, "npc_id": "aria" }
+	elif season == "fall":
+		pool[0] = { "item_id": "crop_pumpkin", "required": 2, "reward_gold": 280, "npc_id": "bima" }
+	daily_orders.clear()
+	for i in range(2):
+		var pick: Dictionary = pool[(s + i * 2) % pool.size()].duplicate()
+		var item_def := GameData.get_item(str(pick["item_id"]))
+		pick["id"] = "order_%d_%d" % [day_num, i]
+		pick["item_name"] = str(item_def.get("name", pick["item_id"]))
+		pick["reward_hearts"] = 1
+		pick["completed"] = false
+		daily_orders.append(pick)
+
+func fulfill_daily_order(order_index: int) -> bool:
+	if order_index < 0 or order_index >= daily_orders.size():
+		return false
+	var order: Dictionary = daily_orders[order_index]
+	if bool(order.get("completed", false)):
+		return false
+	var item_id: String = str(order.get("item_id", ""))
+	var req: int = int(order.get("required", 1))
+	if count_item(item_id) < req:
+		EventBus.toast_requested.emit("Butuh %dx %s!" % [req, str(order.get("item_name", item_id))])
+		return false
+	remove_item(item_id, req)
+	var gold_reward: int = int(order.get("reward_gold", 50))
+	add_gold(gold_reward)
+	var npc_id: String = str(order.get("npc_id", "aria"))
+	if is_instance_valid(FriendshipManager) and FriendshipManager.has_method("add_points"):
+		FriendshipManager.add_points(npc_id, 25)
+	order["completed"] = true
+	AudioManager.play_sfx_named("coin")
+	EventBus.toast_requested.emit("Pesanan selesai! +%dg & +❤️ %s" % [gold_reward, npc_id.capitalize()])
+	return true

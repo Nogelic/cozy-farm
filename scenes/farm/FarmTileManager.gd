@@ -57,7 +57,7 @@ func set_tiles_data(data: Dictionary) -> void:
 		if typeof(st) != TYPE_DICTIONARY:
 			tiles.erase(k)
 			continue
-		if not st.get("tilled", false) and str(st.get("crop_id", "")) == "" and not st.get("tree", false) and not st.get("sprinkler", false) and not st.get("scarecrow", false):
+		if not st.get("tilled", false) and str(st.get("crop_id", "")) == "" and not st.get("tree", false) and not st.get("sprinkler", false) and not st.get("scarecrow", false) and str(st.get("forage_id", "")) == "":
 			tiles.erase(k)
 	mark_dirty()
 
@@ -87,10 +87,11 @@ func _sync_tile_visuals() -> void:
 			var col_idx: int = (4 if state.get("watered", false) else 0) + (absi(cell.x + cell.y) % 4)
 			soil_layer.set_cell(cell, 0, Vector2i(col_idx, 3))
 		var crop_id: String = str(state.get("crop_id", ""))
+		var forage_id: String = str(state.get("forage_id", ""))
 		var is_tree: bool = bool(state.get("tree", false))
 		var is_sprinkler: bool = bool(state.get("sprinkler", false))
 		var is_scarecrow: bool = bool(state.get("scarecrow", false))
-		if crop_id != "" or is_tree or is_sprinkler or is_scarecrow:
+		if crop_id != "" or forage_id != "" or is_tree or is_sprinkler or is_scarecrow:
 			active_cells[cell] = true
 			var sp: Sprite2D = _prop_sprites.get(cell, null) as Sprite2D
 			if sp == null or not is_instance_valid(sp):
@@ -118,6 +119,12 @@ func _sync_tile_visuals() -> void:
 				sp.region_enabled = true
 				sp.region_rect = Rect2(16, 96, 16, 16)
 				sp.offset = Vector2(0, -2)
+			elif forage_id != "" and _crops_tex != null:
+				sp.texture = _crops_tex
+				sp.region_enabled = true
+				var fx_x: int = 0 if forage_id == "forage_berry" else (16 if forage_id == "forage_mushroom" else 32)
+				sp.region_rect = Rect2(fx_x, 112, 16, 16)
+				sp.offset = Vector2(0, -2)
 	for cell_key in _prop_sprites.keys():
 		if not active_cells.has(cell_key):
 			var old_sp: Sprite2D = _prop_sprites[cell_key] as Sprite2D
@@ -132,6 +139,24 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	_tile_revision += 1
 	var k := _key(grid_pos)
 	var state: Dictionary = tiles.get(k, {})
+
+	if str(state.get("forage_id", "")) != "":
+		var fid: String = str(state.get("forage_id", ""))
+		var fname: String = str(GameData.get_item(fid).get("name", fid))
+		if InventoryManager.add_item(fid, 1):
+			if InventoryManager.has_method("record_almanac"):
+				InventoryManager.record_almanac(fid, 1)
+			tiles.erase(k)
+			_ready_dirty = true
+			AudioManager.play_sfx_named("harvest")
+			_spawn_vfx(grid_pos, Color(0.50, 0.90, 0.45))
+			_spawn_floating_text(grid_pos, "+1 %s" % fname, Color(0.55, 1.0, 0.55))
+			EventBus.toast_requested.emit("Memetik %s!" % fname)
+			_sync_tile_visuals()
+			queue_redraw()
+		else:
+			EventBus.toast_requested.emit("Tas penuh!")
+		return
 
 	if item_id == "tool_hoe":
 		var offsets: Array[Vector2i] = [Vector2i.ZERO]
@@ -235,7 +260,13 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			var crop_id := _find_crop_by_seed(item_id)
 			if crop_id != "":
 				var crop_def := GameData.get_crop(crop_id)
-				if TimeManager.get_season() in crop_def.get("seasons", []):
+				var seasons: Array = crop_def.get("seasons", [])
+				if TimeManager.get_season() in seasons:
+					var total_days: int = int(crop_def.get("total_days", 4))
+					var remaining_days: int = TimeManager.DAYS_PER_SEASON - TimeManager.day + 1
+					var next_season: String = TimeManager.SEASONS[(TimeManager.season_index + 1) % TimeManager.SEASONS.size()]
+					if remaining_days < total_days and not (next_season in seasons):
+						EventBus.toast_requested.emit("Peringatan: sisa %d hari musim ini (< %d hari tumbuh)!" % [remaining_days, total_days])
 					if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
 						state["crop_id"] = crop_id
 						state["days_grown"] = 0
@@ -247,12 +278,20 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 					EventBus.toast_requested.emit("Benih tidak cocok musim ini!")
 		elif state.get("ready", false):
 			_harvest_tile(state, grid_pos)
+		elif state.get("crop_id", "") != "":
+			var info: String = get_tile_status_text(grid_pos)
+			if info != "":
+				EventBus.toast_requested.emit(info)
 	elif item_id == "craft_sprinkler":
 		_place_farm_object(grid_pos, k, state, "sprinkler", Color(0.45, 0.85, 0.95))
 	elif item_id == "craft_scarecrow":
 		_place_farm_object(grid_pos, k, state, "scarecrow", Color(0.95, 0.55, 0.20))
 	elif state.get("ready", false):
 		_harvest_tile(state, grid_pos)
+	elif state.get("crop_id", "") != "":
+		var info: String = get_tile_status_text(grid_pos)
+		if info != "":
+			EventBus.toast_requested.emit(info)
 	_sync_tile_visuals()
 	queue_redraw()
 
@@ -386,6 +425,10 @@ func get_tile_status_text(grid_pos: Vector2i) -> String:
 		return ""
 	if state.get("tree", false):
 		return "🌲 Pohon (Tebang dgn Kapak)"
+	if str(state.get("forage_id", "")) != "":
+		var fid: String = str(state.get("forage_id", ""))
+		var fname: String = str(GameData.get_item(fid).get("name", fid))
+		return "🌿 %s (Ambil gratis)" % fname
 	if state.get("withered", false):
 		return "🥀 Tanaman Layu (Bersihkan dgn Sabit)"
 	var crop_id: String = str(state.get("crop_id", ""))
@@ -425,6 +468,28 @@ func _spawn_trees(target_count: int) -> void:
 		var tk := "%d,%d" % [tx, ty]
 		if not tiles.has(tk):
 			tiles[tk] = { "tilled": false, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false, "tree": true }
+			existing += 1
+
+func spawn_daily_forageables(target_count: int = 4) -> void:
+	var existing: int = 0
+	for k in tiles.keys():
+		if str(tiles[k].get("forage_id", "")) != "":
+			existing += 1
+	var season: String = TimeManager.get_season()
+	var pool: Array = ["forage_berry", "forage_wildflower"] if season in ["spring", "summer"] else ["forage_mushroom", "forage_berry"]
+	if season == "winter":
+		pool = ["forage_mushroom"]
+	var attempts: int = 0
+	while existing < target_count and attempts < 50:
+		attempts += 1
+		var fx: int = randi_range(1, 18)
+		var fy: int = randi_range(1, 11)
+		if fx <= 2 and fy <= 2:
+			continue
+		var fk := "%d,%d" % [fx, fy]
+		if not tiles.has(fk):
+			var fid: String = pool[randi() % pool.size()]
+			tiles[fk] = { "tilled": false, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false, "forage_id": fid }
 			existing += 1
 
 func _bounce_prop_sprite(grid_pos: Vector2i) -> void:
@@ -505,6 +570,9 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 							tiles[nk]["watered"] = true
 	# Respawn trees slowly up to 6
 	_spawn_trees(6)
+	spawn_daily_forageables(randi_range(3, 6))
+	if is_raining:
+		EventBus.toast_requested.emit("Hujan pagi — semua tanaman tersiram otomatis!")
 	_ready_dirty = true
 	_tile_revision += 1
 	_sync_tile_visuals()
