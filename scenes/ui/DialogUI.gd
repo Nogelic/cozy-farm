@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+
 @onready var panel: PanelContainer = $Panel
 @onready var name_label: Label = $Panel/VBox/NameLabel
 @onready var text_label: Label = $Panel/VBox/TextLabel
@@ -10,6 +12,21 @@ var _index: int = 0
 func _ready() -> void:
 	panel.visible = false
 	EventBus.dialog_requested.connect(_on_dialog_requested)
+	_apply_safe_area()
+	if get_viewport() and not get_viewport().size_changed.is_connected(_apply_safe_area):
+		get_viewport().size_changed.connect(_apply_safe_area)
+
+func _apply_safe_area() -> void:
+	if panel == null:
+		return
+	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+	var left_m: float = float(m.get("left", 0.0))
+	var right_m: float = float(m.get("right", 0.0))
+	var bottom_m: float = float(m.get("bottom", 0.0))
+	panel.offset_left = 40.0 + left_m
+	panel.offset_right = -40.0 - right_m
+	panel.offset_bottom = -16.0 - bottom_m
+	panel.offset_top = -100.0 - bottom_m
 
 func _on_dialog_requested(npc_id: String, lines: Array) -> void:
 	if lines.is_empty():
@@ -59,6 +76,9 @@ func _find_hud() -> Node:
 			return sibling_hud
 		p = p.get_parent()
 	return null
+
+func close_dialog() -> void:
+	_close_dialog()
 
 func _close_dialog() -> void:
 	_index = _lines.size()

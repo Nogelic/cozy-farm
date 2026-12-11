@@ -25,13 +25,17 @@ static func get_context_action_label(main: Node2D) -> String:
 		var state: Dictionary = ft.tiles.get(k, {}) if ft.get("tiles") != null else {}
 		var active_id: String = str(InventoryManager.get_active_item().get("item_id", ""))
 		if active_id == "tool_hoe":
-			var hoe_offsets: Array[Vector2i] = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)] if InventoryManager.get_meta("hoe_lv2", false) else [Vector2i.ZERO]
+			var hoe_offsets: Array[Vector2i] = [Vector2i.ZERO]
+			if InventoryManager.get_meta("hoe_lv2", false):
+				hoe_offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
 			for off in hoe_offsets:
 				var ok_k: String = "%d,%d" % [gpos.x + off.x, gpos.y + off.y]
 				if ft.tiles.get(ok_k, {}).is_empty():
 					return "Cangkul"
 		if active_id == "tool_watering_can":
-			var w_offsets: Array[Vector2i] = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)] if InventoryManager.get_meta("watering_lv2", false) else [Vector2i.ZERO]
+			var w_offsets: Array[Vector2i] = [Vector2i.ZERO]
+			if InventoryManager.get_meta("watering_lv2", false):
+				w_offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
 			for off in w_offsets:
 				var wk: String = "%d,%d" % [gpos.x + off.x, gpos.y + off.y]
 				var wst: Dictionary = ft.tiles.get(wk, {})
@@ -91,11 +95,96 @@ static func handle_action_pressed(main: Node2D) -> void:
 		return
 
 	var grid_pos: Vector2i = main.player.get_target_grid_pos()
+	interact_grid_pos(main, grid_pos)
+
+static func interact_grid_pos(main: Node2D, grid_pos: Vector2i) -> void:
+	if TimeManager.is_paused or main == null or main.player == null:
+		return
+	var tile_center := Vector2(float(grid_pos.x) * 16.0 + 8.0, float(grid_pos.y) * 16.0 + 8.0)
+	if main.player.global_position.distance_to(tile_center) > 1.0 and "facing_dir" in main.player:
+		main.player.facing_dir = (tile_center - main.player.global_position).normalized()
+	var active_item: Dictionary = InventoryManager.get_active_item()
+	var item_id: String = active_item.get("item_id", "")
 	if main.player.has_method("play_action_bump"):
 		main.player.play_action_bump()
 	InventoryManager.set_meta("daily_action_done", true)
 	EventBus.tile_interacted.emit(grid_pos, item_id)
-	main.farm_tiles.queue_redraw()
+	if main.get("farm_tiles") != null:
+		if main.farm_tiles.has_method("set_target_grid_pos"):
+			main.farm_tiles.set_target_grid_pos(grid_pos)
+		main.farm_tiles.queue_redraw()
+
+static func _find_tapped_landmark(main: Node2D, world_pos: Vector2) -> Node2D:
+	var candidates: Array = [
+		main.get("bed"),
+		main.get("npc_aria"),
+		main.get("npc_bima"),
+		main.get("shop_counter"),
+		main.get("pond_spot"),
+		main.get("coop_spot"),
+		main.get("mine_spot"),
+		main.get("shipping_bin")
+	]
+	var best: Node2D = null
+	var best_dist: float = 20.0
+	for c in candidates:
+		if c is Node2D:
+			var n := c as Node2D
+			var d: float = world_pos.distance_to(n.global_position)
+			if d <= best_dist:
+				best_dist = d
+				best = n
+	return best
+
+static func handle_tile_tap(main: Node2D, world_pos: Vector2) -> String:
+	if TimeManager.is_paused or main == null or main.player == null:
+		return "ignored"
+	var landmark: Node2D = _find_tapped_landmark(main, world_pos)
+	if landmark != null:
+		var p_dist: float = main.player.global_position.distance_to(landmark.global_position)
+		if p_dist <= INTERACT_RANGE:
+			if "facing_dir" in main.player and p_dist > 1.0:
+				main.player.facing_dir = (landmark.global_position - main.player.global_position).normalized()
+			if main.player.has_method("cancel_tap_move"):
+				main.player.cancel_tap_move()
+			handle_action_pressed(main)
+		elif main.player.has_method("move_to_world"):
+			main.player.move_to_world(
+				landmark.global_position,
+				INTERACT_RANGE * 0.75,
+				landmark.global_position,
+				func(): handle_action_pressed(main)
+			)
+		return "landmark"
+
+	var grid_pos := Vector2i(floori(world_pos.x / 16.0), floori(world_pos.y / 16.0))
+	var tile_center := Vector2(float(grid_pos.x) * 16.0 + 8.0, float(grid_pos.y) * 16.0 + 8.0)
+	var ft: Variant = main.get("farm_tiles")
+	var k := "%d,%d" % [grid_pos.x, grid_pos.y]
+	var state: Dictionary = ft.tiles.get(k, {}) if (ft != null and ft.get("tiles") != null) else {}
+	var active_id: String = str(InventoryManager.get_active_item().get("item_id", ""))
+	var dist: float = main.player.global_position.distance_to(tile_center)
+	var can_interact_empty: bool = active_id in ["tool_hoe", "craft_sprinkler", "craft_scarecrow"] and dist <= INTERACT_RANGE
+
+	if not state.is_empty() or can_interact_empty:
+		if ft != null and ft.has_method("set_target_grid_pos"):
+			ft.set_target_grid_pos(grid_pos)
+		if dist <= INTERACT_RANGE:
+			if main.player.has_method("cancel_tap_move"):
+				main.player.cancel_tap_move()
+			interact_grid_pos(main, grid_pos)
+		elif main.player.has_method("move_to_world"):
+			main.player.move_to_world(
+				tile_center,
+				20.0,
+				tile_center,
+				func(): interact_grid_pos(main, grid_pos)
+			)
+		return "tile_interact"
+
+	if main.player.has_method("move_to_world"):
+		main.player.move_to_world(world_pos, 4.0)
+	return "walk"
 
 static func _ship_active_item_to_bin(item_id: String) -> void:
 	if item_id != "" and not item_id.begins_with("tool_"):

@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+
 @onready var top_bar: Control = $TopBar
 @onready var date_label: Label = $TopBar/DateLabel
 @onready var time_label: Label = $TopBar/TimeLabel
@@ -39,6 +41,9 @@ var _tile_info_label: Label
 var _harvest_all_btn: Button
 var _daily_btn: Button
 var _last_ready_count: int = -1
+var _pause_panel: PanelContainer
+var _onboarding_banner: PanelContainer
+var _safe_margins: Dictionary = { "left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0 }
 
 func _ready() -> void:
 	_apply_style()
@@ -57,6 +62,9 @@ func _ready() -> void:
 	_on_stamina_changed(InventoryManager.stamina, InventoryManager.max_stamina)
 	_update_mana_bar()
 	_update_buff_badge()
+	_apply_safe_area()
+	if get_viewport() and not get_viewport().size_changed.is_connected(_apply_safe_area):
+		get_viewport().size_changed.connect(_apply_safe_area)
 
 func _process(_delta: float) -> void:
 	_update_buff_badge()
@@ -156,10 +164,12 @@ func _setup_hud_extras() -> void:
 	_setup_elevator_panel()
 	_setup_shipping_bin_panel()
 	_setup_sleep_recap_ui()
+	_setup_pause_panel()
 	_setup_minimap()
 
 	_quest_label = Label.new()
 	_quest_label.position = Vector2(10, 40)
+	_quest_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quest_label.add_theme_font_size_override("font_size", 11)
 	_quest_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
 	add_child(_quest_label)
@@ -167,11 +177,13 @@ func _setup_hud_extras() -> void:
 	_stamina_bar = ProgressBar.new()
 	_stamina_bar.position = Vector2(10, 58)
 	_stamina_bar.custom_minimum_size = Vector2(120, 14)
+	_stamina_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stamina_bar.show_percentage = false
 	add_child(_stamina_bar)
 
 	_stamina_label = Label.new()
 	_stamina_label.position = Vector2(136, 57)
+	_stamina_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stamina_label.add_theme_font_size_override("font_size", 10)
 	_stamina_label.add_theme_color_override("font_color", Color(0.75, 0.98, 0.72))
 	add_child(_stamina_label)
@@ -179,12 +191,14 @@ func _setup_hud_extras() -> void:
 	_mana_bar = ProgressBar.new()
 	_mana_bar.position = Vector2(10, 76)
 	_mana_bar.custom_minimum_size = Vector2(120, 12)
+	_mana_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mana_bar.show_percentage = false
 	_mana_bar.modulate = Color(0.45, 0.75, 1.0)
 	add_child(_mana_bar)
 
 	_mana_label = Label.new()
 	_mana_label.position = Vector2(136, 74)
+	_mana_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mana_label.add_theme_font_size_override("font_size", 10)
 	_mana_label.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
 	add_child(_mana_label)
@@ -192,6 +206,7 @@ func _setup_hud_extras() -> void:
 	_buff_label = Label.new()
 	_buff_label.name = "BuffBadge"
 	_buff_label.position = Vector2(206, 58)
+	_buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buff_label.add_theme_font_size_override("font_size", 10)
 	_buff_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.55))
 	var buff_sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -257,6 +272,7 @@ func _setup_hud_extras() -> void:
 
 	_tile_info_label = Label.new()
 	_tile_info_label.position = Vector2(215, 40)
+	_tile_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tile_info_label.add_theme_font_size_override("font_size", 10)
 	_tile_info_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.82))
 	add_child(_tile_info_label)
@@ -379,7 +395,7 @@ func refresh_quest_toast() -> void:
 	_sync_daily_btn()
 	_update_buff_badge()
 
-func _sync_pause_state() -> void:
+func _get_scene_containers() -> Array[Node]:
 	var containers: Array[Node] = []
 	if is_inside_tree():
 		var tree: SceneTree = get_tree()
@@ -388,48 +404,81 @@ func _sync_pause_state() -> void:
 	var parent_node: Node = get_parent()
 	if parent_node and not (parent_node in containers):
 		containers.append(parent_node)
-	var dialog_open: bool = false
-	var shop_open: bool = false
-	var fish_open: bool = false
-	for container in containers:
-		var dlg: Control = container.get_node_or_null("DialogUI/Panel") as Control
-		if dlg != null and dlg.visible:
-			dialog_open = true
-		var shp_node: Node = container.get_node_or_null("ShopUI")
-		if shp_node:
-			var shp_panel: Control = shp_node.get_node_or_null("Panel") as Control
-			if shp_panel != null and shp_panel.visible:
-				shop_open = true
-		if not shop_open:
-			for ch in container.get_children():
-				if ch.has_method("close_shop"):
-					var ch_panel: Variant = ch.get("panel")
-					if ch_panel is Control and (ch_panel as Control).visible:
-						shop_open = true
-						break
+	return containers
+
+func _find_main_scene() -> Node:
+	for c in _get_scene_containers():
+		if c.get_node_or_null("Player") != null or c.get_node_or_null("FarmTileManager") != null:
+			return c
+	return null
+
+func _find_dialog_ui() -> Node:
+	for container in _get_scene_containers():
+		var dlg: Node = container.get_node_or_null("DialogUI")
+		if dlg:
+			return dlg
+	return null
+
+func _find_shop_ui() -> Node:
+	for container in _get_scene_containers():
+		var shp: Node = container.get_node_or_null("ShopUI")
+		if shp:
+			return shp
+		for ch in container.get_children():
+			if ch.has_method("close_shop"):
+				return ch
+	return null
+
+func _find_fishing_logic() -> Node:
+	for container in _get_scene_containers():
 		var fsh_node: Node = container.get_node_or_null("FishingMinigame")
 		if fsh_node:
 			var fsh_logic: Node = fsh_node.get_node_or_null("Logic")
-			if fsh_logic != null:
-				var fsh_ui: Variant = fsh_logic.get("_ui_root")
-				if fsh_logic.get("is_active") == true or (fsh_ui is Control and (fsh_ui as Control).visible):
-					fish_open = true
-			else:
-				var direct_ui: Variant = fsh_node.get("_ui_root")
-				if fsh_node.get("is_active") == true or (direct_ui is Control and (direct_ui as Control).visible):
-					fish_open = true
-		if not fish_open:
-			for ch in container.get_children():
-				if ch.get("is_active") == true:
-					fish_open = true
-					break
-	var hud_panel_open: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible)
-	TimeManager.is_paused = dialog_open or shop_open or fish_open or hud_panel_open
+			return fsh_logic if fsh_logic != null else fsh_node
+		for ch in container.get_children():
+			if ch.get("is_active") == true:
+				return ch
+	return null
+
+func is_modal_open() -> bool:
+	var dlg: Node = _find_dialog_ui()
+	if dlg:
+		var dlg_panel: Control = dlg.get_node_or_null("Panel") as Control
+		if dlg_panel != null and dlg_panel.visible:
+			return true
+	var shp: Node = _find_shop_ui()
+	if shp:
+		var shp_panel: Control = shp.get_node_or_null("Panel") as Control
+		if shp_panel == null:
+			var pv: Variant = shp.get("panel")
+			if pv is Control:
+				shp_panel = pv as Control
+		if shp_panel != null and shp_panel.visible:
+			return true
+	var fsh: Node = _find_fishing_logic()
+	if fsh:
+		var fsh_ui: Variant = fsh.get("_ui_root")
+		if fsh.get("is_active") == true or (fsh_ui is Control and (fsh_ui as Control).visible):
+			return true
+	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible)
+
+func get_interactive_controls() -> Array[Control]:
+	var ctrls: Array[Control] = []
+	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _recap_panel, _shipping_panel, _pause_panel]:
+		if c is Control:
+			ctrls.append(c as Control)
+	return ctrls
+
+func _sync_pause_state() -> void:
+	TimeManager.is_paused = is_modal_open()
 
 func _close_all_panels() -> void:
-	_bag_panel.visible = false
-	_craft_panel.visible = false
-	_catalog_panel.visible = false
+	if _bag_panel:
+		_bag_panel.visible = false
+	if _craft_panel:
+		_craft_panel.visible = false
+	if _catalog_panel:
+		_catalog_panel.visible = false
 	if _tree_panel:
 		_tree_panel.visible = false
 	if _save_panel:
@@ -438,6 +487,70 @@ func _close_all_panels() -> void:
 		_elevator_panel.visible = false
 	if _shipping_panel:
 		_shipping_panel.visible = false
+	if _pause_panel:
+		_pause_panel.visible = false
+
+func handle_back_request() -> bool:
+	var fsh: Node = _find_fishing_logic()
+	if fsh and fsh.get("is_active") == true:
+		if fsh.has_method("cancel_minigame"):
+			fsh.cancel_minigame()
+		elif fsh.has_method("_finish"):
+			fsh.call("_finish", false)
+		return true
+
+	var dlg: Node = _find_dialog_ui()
+	if dlg:
+		var dlg_panel: Control = dlg.get_node_or_null("Panel") as Control
+		if dlg_panel != null and dlg_panel.visible:
+			if dlg.has_method("close_dialog"):
+				dlg.close_dialog()
+			elif dlg.has_method("_close_dialog"):
+				dlg.call("_close_dialog")
+			else:
+				dlg_panel.visible = false
+				_sync_pause_state()
+			return true
+
+	var shp: Node = _find_shop_ui()
+	if shp:
+		var shp_panel: Control = shp.get_node_or_null("Panel") as Control
+		if shp_panel == null:
+			var pv: Variant = shp.get("panel")
+			if pv is Control:
+				shp_panel = pv as Control
+		if shp_panel != null and shp_panel.visible:
+			if shp.has_method("close_shop"):
+				shp.close_shop()
+			else:
+				shp_panel.visible = false
+				_sync_pause_state()
+			return true
+
+	if _recap_panel != null and _recap_panel.visible:
+		_recap_panel.visible = false
+		_recap_panel.closed.emit()
+		_sync_pause_state()
+		return true
+
+	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_shipping_panel != null and _shipping_panel.visible)
+	if has_hud_modal:
+		_close_all_panels()
+		_sync_pause_state()
+		return true
+
+	if _pause_panel != null:
+		_pause_panel.visible = not _pause_panel.visible
+		_sync_pause_state()
+		return true
+	return false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel", false):
+		if handle_back_request():
+			var vp: Viewport = get_viewport()
+			if vp:
+				vp.set_input_as_handled()
 
 func _toggle_bag() -> void:
 	AudioManager.play_sfx_named("ui_click")
@@ -587,10 +700,126 @@ func _show_calendar() -> void:
 		lines.append("Festival musim %s: %s" % [season.capitalize(), ", ".join(fests)])
 	EventBus.dialog_requested.emit("Kalender & Cuaca", lines)
 
+func _save_active_game() -> bool:
+	var main_node := _find_main_scene()
+	if main_node and main_node.has_method("_get_save_extra") and main_node.get("farm_tiles") and main_node.get("shipping_bin"):
+		return SaveManager.save_game(main_node.farm_tiles.tiles, main_node.shipping_bin.queued_items, main_node._get_save_extra())
+	return SaveManager.save_game()
+
+func _setup_pause_panel() -> void:
+	_pause_panel = PanelContainer.new()
+	_pause_panel.name = "PausePanel"
+	_pause_panel.visible = false
+	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_pause_panel.custom_minimum_size = Vector2(240, 165)
+	_pause_panel.offset_left = -120.0
+	_pause_panel.offset_top = -82.5
+	_pause_panel.offset_right = 120.0
+	_pause_panel.offset_bottom = 82.5
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.14, 0.11, 0.08, 0.96)
+	sb.border_color = Color(0.85, 0.68, 0.40, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(10)
+	_pause_panel.add_theme_stylebox_override("panel", sb)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	var title := Label.new()
+	title.text = "Game Dijeda"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 13)
+	vbox.add_child(title)
+
+	var resume_btn := Button.new()
+	resume_btn.name = "ResumeButton"
+	resume_btn.text = "Lanjutkan"
+	resume_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_pause_panel.visible = false
+		_sync_pause_state()
+	)
+	vbox.add_child(resume_btn)
+
+	var save_now_btn := Button.new()
+	save_now_btn.name = "SaveNowButton"
+	save_now_btn.text = "Simpan Game"
+	save_now_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_save_active_game()
+		EventBus.toast_requested.emit("Game tersimpan!")
+	)
+	vbox.add_child(save_now_btn)
+
+	var quit_btn := Button.new()
+	quit_btn.name = "QuitButton"
+	quit_btn.text = "Keluar Game"
+	quit_btn.pressed.connect(func():
+		_save_active_game()
+		if is_inside_tree() and get_tree():
+			get_tree().quit()
+	)
+	vbox.add_child(quit_btn)
+
+	_pause_panel.add_child(vbox)
+	add_child(_pause_panel)
+
+func _apply_safe_area() -> void:
+	if not is_inside_tree() or get_viewport() == null:
+		return
+	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+	apply_safe_area_margins(m, get_viewport().get_visible_rect().size)
+
+func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
+	_safe_margins = m
+	var left_m: float = float(m.get("left", 0.0))
+	var top_m: float = float(m.get("top", 0.0))
+	var right_m: float = float(m.get("right", 0.0))
+	var bottom_m: float = float(m.get("bottom", 0.0))
+	if top_bar:
+		top_bar.offset_left = 14.0 + left_m
+		top_bar.offset_top = 6.0 + top_m
+		top_bar.offset_right = -14.0 - right_m
+		top_bar.offset_bottom = 30.0 + top_m
+	if _quest_label:
+		_quest_label.position = Vector2(10.0 + left_m, 40.0 + top_m)
+	if _stamina_bar:
+		_stamina_bar.position = Vector2(10.0 + left_m, 58.0 + top_m)
+	if _stamina_label:
+		_stamina_label.position = Vector2(136.0 + left_m, 57.0 + top_m)
+	if _mana_bar:
+		_mana_bar.position = Vector2(10.0 + left_m, 76.0 + top_m)
+	if _mana_label:
+		_mana_label.position = Vector2(136.0 + left_m, 74.0 + top_m)
+	if _buff_label:
+		_buff_label.position = Vector2(206.0 + left_m, 58.0 + top_m)
+	if _chant_bar:
+		_chant_bar.position = Vector2(10.0 + left_m, 93.0 + top_m)
+	if _tile_info_label:
+		_tile_info_label.position = Vector2(215.0 + left_m, 40.0 + top_m)
+	var right_edge: float = maxf(320.0, vp_size.x - right_m)
+	if _minimap_panel:
+		_minimap_panel.position = Vector2(right_edge - 80.0, 44.0 + top_m)
+	if _harvest_all_btn:
+		_harvest_all_btn.position = Vector2(right_edge - 94.0, 104.0 + top_m)
+	if _daily_btn:
+		_daily_btn.position = Vector2(right_edge - 94.0, 134.0 + top_m)
+	if _onboarding_banner and is_instance_valid(_onboarding_banner):
+		_onboarding_banner.offset_left = 100.0 + left_m
+		_onboarding_banner.offset_right = -100.0 - right_m
+		_onboarding_banner.offset_top = -74.0 - bottom_m
+		_onboarding_banner.offset_bottom = -48.0 - bottom_m
+	if _quest_toast and _quest_toast.get("_toast_label") != null:
+		var tl: Label = _quest_toast.get("_toast_label") as Label
+		if tl:
+			tl.position = Vector2(maxf(140.0 + left_m, vp_size.x * 0.5 - 140.0), 82.0 + top_m)
+
 func _setup_onboarding_banner() -> void:
 	if TimeManager.day != 1 or TimeManager.year != 1 or TimeManager.get_season() != "spring":
 		return
 	var banner := PanelContainer.new()
+	_onboarding_banner = banner
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	banner.offset_left = 100.0

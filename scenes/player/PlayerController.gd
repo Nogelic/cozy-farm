@@ -5,6 +5,13 @@ extends CharacterBody2D
 var facing_dir: Vector2 = Vector2.DOWN
 var joystick_vector: Vector2 = Vector2.ZERO
 var _walk_time: float = 0.0
+var _tap_target_world: Vector2 = Vector2.ZERO
+var _has_tap_target: bool = false
+var _tap_stop_distance: float = 4.0
+var _tap_face_world: Vector2 = Vector2.INF
+var _tap_callback: Callable = Callable()
+var _tap_stuck_timer: float = 0.0
+var _tap_last_pos: Vector2 = Vector2.ZERO
 
 @onready var sprite: ColorRect = $PlaceholderSprite
 
@@ -21,9 +28,39 @@ func _physics_process(delta: float) -> void:
 		input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 
 	if input_dir.length() > 0.15:
+		cancel_tap_move()
+	elif _has_tap_target:
+		var to_target: Vector2 = _tap_target_world - global_position
+		var dist: float = to_target.length()
+		if dist <= _tap_stop_distance:
+			_finish_tap_move()
+			return
+		if global_position.distance_squared_to(_tap_last_pos) < 0.25:
+			_tap_stuck_timer += delta
+			if _tap_stuck_timer >= 0.45:
+				cancel_tap_move()
+				velocity = Vector2.ZERO
+				_walk_time = 0.0
+				if sprite:
+					sprite.position.y = -12.0
+					sprite.scale = Vector2.ONE
+				return
+		else:
+			_tap_last_pos = global_position
+			_tap_stuck_timer = 0.0
+		input_dir = to_target / dist
+
+	if input_dir.length() > 0.15:
 		var speed_mult: float = 1.25 if InventoryManager.get_meta("active_buff", {}).get("type", "") == "speed" else 1.0
-		velocity = input_dir.normalized() * move_speed * speed_mult
-		facing_dir = input_dir.normalized()
+		var max_speed: float = move_speed * speed_mult
+		var dir_norm: Vector2 = input_dir.normalized()
+		if _has_tap_target and delta > 0.0:
+			var remaining: float = maxf(0.0, (_tap_target_world - global_position).length() - _tap_stop_distance * 0.5)
+			var needed_speed: float = remaining / delta
+			velocity = dir_norm * minf(max_speed, maxf(24.0, needed_speed))
+		else:
+			velocity = dir_norm * max_speed
+		facing_dir = dir_norm
 		_walk_time += delta * 12.0
 		if sprite:
 			sprite.position.y = -12.0 - abs(sin(_walk_time)) * 2.5
@@ -36,8 +73,44 @@ func _physics_process(delta: float) -> void:
 			sprite.scale = Vector2.ONE
 
 	move_and_slide()
+	if _has_tap_target and global_position.distance_to(_tap_target_world) <= _tap_stop_distance:
+		_finish_tap_move()
+
+func move_to_world(target_world: Vector2, stop_distance: float = 4.0, face_world: Vector2 = Vector2.INF, on_arrived: Callable = Callable()) -> void:
+	_tap_target_world = target_world
+	_tap_stop_distance = maxf(2.0, stop_distance)
+	_tap_face_world = face_world
+	_tap_callback = on_arrived
+	_has_tap_target = true
+	_tap_stuck_timer = 0.0
+	_tap_last_pos = global_position
+
+func cancel_tap_move() -> void:
+	_has_tap_target = false
+	_tap_callback = Callable()
+	_tap_face_world = Vector2.INF
+	_tap_stuck_timer = 0.0
+
+func is_tap_moving() -> bool:
+	return _has_tap_target
+
+func _finish_tap_move() -> void:
+	var cb: Callable = _tap_callback
+	var fw: Vector2 = _tap_face_world
+	cancel_tap_move()
+	if fw != Vector2.INF and (fw - global_position).length() > 1.0:
+		facing_dir = (fw - global_position).normalized()
+	velocity = Vector2.ZERO
+	_walk_time = 0.0
+	if sprite:
+		sprite.position.y = -12.0
+		sprite.scale = Vector2.ONE
+	if cb.is_valid():
+		cb.call()
 
 func set_joystick_input(vec: Vector2) -> void:
+	if vec.length() > 0.15:
+		cancel_tap_move()
 	joystick_vector = vec
 
 func play_action_bump() -> void:

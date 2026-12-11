@@ -33,7 +33,10 @@ func _build_ui() -> void:
 	_ui_root = Control.new()
 	_ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui_root.visible = false
-	host.add_child(_ui_root)
+	if host == self:
+		host.add_child(_ui_root)
+	else:
+		host.add_child.call_deferred(_ui_root)
 
 	var panel := Panel.new()
 	panel.size = Vector2(150, 270)
@@ -197,6 +200,20 @@ func _find_hud() -> Node:
 			return sibling_hud
 		p = p.get_parent()
 	return null
+
+func cancel_minigame() -> void:
+	if not is_active:
+		return
+	is_active = false
+	_is_holding = false
+	if _ui_root:
+		_ui_root.visible = false
+	var hud: Node = _find_hud()
+	if hud and hud.has_method("_sync_pause_state"):
+		hud._sync_pause_state()
+	else:
+		TimeManager.is_paused = false
+	EventBus.toast_requested.emit("Memancing dibatalkan.")
 
 func _finish(won: bool) -> void:
 	is_active = false

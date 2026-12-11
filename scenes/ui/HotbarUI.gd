@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+
 @onready var container: HBoxContainer = $HotbarContainer
 
 var _buttons: Array[Button] = []
@@ -33,6 +35,22 @@ func _ready() -> void:
 	EventBus.inventory_updated.connect(_refresh)
 	EventBus.active_hotbar_changed.connect(func(_idx): _refresh())
 	_refresh()
+	_apply_safe_area()
+	if get_viewport() and not get_viewport().size_changed.is_connected(_apply_safe_area):
+		get_viewport().size_changed.connect(_apply_safe_area)
+
+func _apply_safe_area() -> void:
+	if not is_inside_tree() or get_viewport() == null:
+		return
+	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+	apply_safe_area_margins(m)
+
+func apply_safe_area_margins(m: Dictionary) -> void:
+	if container == null:
+		return
+	var bottom_m: float = float(m.get("bottom", 0.0))
+	container.offset_top = -44.0 - bottom_m
+	container.offset_bottom = -6.0 - bottom_m
 
 func _unhandled_input(event: InputEvent) -> void:
 	if TimeManager.is_paused:

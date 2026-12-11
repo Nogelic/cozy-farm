@@ -31,6 +31,9 @@ var _last_ctx_pos: Vector2 = Vector2(999999, 999999)
 @onready var hud: CanvasLayer = get_node_or_null("HUD")
 
 func _ready() -> void:
+	if is_inside_tree() and get_tree():
+		get_tree().set_quit_on_go_back(false)
+		get_tree().set_auto_accept_quit(false)
 	EventBus.action_button_pressed.connect(_on_action_pressed)
 	EventBus.day_started.connect(_on_day_started)
 	EventBus.stamina_changed.connect(_on_stamina_changed)
@@ -132,13 +135,22 @@ func _get_save_extra() -> Dictionary:
 	return extra
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if hud and hud.has_method("handle_back_request"):
+			hud.handle_back_request()
+		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
+		if farm_tiles and shipping_bin:
+			SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
+		TimeManager.is_paused = true
+		if touch_controls and touch_controls.has_method("cancel_active_inputs"):
+			touch_controls.cancel_active_inputs()
 		if what == NOTIFICATION_APPLICATION_PAUSED:
 			EventBus.toast_requested.emit("Auto-save tersimpan")
-		elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-			TimeManager.is_paused = true
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+			if is_inside_tree() and get_tree() and get_tree().current_scene == self:
+				get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
 		if hud and hud.has_method("_sync_pause_state"):
 			hud._sync_pause_state()
 		else:
