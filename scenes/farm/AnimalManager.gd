@@ -17,6 +17,13 @@ func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
 	call_deferred("sync_entities")
 
+func reset_state() -> void:
+	animals.clear()
+	trough_hay = 0
+	pasture_open = true
+	golden_chance_override = -1.0
+	sync_entities()
+
 func get_max_animals() -> int:
 	return 8 if InventoryManager.get_meta("coop_lv2", false) else 6
 

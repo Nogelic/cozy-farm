@@ -79,6 +79,16 @@ func set_target_grid_pos(pos: Vector2i) -> void:
 		target_grid_pos = pos
 		queue_redraw()
 
+func reset_state(spawn_default_trees: bool = true) -> void:
+	tiles.clear()
+	decorations.clear()
+	target_grid_pos = Vector2i.ZERO
+	_cached_ready_count = 0
+	_ready_dirty = true
+	if spawn_default_trees:
+		_spawn_trees(6)
+	mark_dirty()
+
 func _draw() -> void:
 	FarmTileRenderer.draw_cursor_overlay(self, tiles, target_grid_pos, TILE_SIZE)
 
@@ -312,6 +322,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			_spawn_vfx(grid_pos, Color(0.50, 0.90, 0.45))
 			_spawn_floating_text(grid_pos, "+1 %s" % fname, Color(0.55, 1.0, 0.55))
 			EventBus.toast_requested.emit("Memetik %s!" % fname)
+			EventBus.tutorial_action.emit("foraged")
 			_sync_tile_visuals()
 			queue_redraw()
 		else:
@@ -343,6 +354,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				_spawn_vfx(p, Color(0.55, 0.35, 0.18))
 		_ready_dirty = true
 		AudioManager.play_sfx_named("till")
+		EventBus.tutorial_action.emit("tilled")
 	elif item_id == "tool_watering_can":
 		var offsets: Array[Vector2i] = [Vector2i.ZERO]
 		if InventoryManager.get_meta("watering_lv2", false):
@@ -364,14 +376,19 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 				return
 			InventoryManager.use_water_charge(1)
+			var watered_planted: bool = false
 			for off in offsets:
 				var p: Vector2i = grid_pos + off
 				var pk: String = _key(p)
 				if tiles.has(pk) and tiles[pk].get("tilled", false) and not tiles[pk].get("watered", false):
 					tiles[pk]["watered"] = true
+					if str(tiles[pk].get("crop_id", "")) != "":
+						watered_planted = true
 					_spawn_vfx(p, Color(0.35, 0.72, 0.98))
 					_bounce_prop_sprite(p)
 			AudioManager.play_sfx_named("water")
+			if watered_planted:
+				EventBus.tutorial_action.emit("watered")
 		elif state.get("ready", false):
 			_harvest_tile(state, grid_pos)
 	elif item_id == "tool_axe":
@@ -441,6 +458,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 						_ready_dirty = true
 						AudioManager.play_sfx_named("plant")
 						_spawn_vfx(grid_pos, Color(0.40, 0.85, 0.40))
+						EventBus.tutorial_action.emit("planted")
 				else:
 					EventBus.toast_requested.emit("Benih tidak cocok musim ini!")
 		elif state.get("ready", false):

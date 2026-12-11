@@ -40,6 +40,38 @@ func _on_day_started(_year: int, _season: String, _day: int, _weather: String = 
 	if has_meta("active_buff"):
 		remove_meta("active_buff")
 
+func reset_state() -> void:
+	gold = 500
+	max_stamina = 270
+	stamina = 270
+	max_mana = 100
+	mana = 100
+	water_charge = BASE_WATER_CAPACITY
+	active_slot = 0
+	slots.resize(MAX_SLOTS)
+	for i in range(MAX_SLOTS):
+		slots[i] = {}
+	discovered_items.clear()
+	almanac.clear()
+	festival_trophies.clear()
+	festival_entered_season = ""
+	if is_instance_valid(SaveManager) and SaveManager.has_method("_reset_player_meta_for_load"):
+		SaveManager._reset_player_meta_for_load()
+	add_item("tool_hoe", 1)
+	add_item("tool_watering_can", 1)
+	add_item("tool_scythe", 1)
+	add_item("tool_axe", 1)
+	add_item("tool_pickaxe", 1)
+	add_item("tool_rod", 1)
+	add_item("seed_parsnip", 15)
+	generate_daily_orders()
+	EventBus.inventory_updated.emit()
+	EventBus.active_hotbar_changed.emit(active_slot)
+	EventBus.gold_changed.emit(gold, 0)
+	EventBus.stamina_changed.emit(stamina, max_stamina)
+	EventBus.mana_changed.emit(mana, max_mana)
+	EventBus.water_charge_changed.emit(get_watering_can_charge(), get_watering_can_max())
+
 func get_active_item() -> Dictionary:
 	if active_slot < 0 or active_slot >= slots.size():
 		return {}

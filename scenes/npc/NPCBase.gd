@@ -102,6 +102,7 @@ func _spawn_heart_popup() -> void:
 	tw.chain().tween_callback(heart.queue_free)
 
 func interact() -> void:
+	EventBus.tutorial_action.emit("talked_npc")
 	var npc_name: String = npc_def.get("name", npc_id)
 	var active: Dictionary = InventoryManager.get_active_item()
 	var item_id: String = active.get("item_id", "")

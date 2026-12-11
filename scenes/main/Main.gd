@@ -39,6 +39,7 @@ var _last_ctx_pos: Vector2 = Vector2(999999, 999999)
 @onready var hud: CanvasLayer = get_node_or_null("HUD")
 
 func _ready() -> void:
+	TimeManager.is_paused = false
 	if is_inside_tree() and get_tree():
 		get_tree().set_quit_on_go_back(false)
 		get_tree().set_auto_accept_quit(false)
@@ -62,9 +63,15 @@ func _ready() -> void:
 		fishing_logic.fish_escaped.connect(func():
 			AudioManager.play_tone(220.0, 0.15)
 			EventBus.dialog_requested.emit("Memancing", ["Yah, ikannya lepas!"]))
-	var saved: Dictionary = SaveManager.load_game()
-	if not saved.is_empty():
-		_apply_loaded_state(saved)
+	var is_new_farm: bool = SaveManager.consume_pending_new_farm()
+	if is_new_farm:
+		SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
+	else:
+		var saved: Dictionary = SaveManager.load_game()
+		if not saved.is_empty():
+			_apply_loaded_state(saved)
+	if hud and hud.has_method("refresh_tutorial"):
+		hud.refresh_tutorial()
 
 func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
@@ -112,6 +119,8 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 	_update_weather_particles(TimeManager.weather_today)
 	if hud and hud.has_method("refresh_quest_toast"):
 		hud.refresh_quest_toast()
+	if hud and hud.has_method("refresh_tutorial"):
+		hud.refresh_tutorial()
 
 func _process(_delta: float) -> void:
 	if player and farm_tiles:
@@ -138,6 +147,7 @@ func _get_context_action_label() -> String:
 
 func _get_save_extra() -> Dictionary:
 	var extra: Dictionary = {
+		"farm_name": SaveManager.active_farm_name,
 		"animals": animal_manager.animals if animal_manager else [],
 		"trough_hay": animal_manager.trough_hay if animal_manager else 0,
 		"decorations": farm_tiles.decorations.duplicate(true) if farm_tiles else {},
