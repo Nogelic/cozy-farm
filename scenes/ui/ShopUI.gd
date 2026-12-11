@@ -70,8 +70,12 @@ func _rebuild_list() -> void:
 		if item_id.begins_with("seed_"):
 			for cid in GameData.crops.keys():
 				if GameData.crops[cid].get("seed_item_id", "") == item_id:
-					in_season = TimeManager.get_season() in GameData.crops[cid].get("seasons", [])
-					season_tag = " [Musim ini]" if in_season else " [Beda musim]"
+					var s_list: Array = GameData.crops[cid].get("seasons", [])
+					in_season = TimeManager.get_season() in s_list
+					var s_names: Array[String] = []
+					for s in s_list:
+						s_names.append(str(s).capitalize())
+					season_tag = " [%s %s]" % ["/".join(s_names), "✓" if in_season else "✗"]
 					break
 		var row := HBoxContainer.new()
 		var btn := Button.new()
@@ -84,6 +88,12 @@ func _rebuild_list() -> void:
 		btn5.pressed.connect(func(): _buy_item(item_id, base_price, 5, in_season))
 		row.add_child(btn5)
 		list_container.add_child(row)
+
+	var upg_header := Label.new()
+	upg_header.text = "── Upgrade Alat & Tas ──"
+	upg_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	upg_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	list_container.add_child(upg_header)
 
 	if not InventoryManager.get_meta("watering_lv2", false):
 		var upg_btn := Button.new()

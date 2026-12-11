@@ -344,6 +344,7 @@ def gen_crops_and_props() -> None:
         c.rect(ox + 9, oy + 10, 2, 2, (132, 102, 72, 255))
 
     # Row 6: Props
+    # 0=sprinkler, 1=scarecrow, 2=weed, 3=rock, 4=log
     oy = 96
     # 0: Sprinkler
     c.rect(6, oy + 8, 4, 6, (95, 108, 122, 255))
@@ -371,6 +372,35 @@ def gen_crops_and_props() -> None:
     c.rect(ox + 3, oy + 8, 10, 5, WOOD_DARK)
     c.rect(ox + 4, oy + 9, 8, 3, WOOD_MID)
     c.rect(ox + 11, oy + 9, 2, 3, DIRT_LIGHT)
+
+    # Row 7: Wild Forageables (0=forage_berry, 1=forage_mushroom, 2=forage_wildflower)
+    oy = 112
+    # 0: Wild Berry Bush (forage_berry)
+    ox = 0
+    c.ellipse(ox + 8, oy + 10, 5, 4, GRASS_DEEP)
+    c.ellipse(ox + 8, oy + 9, 4, 3, GRASS_BASE)
+    c.px(ox + 6, oy + 8, GRASS_LIGHT)
+    c.px(ox + 10, oy + 8, GRASS_LIGHT)
+    for bx, by in [(5, 9), (8, 8), (10, 10), (7, 11)]:
+        c.rect(ox + bx, oy + by, 2, 2, (216, 48, 72, 255))
+        c.px(ox + bx, oy + by, (250, 120, 138, 255))
+    # 1: Forest Mushroom (forage_mushroom)
+    ox = 16
+    c.rect(ox + 6, oy + 9, 4, 5, (238, 224, 198, 255))
+    c.rect(ox + 7, oy + 10, 2, 4, (214, 194, 162, 255))
+    c.ellipse(ox + 8, oy + 7, 5, 3, (196, 68, 52, 255))
+    c.hline(ox + 4, oy + 6, 8, (224, 92, 72, 255))
+    c.px(ox + 6, oy + 6, (250, 240, 220, 255))
+    c.px(ox + 10, oy + 7, (250, 240, 220, 255))
+    c.px(ox + 8, oy + 5, (250, 240, 220, 255))
+    # 2: Wildflower (forage_wildflower)
+    ox = 32
+    c.vline(ox + 8, oy + 8, 6, GRASS_BASE)
+    c.px(ox + 6, oy + 11, GRASS_LIGHT)
+    c.px(ox + 10, oy + 10, GRASS_LIGHT)
+    for fx, fy in [(8, 4), (6, 6), (10, 6), (8, 8)]:
+        c.rect(ox + fx - 1, oy + fy, 2, 2, (242, 168, 212, 255))
+    c.rect(ox + 7, oy + 5, 2, 2, (250, 224, 88, 255))
 
     c.save("sprites/crops_and_props.png")
 
