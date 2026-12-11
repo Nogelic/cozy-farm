@@ -7,6 +7,7 @@ const CharacterSpriteHelper = preload("res://scenes/main/CharacterSpriteHelper.g
 var facing_dir: Vector2 = Vector2.DOWN
 var joystick_vector: Vector2 = Vector2.ZERO
 var _walk_time: float = 0.0
+var _footstep_timer: float = 0.0
 var _action_anim_timer: float = 0.0
 var _tap_target_world: Vector2 = Vector2.ZERO
 var _has_tap_target: bool = false
@@ -24,8 +25,9 @@ func _ready() -> void:
 		sprite.play("idle_down")
 
 func _physics_process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if _action_anim_timer > 0.0:
-		_action_anim_timer = maxf(0.0, _action_anim_timer - delta)
+		_action_anim_timer = maxf(0.0, _action_anim_timer - dt)
 	if TimeManager.is_paused:
 		velocity = Vector2.ZERO
 		_walk_time = 0.0
@@ -47,7 +49,7 @@ func _physics_process(delta: float) -> void:
 			_finish_tap_move()
 			return
 		if global_position.distance_squared_to(_tap_last_pos) < 0.25:
-			_tap_stuck_timer += delta
+			_tap_stuck_timer += dt
 			if _tap_stuck_timer >= 0.45:
 				cancel_tap_move()
 				velocity = Vector2.ZERO
@@ -66,14 +68,18 @@ func _physics_process(delta: float) -> void:
 		var speed_mult: float = 1.25 if InventoryManager.get_meta("active_buff", {}).get("type", "") == "speed" else 1.0
 		var max_speed: float = move_speed * speed_mult
 		var dir_norm: Vector2 = input_dir.normalized()
-		if _has_tap_target and delta > 0.0:
+		if _has_tap_target and dt > 0.0:
 			var remaining: float = maxf(0.0, (_tap_target_world - global_position).length() - _tap_stop_distance * 0.5)
-			var needed_speed: float = remaining / delta
+			var needed_speed: float = remaining / dt
 			velocity = dir_norm * minf(max_speed, maxf(24.0, needed_speed))
 		else:
 			velocity = dir_norm * max_speed
 		facing_dir = dir_norm
-		_walk_time += delta * 12.0
+		_walk_time += dt * 12.0
+		_footstep_timer -= dt
+		if _footstep_timer <= 0.0:
+			_footstep_timer = 0.32
+			AudioManager.play_sfx_named("footstep")
 		if sprite:
 			sprite.position.y = -8.0 - abs(sin(_walk_time)) * 1.2
 			sprite.scale = Vector2(1.0 + sin(_walk_time) * 0.04, 1.0 - sin(_walk_time) * 0.04)
@@ -82,6 +88,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = Vector2.ZERO
 		_walk_time = 0.0
+		_footstep_timer = 0.0
 		if sprite:
 			sprite.position.y = -8.0
 			sprite.scale = Vector2.ONE

@@ -133,6 +133,7 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 			"max_stamina": InventoryManager.max_stamina,
 			"mana": InventoryManager.mana,
 			"max_mana": InventoryManager.max_mana,
+			"water_charge": InventoryManager.get_watering_can_charge(),
 			"inventory": InventoryManager.slots,
 			"discovered_items": InventoryManager.discovered_items,
 			"upgrades": upgrades_dict,
@@ -256,6 +257,12 @@ func load_game(slot_index: int = -1) -> Dictionary:
 		if not buff_dict.is_empty():
 			InventoryManager.set_meta("active_buff", buff_dict.duplicate(true))
 
+	var max_water: int = InventoryManager.get_watering_can_max()
+	if p.has("water_charge"):
+		InventoryManager.water_charge = clampi(int(p.get("water_charge", max_water)), 0, max_water)
+	else:
+		InventoryManager.water_charge = max_water
+
 	var target_slots: int = 36 if bool(upg.get("bag_lv2", false)) else InventoryManager.MAX_SLOTS
 	if not bool(upg.get("bag_lv2", false)):
 		InventoryManager.set_meta("bag_lv2", false)
@@ -308,6 +315,7 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	EventBus.gold_changed.emit(InventoryManager.gold, 0)
 	EventBus.stamina_changed.emit(InventoryManager.stamina, InventoryManager.max_stamina)
 	EventBus.mana_changed.emit(InventoryManager.mana, InventoryManager.max_mana)
+	EventBus.water_charge_changed.emit(InventoryManager.get_watering_can_charge(), InventoryManager.get_watering_can_max())
 	EventBus.minute_changed.emit(TimeManager.year, TimeManager.get_season(), TimeManager.day, TimeManager.minute_of_day)
 	return parsed
 
@@ -333,3 +341,17 @@ func get_slot_summary(slot_index: int) -> Dictionary:
 		"day": clampi(int(clock.get("day", 1)), 1, TimeManager.DAYS_PER_SEASON),
 		"gold": maxi(0, int(p.get("gold", 0)))
 	}
+
+const SETTINGS_PATH: String = "user://settings.json"
+
+func save_settings(settings: Dictionary) -> bool:
+	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(settings, "\t"))
+	file.flush()
+	file.close()
+	return true
+
+func load_settings() -> Dictionary:
+	return _read_parsed_save(SETTINGS_PATH)

@@ -11,6 +11,9 @@ static func get_context_action_label(main: Node2D) -> String:
 	if main.shop_counter and p.distance_to(main.shop_counter.global_position) <= INTERACT_RANGE:
 		return "Toko"
 	if main.pond_spot and p.distance_to(main.pond_spot.global_position) <= INTERACT_RANGE:
+		var active_id_pond: String = str(InventoryManager.get_active_item().get("item_id", ""))
+		if _should_refill_at_pond(active_id_pond):
+			return "Isi Air"
 		return "Mancing"
 	if main.coop_spot and p.distance_to(main.coop_spot.global_position) <= INTERACT_RANGE:
 		return "Kandang"
@@ -163,6 +166,13 @@ static func handle_tile_tap(main: Node2D, world_pos: Vector2) -> String:
 	var k := "%d,%d" % [grid_pos.x, grid_pos.y]
 	var state: Dictionary = ft.tiles.get(k, {}) if (ft != null and ft.get("tiles") != null) else {}
 	var active_id: String = str(InventoryManager.get_active_item().get("item_id", ""))
+	if InventoryManager.smart_auto_tool and not state.is_empty():
+		var smart_id: String = resolve_smart_tool(state, active_id)
+		if smart_id != active_id:
+			var smart_slot: int = InventoryManager.find_hotbar_slot(smart_id)
+			if smart_slot >= 0:
+				InventoryManager.set_active_slot(smart_slot)
+				active_id = smart_id
 	var dist: float = main.player.global_position.distance_to(tile_center)
 	var can_interact_empty: bool = active_id in ["tool_hoe", "craft_sprinkler", "craft_scarecrow"] and dist <= INTERACT_RANGE
 
@@ -221,7 +231,53 @@ static func _get_pond_candidates(season: String, weather: String, rod_lv2: bool)
 			"winter": pool.append("fish_legend_winter")
 	return pool
 
+static func _should_refill_at_pond(active_id: String) -> bool:
+	if InventoryManager.get_watering_can_charge() >= InventoryManager.get_watering_can_max():
+		return false
+	if active_id == "tool_watering_can":
+		return true
+	if InventoryManager.smart_auto_tool and active_id != "tool_rod" and InventoryManager.find_hotbar_slot("tool_watering_can") >= 0:
+		return true
+	return false
+
+static func resolve_smart_tool(state: Dictionary, active_id: String) -> String:
+	if not InventoryManager.smart_auto_tool or state.is_empty():
+		return active_id
+	if state.get("ready", false) and not state.get("withered", false):
+		if InventoryManager.find_hotbar_slot("tool_scythe") >= 0:
+			return "tool_scythe"
+		return active_id
+	if state.get("withered", false) and InventoryManager.find_hotbar_slot("tool_scythe") >= 0:
+		return "tool_scythe"
+	if state.get("tree", false) and InventoryManager.find_hotbar_slot("tool_axe") >= 0:
+		return "tool_axe"
+	if (state.get("rock", false) or state.get("stone", false)) and InventoryManager.find_hotbar_slot("tool_pickaxe") >= 0:
+		return "tool_pickaxe"
+	if state.get("tilled", false) and not state.get("watered", false):
+		if active_id.begins_with("seed_") and str(state.get("crop_id", "")) == "":
+			return active_id
+		if InventoryManager.find_hotbar_slot("tool_watering_can") >= 0:
+			return "tool_watering_can"
+	return active_id
+
 static func _handle_pond(main: Node2D) -> void:
+	var active_id: String = str(InventoryManager.get_active_item().get("item_id", ""))
+	if _should_refill_at_pond(active_id):
+		if active_id != "tool_watering_can":
+			var w_slot: int = InventoryManager.find_hotbar_slot("tool_watering_can")
+			if w_slot >= 0:
+				InventoryManager.set_active_slot(w_slot)
+		InventoryManager.refill_watering_can()
+		AudioManager.play_sfx_named("water_refill")
+		if main.get("farm_tiles") != null and main.get("pond_spot") != null:
+			var pond_pos: Vector2 = main.pond_spot.global_position
+			var gpos := Vector2i(floori(pond_pos.x / 16.0), floori(pond_pos.y / 16.0))
+			if main.farm_tiles.has_method("_spawn_vfx"):
+				main.farm_tiles._spawn_vfx(gpos, Color(0.35, 0.78, 1.0))
+			if main.farm_tiles.has_method("_spawn_floating_text"):
+				main.farm_tiles._spawn_floating_text(gpos, "Refilled!", Color(0.55, 0.90, 1.0))
+		EventBus.toast_requested.emit("Penyiram terisi penuh! (%d/%d)" % [InventoryManager.get_watering_can_charge(), InventoryManager.get_watering_can_max()])
+		return
 	var rod_lv2: bool = InventoryManager.get_meta("rod_lv2", false)
 	var rod_lv3: bool = InventoryManager.get_meta("rod_lv3", false)
 	var using_rod: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_rod"

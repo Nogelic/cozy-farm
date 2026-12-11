@@ -169,16 +169,23 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				needs_water = true
 				break
 		if needs_water:
+			if InventoryManager.get_watering_can_charge() <= 0:
+				AudioManager.play_sfx_named("ui_click")
+				EventBus.toast_requested.emit("Penyiram kosong — isi ulang di kolam!")
+				_spawn_floating_text(grid_pos, "Kosong!", Color(1.0, 0.55, 0.35))
+				return
 			var water_cost: int = 1 if InventoryManager.get_meta("watering_lv3", false) else 2
 			if not InventoryManager.consume_stamina(water_cost):
 				EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 				return
+			InventoryManager.use_water_charge(1)
 			for off in offsets:
 				var p: Vector2i = grid_pos + off
 				var pk: String = _key(p)
 				if tiles.has(pk) and tiles[pk].get("tilled", false) and not tiles[pk].get("watered", false):
 					tiles[pk]["watered"] = true
 					_spawn_vfx(p, Color(0.35, 0.72, 0.98))
+					_bounce_prop_sprite(p)
 			AudioManager.play_sfx_named("water")
 		elif state.get("ready", false):
 			_harvest_tile(state, grid_pos)
@@ -281,9 +288,12 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 		if not silent:
 			AudioManager.play_sfx_named("harvest")
 		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
+		var crop_name: String = str(GameData.get_item(harvest_id).get("name", ""))
 		if fx:
 			_spawn_vfx(grid_pos, Color(0.98, 0.86, 0.25))
-			_spawn_floating_text(grid_pos, "+%d%s" % [qty, q_tag], Color(1.0, 0.94, 0.45))
+			_bounce_prop_sprite(grid_pos)
+			var pop_txt: String = "+%d %s%s" % [qty, crop_name, q_tag] if crop_name != "" else "+%d%s" % [qty, q_tag]
+			_spawn_floating_text(grid_pos, pop_txt, Color(1.0, 0.94, 0.45))
 		if not silent and quality > 0:
 			EventBus.toast_requested.emit("Panen kualitas %s!" % q_tag)
 		var regrow: int = int(crop_def.get("regrow_days", 0))
@@ -416,6 +426,16 @@ func _spawn_trees(target_count: int) -> void:
 		if not tiles.has(tk):
 			tiles[tk] = { "tilled": false, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false, "tree": true }
 			existing += 1
+
+func _bounce_prop_sprite(grid_pos: Vector2i) -> void:
+	if not is_inside_tree():
+		return
+	var sp: Sprite2D = _prop_sprites.get(grid_pos, null) as Sprite2D
+	if sp == null or not is_instance_valid(sp):
+		return
+	sp.scale = Vector2(1.22, 0.80)
+	var tw := create_tween()
+	tw.tween_property(sp, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _spawn_vfx(grid_pos: Vector2i, color: Color) -> void:
 	if not is_inside_tree():
