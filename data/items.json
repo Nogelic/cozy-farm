@@ -52,5 +52,13 @@
   { "id": "food_slime_candy", "name": "Permen Slime", "category": "food", "sell_price": 200, "stack_max": 99, "edible": true, "energy_restore": 50, "health_restore": 20, "mana_restore": 25, "buff": { "type": "speed", "label": "+Speed" }, "sprite_id": "spr_food_slime_candy" },
   { "id": "forage_berry", "name": "Buah Beri Liar", "category": "forage", "sell_price": 25, "stack_max": 99, "edible": true, "energy_restore": 15, "health_restore": 5, "sprite_id": "spr_forage_berry" },
   { "id": "forage_mushroom", "name": "Jamur Hutan", "category": "forage", "sell_price": 30, "stack_max": 99, "edible": true, "energy_restore": 20, "health_restore": 10, "sprite_id": "spr_forage_mushroom" },
-  { "id": "forage_wildflower", "name": "Bunga Liar", "category": "forage", "sell_price": 20, "stack_max": 99, "edible": false, "sprite_id": "spr_forage_wildflower" }
+  { "id": "forage_wildflower", "name": "Bunga Liar", "category": "forage", "sell_price": 20, "stack_max": 99, "edible": false, "sprite_id": "spr_forage_wildflower" },
+  { "id": "item_hay", "name": "Jerami", "category": "resource", "buy_price": 15, "sell_price": 5, "stack_max": 99, "edible": false, "sprite_id": "spr_item_hay" },
+  { "id": "prod_golden_egg", "name": "Telur Emas", "category": "animal_product", "sell_price": 90, "stack_max": 99, "edible": false, "sprite_id": "spr_prod_golden_egg" },
+  { "id": "prod_golden_milk", "name": "Susu Emas", "category": "animal_product", "sell_price": 225, "stack_max": 99, "edible": false, "sprite_id": "spr_prod_golden_milk" },
+  { "id": "deco_lantern", "name": "Lentera Kebun", "category": "decoration", "buy_price": 60, "sell_price": 30, "stack_max": 99, "edible": false, "sprite_id": "spr_deco_lantern" },
+  { "id": "deco_stone_path", "name": "Jalan Batu", "category": "decoration", "buy_price": 15, "sell_price": 7, "stack_max": 99, "edible": false, "sprite_id": "spr_deco_stone_path" },
+  { "id": "deco_fence", "name": "Pagar Kayu", "category": "decoration", "buy_price": 20, "sell_price": 10, "stack_max": 99, "edible": false, "sprite_id": "spr_deco_fence" },
+  { "id": "deco_flower_pot", "name": "Pot Bunga", "category": "decoration", "buy_price": 40, "sell_price": 20, "stack_max": 99, "edible": false, "sprite_id": "spr_deco_flower_pot" },
+  { "id": "deco_bench", "name": "Bangku Kayu", "category": "decoration", "buy_price": 75, "sell_price": 37, "stack_max": 99, "edible": false, "sprite_id": "spr_deco_bench" }
 ]

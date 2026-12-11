@@ -56,6 +56,21 @@ func rebuild() -> void:
 			)
 		_list.add_child(btn)
 
+	var trophy_hdr := Label.new()
+	trophy_hdr.text = "── Trofi Festival Musim ──"
+	trophy_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	_list.add_child(trophy_hdr)
+	if InventoryManager.festival_trophies.is_empty():
+		var empty_t := Label.new()
+		empty_t.text = "(Belum ada trofi — ikuti Festival Panen Hari 28)"
+		_list.add_child(empty_t)
+	else:
+		for tk in InventoryManager.festival_trophies.keys():
+			var tr: Dictionary = InventoryManager.festival_trophies[tk]
+			var t_lbl := Label.new()
+			t_lbl.text = "★ %s Y%d: %s (%s)" % [str(tr.get("season", "")).capitalize(), int(tr.get("year", 1)), str(tr.get("rank", "Bronze")), str(tr.get("item_name", ""))]
+			_list.add_child(t_lbl)
+
 	var total: int = GameData.items.size()
 	var found: int = InventoryManager.discovered_items.size()
 	var pct: int = int(floor((float(found) / maxf(1.0, float(total))) * 100.0))

@@ -66,7 +66,12 @@ func advance_day(passed_out: bool = false) -> void:
 func get_season() -> String:
 	return SEASONS[season_index]
 
+func is_end_of_season_festival() -> bool:
+	return day == DAYS_PER_SEASON
+
 func get_today_festival() -> String:
+	if is_end_of_season_festival():
+		return "Festival Panen %s" % get_season().capitalize()
 	var key: String = "%s_%d" % [get_season(), day]
 	return str(FESTIVALS.get(key, ""))
 

@@ -142,8 +142,14 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 			"active_buff": saved_buff
 		},
 		"friendship": FriendshipManager.relations,
+		"npc_gifted_today": FriendshipManager.npc_gifted_today.duplicate(true),
+		"npc_milestones": FriendshipManager.npc_milestones.duplicate(true),
 		"weekly_quests": saved_weekly_quests,
+		"festival_trophies": InventoryManager.festival_trophies.duplicate(true),
+		"festival_entered_season": InventoryManager.festival_entered_season,
 		"animals": extra.get("animals", []),
+		"trough_hay": int(extra.get("trough_hay", 0)),
+		"decorations": extra.get("decorations", {}),
 		"mine_floor": extra.get("mine_floor", 1),
 		"max_mine_floor": extra.get("max_mine_floor", 1),
 		"farm_tiles": farm_tiles,
@@ -321,6 +327,14 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	var loaded_wq: Dictionary = clone_weekly_quests(parsed.get("weekly_quests", {}))
 	FriendshipManager.weekly_quests = loaded_wq
 	parsed["weekly_quests"] = clone_weekly_quests(loaded_wq)
+
+	var loaded_gifted: Variant = parsed.get("npc_gifted_today", {})
+	FriendshipManager.npc_gifted_today = loaded_gifted.duplicate(true) if typeof(loaded_gifted) == TYPE_DICTIONARY else {}
+	var loaded_milestones: Variant = parsed.get("npc_milestones", {})
+	FriendshipManager.npc_milestones = loaded_milestones.duplicate(true) if typeof(loaded_milestones) == TYPE_DICTIONARY else {}
+	var loaded_trophies: Variant = parsed.get("festival_trophies", {})
+	InventoryManager.festival_trophies = loaded_trophies.duplicate(true) if typeof(loaded_trophies) == TYPE_DICTIONARY else {}
+	InventoryManager.festival_entered_season = str(parsed.get("festival_entered_season", ""))
 
 	active_slot = target_slot
 	EventBus.inventory_updated.emit()

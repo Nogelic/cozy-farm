@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
@@ -21,6 +21,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/landmark_coop.png" id="19_coop"]
 [ext_resource type="Texture2D" path="res://assets/sprites/landmark_mine.png" id="20_mine"]
 [ext_resource type="Texture2D" path="res://assets/sprites/light_glow.png" id="21_glow"]
+[ext_resource type="Texture2D" path="res://assets/sprites/animals_and_decor.png" id="22_animdecor"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -151,6 +152,57 @@ offset_bottom = -20.0
 theme_override_font_sizes/font_size = 9
 text = "KANDANG"
 horizontal_alignment = 1
+
+[node name="FeedingTrough" type="Sprite2D" parent="CoopSpot"]
+position = Vector2(22, -2)
+texture = ExtResource("22_animdecor")
+region_enabled = true
+region_rect = Rect2(80, 16, 16, 16)
+
+[node name="FestivalStand" type="Node2D" parent="."]
+position = Vector2(16, 64)
+
+[node name="StandVisual" type="Sprite2D" parent="FestivalStand"]
+position = Vector2(0, -6)
+texture = ExtResource("22_animdecor")
+region_enabled = true
+region_rect = Rect2(80, 32, 16, 16)
+
+[node name="StandLabel" type="Label" parent="FestivalStand"]
+offset_left = -28.0
+offset_top = -26.0
+offset_right = 28.0
+offset_bottom = -12.0
+theme_override_font_sizes/font_size = 9
+text = "FESTIVAL"
+horizontal_alignment = 1
+
+[node name="FestivalDecor" type="Node2D" parent="."]
+visible = false
+
+[node name="Bunting1" type="Sprite2D" parent="FestivalDecor"]
+position = Vector2(0, 44)
+texture = ExtResource("22_animdecor")
+region_enabled = true
+region_rect = Rect2(0, 48, 48, 16)
+
+[node name="Bunting2" type="Sprite2D" parent="FestivalDecor"]
+position = Vector2(64, -68)
+texture = ExtResource("22_animdecor")
+region_enabled = true
+region_rect = Rect2(0, 48, 48, 16)
+
+[node name="FestLantern1" type="Sprite2D" parent="FestivalDecor"]
+position = Vector2(-12, 52)
+texture = ExtResource("22_animdecor")
+region_enabled = true
+region_rect = Rect2(48, 48, 16, 16)
+
+[node name="FestLantern2" type="Sprite2D" parent="FestivalDecor"]
+position = Vector2(44, 52)
+texture = ExtResource("22_animdecor")
+region_enabled = true
+region_rect = Rect2(48, 48, 16, 16)
 
 [node name="MineSpot" type="Node2D" parent="."]
 position = Vector2(112, -48)

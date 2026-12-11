@@ -19,6 +19,8 @@ static func get_context_action_label(main: Node2D) -> String:
 		return "Kandang"
 	if main.mine_spot and p.distance_to(main.mine_spot.global_position) <= INTERACT_RANGE:
 		return "Tambang"
+	if main.get("festival_stand") != null and p.distance_to(main.festival_stand.global_position) <= INTERACT_RANGE:
+		return "Festival"
 	if main.shipping_bin and p.distance_to(main.shipping_bin.global_position) <= INTERACT_RANGE:
 		return "Jual"
 	var ft: Variant = main.get("farm_tiles")
@@ -48,6 +50,10 @@ static func get_context_action_label(main: Node2D) -> String:
 			return "Sabit"
 		if active_id == "tool_axe" and (state.get("tree", false) or state.get("sprinkler", false) or state.get("scarecrow", false)):
 			return "Tebang" if state.get("tree", false) else "Ambil"
+		if ft.get("decorations") != null and ft.decorations.has(k) and active_id in ["tool_hoe", "tool_axe", "tool_pickaxe"]:
+			return "Ambil"
+		if active_id.begins_with("deco_"):
+			return "Pasang"
 		if active_id.begins_with("seed_") and state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false):
 			return "Tanam"
 		if state.get("ready", false):
@@ -85,6 +91,10 @@ static func handle_action_pressed(main: Node2D) -> void:
 
 	if main.mine_spot and p.distance_to(main.mine_spot.global_position) <= INTERACT_RANGE:
 		_handle_mine(main)
+		return
+
+	if main.get("festival_stand") != null and p.distance_to(main.festival_stand.global_position) <= INTERACT_RANGE:
+		_handle_festival_stand(main)
 		return
 
 	var active_item: Dictionary = InventoryManager.get_active_item()
@@ -126,6 +136,7 @@ static func _find_tapped_landmark(main: Node2D, world_pos: Vector2) -> Node2D:
 		main.get("pond_spot"),
 		main.get("coop_spot"),
 		main.get("mine_spot"),
+		main.get("festival_stand"),
 		main.get("shipping_bin")
 	]
 	var best: Node2D = null
@@ -142,6 +153,17 @@ static func _find_tapped_landmark(main: Node2D, world_pos: Vector2) -> Node2D:
 static func handle_tile_tap(main: Node2D, world_pos: Vector2) -> String:
 	if TimeManager.is_paused or main == null or main.player == null:
 		return "ignored"
+	var am: Variant = main.get("animal_manager")
+	if am != null and am.has_method("find_tapped_animal_index"):
+		var a_idx: int = am.find_tapped_animal_index(world_pos, 16.0)
+		if a_idx >= 0:
+			var a_name: String = str(am.animals[a_idx].get("name", "Ternak"))
+			if am.pet_animal(a_idx):
+				AudioManager.play_sfx_named("animal_happy")
+				EventBus.toast_requested.emit("♥ %s senang disayang!" % a_name)
+			else:
+				EventBus.toast_requested.emit("%s sudah disayang hari ini." % a_name)
+			return "animal"
 	var landmark: Node2D = _find_tapped_landmark(main, world_pos)
 	if landmark != null:
 		var p_dist: float = main.player.global_position.distance_to(landmark.global_position)
@@ -174,9 +196,10 @@ static func handle_tile_tap(main: Node2D, world_pos: Vector2) -> String:
 				InventoryManager.set_active_slot(smart_slot)
 				active_id = smart_id
 	var dist: float = main.player.global_position.distance_to(tile_center)
-	var can_interact_empty: bool = active_id in ["tool_hoe", "craft_sprinkler", "craft_scarecrow"] and dist <= INTERACT_RANGE
+	var has_deco: bool = ft != null and ft.get("decorations") != null and ft.decorations.has(k)
+	var can_interact_empty: bool = (active_id in ["tool_hoe", "craft_sprinkler", "craft_scarecrow"] or active_id.begins_with("deco_")) and dist <= INTERACT_RANGE
 
-	if not state.is_empty() or can_interact_empty:
+	if not state.is_empty() or has_deco or can_interact_empty:
 		if ft != null and ft.has_method("set_target_grid_pos"):
 			ft.set_target_grid_pos(grid_pos)
 		if dist <= INTERACT_RANGE:
@@ -304,6 +327,16 @@ static func _handle_pond(main: Node2D) -> void:
 	fishing_logic.start_minigame(fish_id, bonus_bar)
 
 static func _handle_coop(main: Node2D) -> void:
+	if main.animal_manager:
+		var active_id: String = str(InventoryManager.get_active_item().get("item_id", ""))
+		if active_id == "item_hay":
+			if main.animal_manager.has_method("add_hay_to_trough") and main.animal_manager.add_hay_to_trough(1):
+				InventoryManager.remove_item_at(InventoryManager.active_slot, 1)
+				AudioManager.play_sfx_named("deco_place")
+				EventBus.toast_requested.emit("Jerami diisi ke palung (%d/12)!" % main.animal_manager.trough_hay)
+			else:
+				EventBus.toast_requested.emit("Palung jerami sudah penuh!")
+			return
 	if main.animal_manager and main.animal_manager.animals.size() > 0:
 		var has_uncared: bool = false
 		for a in main.animal_manager.animals:
@@ -408,3 +441,15 @@ static func _handle_mine(main: Node2D) -> void:
 		main._cached_floor_layout.clear()
 		msg += " Menemukan tangga ke lantai %d!" % main.current_mine_floor
 	EventBus.dialog_requested.emit("Tambang", [msg])
+
+static func _handle_festival_stand(main: Node2D) -> void:
+	if not TimeManager.is_end_of_season_festival():
+		EventBus.dialog_requested.emit("Stan Festival", [
+			"Pameran Panen digelar setiap akhir musim (Hari %d)!" % TimeManager.DAYS_PER_SEASON,
+			"Siapkan hasil panen, ternak, atau ikan terbaikmu!"
+		])
+		return
+	if main.get("hud") != null and main.hud.has_method("show_festival_modal"):
+		main.hud.show_festival_modal()
+	else:
+		EventBus.dialog_requested.emit("Stan Festival", ["Selamat datang di %s!" % TimeManager.get_today_festival()])
