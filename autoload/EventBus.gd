@@ -8,6 +8,7 @@ signal location_change_requested(target_loc: String, spawn_x: int, spawn_y: int)
 # Player & Inventory
 signal stamina_changed(current: int, max_val: int)
 signal mana_changed(current: int, max_val: int)
+signal water_charge_changed(current: int, max_val: int)
 signal gold_changed(new_gold: int, delta: int)
 signal inventory_updated()
 signal active_hotbar_changed(slot_index: int)

@@ -80,6 +80,7 @@ func _bounce_action_button() -> void:
 	_action_bounce_tween.tween_property(action_btn, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.5)
 	if is_ui_blocking_world():
 		if _touch_index != -1 or _joystick_engaged:
 			_reset_joystick()
@@ -89,7 +90,7 @@ func _process(delta: float) -> void:
 		return
 	if not _action_held:
 		return
-	_action_repeat_timer -= delta
+	_action_repeat_timer -= dt
 	if _action_repeat_timer <= 0.0:
 		_action_repeat_timer = 0.22
 		EventBus.action_button_pressed.emit()

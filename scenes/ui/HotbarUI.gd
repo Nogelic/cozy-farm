@@ -6,6 +6,7 @@ const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
 @onready var container: HBoxContainer = $HotbarContainer
 
 var _buttons: Array[Button] = []
+var _water_bars: Array[ProgressBar] = []
 var _style_normal: StyleBox
 var _style_active: StyleBox
 
@@ -24,8 +25,29 @@ func _ready() -> void:
 			InventoryManager.set_active_slot(i))
 		container.add_child(btn)
 		_buttons.append(btn)
+		var wbar := ProgressBar.new()
+		wbar.name = "WaterBar"
+		wbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wbar.show_percentage = false
+		wbar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		wbar.offset_left = 3.0
+		wbar.offset_right = -3.0
+		wbar.offset_top = -5.0
+		wbar.offset_bottom = -2.0
+		wbar.visible = false
+		var wbg := StyleBoxFlat.new()
+		wbg.bg_color = Color(0.10, 0.12, 0.16, 0.85)
+		wbg.set_corner_radius_all(1)
+		wbar.add_theme_stylebox_override("background", wbg)
+		var wfill := StyleBoxFlat.new()
+		wfill.bg_color = Color(0.28, 0.74, 0.98, 1.0)
+		wfill.set_corner_radius_all(1)
+		wbar.add_theme_stylebox_override("fill", wfill)
+		btn.add_child(wbar)
+		_water_bars.append(wbar)
 
 	EventBus.inventory_updated.connect(_refresh)
+	EventBus.water_charge_changed.connect(func(_c: int, _m: int): _refresh())
 	EventBus.active_hotbar_changed.connect(func(_idx): _refresh())
 	_refresh()
 	_apply_safe_area()
@@ -92,12 +114,15 @@ func _refresh() -> void:
 	for i in range(_buttons.size()):
 		var item: Dictionary = InventoryManager.slots[i]
 		var btn := _buttons[i]
+		var wbar: ProgressBar = _water_bars[i] if i < _water_bars.size() else null
 		var is_active: bool = (i == InventoryManager.active_slot)
 		btn.add_theme_stylebox_override("normal", _style_active if is_active else _style_normal)
 		if item.is_empty():
 			btn.text = "-"
 			btn.tooltip_text = ""
 			btn.modulate = Color(1, 1, 1, 0.7)
+			if wbar:
+				wbar.visible = false
 		else:
 			var item_def: Dictionary = GameData.get_item(item["item_id"])
 			var full_name: String = item_def.get("name", item["item_id"])
@@ -120,3 +145,13 @@ func _refresh() -> void:
 			btn.text = "%s%s\n%d" % [display, q_tag, item["qty"]]
 			btn.tooltip_text = "%s: %s (%d)" % [kind, full_name, item["qty"]]
 			btn.modulate = tint
+			if wbar:
+				if str(item["item_id"]) == "tool_watering_can":
+					var w_cur: int = InventoryManager.get_watering_can_charge()
+					var w_max: int = InventoryManager.get_watering_can_max()
+					wbar.max_value = float(w_max)
+					wbar.value = float(w_cur)
+					wbar.visible = true
+					btn.tooltip_text = "%s: %s (%d/%d)" % [kind, full_name, w_cur, w_max]
+				else:
+					wbar.visible = false

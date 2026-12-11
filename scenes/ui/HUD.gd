@@ -60,6 +60,7 @@ func _ready() -> void:
 	EventBus.stamina_changed.connect(_on_stamina_changed)
 	EventBus.mana_changed.connect(_on_mana_changed)
 	EventBus.inventory_updated.connect(_update_buff_badge)
+	EventBus.day_started.connect(func(_y, _s, _d, _w): _update_buff_badge())
 	EventBus.toast_requested.connect(_show_toast)
 	_on_minute_changed(TimeManager.year, TimeManager.get_season(), TimeManager.day, TimeManager.minute_of_day)
 	_on_gold_changed(InventoryManager.gold, 0)
@@ -69,9 +70,6 @@ func _ready() -> void:
 	_apply_safe_area()
 	if get_viewport() and not get_viewport().size_changed.is_connected(_apply_safe_area):
 		get_viewport().size_changed.connect(_apply_safe_area)
-
-func _process(_delta: float) -> void:
-	_update_buff_badge()
 
 func _apply_style() -> void:
 	if top_bar is HBoxContainer:
@@ -114,10 +112,11 @@ func _make_compact_btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 
 func _setup_hud_extras() -> void:
 	_mute_btn = Button.new()
-	_mute_btn.text = "SFX: ON"
+	_mute_btn.text = "SFX: OFF" if AudioManager.muted else "SFX: ON"
 	_mute_btn.custom_minimum_size = Vector2(48, 24)
 	_mute_btn.pressed.connect(func():
 		AudioManager.set_muted(not AudioManager.muted)
+		AudioManager.save_audio_settings()
 		_mute_btn.text = "SFX: OFF" if AudioManager.muted else "SFX: ON"
 		if not AudioManager.muted:
 			AudioManager.play_sfx_named("ui_click"))
@@ -327,6 +326,12 @@ func _on_stamina_changed(current: int, max_val: int) -> void:
 	if _stamina_bar:
 		_stamina_bar.max_value = max_val
 		_stamina_bar.value = current
+		if current <= 20 and is_inside_tree():
+			var tw := create_tween()
+			tw.tween_property(_stamina_bar, "modulate", Color(1.0, 0.45, 0.35), 0.14)
+			tw.tween_property(_stamina_bar, "modulate", Color(1.0, 0.78, 0.72), 0.18)
+		else:
+			_stamina_bar.modulate = Color.WHITE
 	if _stamina_label:
 		_stamina_label.text = "⚡ %d/%d" % [current, max_val]
 	_update_mana_bar()
@@ -715,11 +720,11 @@ func _setup_pause_panel() -> void:
 	_pause_panel.name = "PausePanel"
 	_pause_panel.visible = false
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_panel.custom_minimum_size = Vector2(240, 165)
-	_pause_panel.offset_left = -120.0
-	_pause_panel.offset_top = -82.5
-	_pause_panel.offset_right = 120.0
-	_pause_panel.offset_bottom = 82.5
+	_pause_panel.custom_minimum_size = Vector2(260, 260)
+	_pause_panel.offset_left = -130.0
+	_pause_panel.offset_top = -130.0
+	_pause_panel.offset_right = 130.0
+	_pause_panel.offset_bottom = 130.0
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.14, 0.11, 0.08, 0.96)
 	sb.border_color = Color(0.85, 0.68, 0.40, 1.0)
@@ -755,6 +760,72 @@ func _setup_pause_panel() -> void:
 		EventBus.toast_requested.emit("Game tersimpan!")
 	)
 	vbox.add_child(save_now_btn)
+
+	var bgm_row := HBoxContainer.new()
+	bgm_row.add_theme_constant_override("separation", 6)
+	var bgm_mute_btn := Button.new()
+	bgm_mute_btn.name = "BgmMuteButton"
+	bgm_mute_btn.text = "BGM: OFF" if AudioManager.bgm_muted else "BGM: ON"
+	bgm_mute_btn.custom_minimum_size = Vector2(68, 22)
+	var bgm_slider := HSlider.new()
+	bgm_slider.name = "BgmSlider"
+	bgm_slider.min_value = 0.0
+	bgm_slider.max_value = 1.0
+	bgm_slider.step = 0.05
+	bgm_slider.value = AudioManager.bgm_volume
+	bgm_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bgm_mute_btn.pressed.connect(func():
+		AudioManager.set_bgm_muted(not AudioManager.bgm_muted)
+		AudioManager.save_audio_settings()
+		bgm_mute_btn.text = "BGM: OFF" if AudioManager.bgm_muted else "BGM: ON"
+		AudioManager.play_sfx_named("ui_click")
+	)
+	bgm_slider.value_changed.connect(func(v: float):
+		AudioManager.set_bgm_volume(v)
+		AudioManager.save_audio_settings()
+	)
+	bgm_row.add_child(bgm_mute_btn)
+	bgm_row.add_child(bgm_slider)
+	vbox.add_child(bgm_row)
+
+	var sfx_row := HBoxContainer.new()
+	sfx_row.add_theme_constant_override("separation", 6)
+	var sfx_mute_btn := Button.new()
+	sfx_mute_btn.name = "SfxMuteButton"
+	sfx_mute_btn.text = "SFX: OFF" if AudioManager.sfx_muted else "SFX: ON"
+	sfx_mute_btn.custom_minimum_size = Vector2(68, 22)
+	var sfx_slider := HSlider.new()
+	sfx_slider.name = "SfxSlider"
+	sfx_slider.min_value = 0.0
+	sfx_slider.max_value = 1.0
+	sfx_slider.step = 0.05
+	sfx_slider.value = AudioManager.sfx_volume
+	sfx_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sfx_mute_btn.pressed.connect(func():
+		AudioManager.set_sfx_muted(not AudioManager.sfx_muted)
+		AudioManager.save_audio_settings()
+		sfx_mute_btn.text = "SFX: OFF" if AudioManager.sfx_muted else "SFX: ON"
+		if not AudioManager.sfx_muted:
+			AudioManager.play_sfx_named("ui_click")
+	)
+	sfx_slider.value_changed.connect(func(v: float):
+		AudioManager.set_sfx_volume(v)
+		AudioManager.save_audio_settings()
+	)
+	sfx_row.add_child(sfx_mute_btn)
+	sfx_row.add_child(sfx_slider)
+	vbox.add_child(sfx_row)
+
+	var auto_tool_btn := Button.new()
+	auto_tool_btn.name = "SmartAutoToolButton"
+	auto_tool_btn.text = "Auto-Alat: ON" if InventoryManager.smart_auto_tool else "Auto-Alat: OFF"
+	auto_tool_btn.pressed.connect(func():
+		InventoryManager.smart_auto_tool = not InventoryManager.smart_auto_tool
+		AudioManager.save_audio_settings()
+		auto_tool_btn.text = "Auto-Alat: ON" if InventoryManager.smart_auto_tool else "Auto-Alat: OFF"
+		AudioManager.play_sfx_named("ui_click")
+	)
+	vbox.add_child(auto_tool_btn)
 
 	var quit_btn := Button.new()
 	quit_btn.name = "QuitButton"

@@ -148,6 +148,7 @@ func _notification(what: int) -> void:
 			hud.handle_back_request()
 		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		AudioManager.on_app_paused()
 		if farm_tiles and shipping_bin:
 			SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
 		TimeManager.is_paused = true
@@ -159,6 +160,7 @@ func _notification(what: int) -> void:
 			if is_inside_tree() and get_tree() and get_tree().current_scene == self:
 				get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		AudioManager.on_app_resumed()
 		if hud and hud.has_method("_sync_pause_state"):
 			hud._sync_pause_state()
 		else:

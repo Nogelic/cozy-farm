@@ -37,10 +37,13 @@ func _ready() -> void:
 	name_lbl.text = str(npc_def.get("name", npc_id))
 	name_lbl.add_theme_font_size_override("font_size", 10)
 
+var _player_ref: Node2D = null
+
 func _physics_process(_delta: float) -> void:
 	if interact_bubble != null and is_inside_tree() and get_tree() and get_tree().current_scene:
-		var p := get_tree().current_scene.get_node_or_null("Player") as Node2D
-		interact_bubble.visible = p != null and p.global_position.distance_to(global_position) <= 42.0
+		if _player_ref == null or not is_instance_valid(_player_ref):
+			_player_ref = get_tree().current_scene.get_node_or_null("Player") as Node2D
+		interact_bubble.visible = _player_ref != null and _player_ref.global_position.distance_to(global_position) <= 42.0
 	if TimeManager.is_paused or not has_target:
 		velocity = Vector2.ZERO
 		if sprite != null:

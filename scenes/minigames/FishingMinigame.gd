@@ -151,25 +151,26 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not is_active:
 		return
+	var dt: float = minf(delta, 0.05)
 
 	# Bar physics
-	bar_vel += (-bar_lift if _is_holding else bar_gravity) * delta
-	bar_y = clampf(bar_y + bar_vel * delta, 0.0, track_height - bar_height)
+	bar_vel += (-bar_lift if _is_holding else bar_gravity) * dt
+	bar_y = clampf(bar_y + bar_vel * dt, 0.0, track_height - bar_height)
 	if bar_y == 0.0 or bar_y == track_height - bar_height:
 		bar_vel = 0.0
 
 	# Fish AI movement
-	_fish_timer -= delta
+	_fish_timer -= dt
 	if _fish_timer <= 0.0:
 		_fish_timer = randf_range(0.6, 1.5)
 		fish_target_y = randf_range(12.0, track_height - 12.0)
-	fish_y = move_toward(fish_y, fish_target_y, 75.0 * delta)
+	fish_y = move_toward(fish_y, fish_target_y, 75.0 * dt)
 
 	# Overlap check
 	if fish_y >= bar_y and fish_y <= bar_y + bar_height:
-		progress += 0.28 * delta
+		progress += 0.28 * dt
 	else:
-		progress -= 0.18 * delta
+		progress -= 0.18 * dt
 	progress = clampf(progress, 0.0, 1.0)
 
 	if _catch_bar:

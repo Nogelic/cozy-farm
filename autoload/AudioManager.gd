@@ -1,79 +1,263 @@
 extends Node
 
-var _bgm_player: AudioStreamPlayer
-var _bgm_tone_player: AudioStreamPlayer
-var _sfx_players: Array[AudioStreamPlayer] = []
-var _tone_cache: Dictionary = {}
 const MAX_SFX_PLAYERS := 8
 const TONE_MIX_RATE := 22050
+const BUS_BGM := "BGM"
+const BUS_SFX := "SFX"
 
-var bgm_volume_db: float = -6.0
-var sfx_volume_db: float = 0.0
+const BGM_PATHS := {
+	"day": "res://assets/audio/bgm_day.wav",
+	"night": "res://assets/audio/bgm_night.wav",
+	"rain": "res://assets/audio/bgm_rain.wav"
+}
+
+const SFX_PATHS := {
+	"till": "res://assets/audio/sfx_hoe_thud.wav",
+	"water": "res://assets/audio/sfx_water_splash.wav",
+	"water_refill": "res://assets/audio/sfx_water_refill.wav",
+	"plant": "res://assets/audio/sfx_seed_plant.wav",
+	"harvest": "res://assets/audio/sfx_harvest_pop.wav",
+	"footstep": "res://assets/audio/sfx_footstep_grass.wav",
+	"coin": "res://assets/audio/sfx_coin_chime.wav",
+	"ui_click": "res://assets/audio/sfx_ui_click.wav",
+	"morning": "res://assets/audio/sfx_morning_rooster.wav"
+}
+
+var _bgm_player: AudioStreamPlayer
+var _bgm_fade_player: AudioStreamPlayer
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _tone_cache: Dictionary = {}
+var _stream_cache: Dictionary = {}
+
+var bgm_volume: float = 0.70
+var sfx_volume: float = 0.85
+var bgm_volume_db: float = -3.0
+var sfx_volume_db: float = -1.4
 var muted: bool = false
-var _bgm_timer: Timer
-var _bgm_step: int = 0
-const COZY_NOTES: Array[float] = [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66]
+var bgm_muted: bool = false
+var sfx_muted: bool = false
+
+var _current_bgm_key: String = ""
+var _crossfade_tween: Tween
+var _lifecycle_paused: bool = false
 
 func _ready() -> void:
+	_ensure_audio_buses()
 	_bgm_player = AudioStreamPlayer.new()
-	_bgm_player.bus = "Master"
+	_bgm_player.bus = BUS_BGM
 	add_child(_bgm_player)
 
-	_bgm_tone_player = AudioStreamPlayer.new()
-	_bgm_tone_player.bus = "Master"
-	add_child(_bgm_tone_player)
+	_bgm_fade_player = AudioStreamPlayer.new()
+	_bgm_fade_player.bus = BUS_BGM
+	add_child(_bgm_fade_player)
 
 	for i in range(MAX_SFX_PLAYERS):
 		var p := AudioStreamPlayer.new()
-		p.bus = "Master"
+		p.bus = BUS_SFX
 		add_child(p)
 		_sfx_players.append(p)
 
-	_bgm_timer = Timer.new()
-	_bgm_timer.wait_time = 0.85
-	_bgm_timer.autostart = true
-	_bgm_timer.timeout.connect(_on_bgm_tick)
-	add_child(_bgm_timer)
+	load_audio_settings()
+	_apply_bus_volumes()
 
-func _on_bgm_tick() -> void:
-	if muted:
+	if EventBus.has_signal("day_started"):
+		EventBus.day_started.connect(_on_day_started)
+	if EventBus.has_signal("minute_changed"):
+		EventBus.minute_changed.connect(_on_minute_changed)
+
+	call_deferred("update_bgm_for_context")
+
+func _ensure_audio_buses() -> void:
+	for bus_name in [BUS_BGM, BUS_SFX]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			var idx: int = AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		on_app_paused()
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		on_app_resumed()
+
+func on_app_paused() -> void:
+	if _lifecycle_paused:
 		return
-	var freq: float = COZY_NOTES[_bgm_step % COZY_NOTES.size()]
-	_bgm_step += 1
-	_bgm_tone_player.stream = _get_or_bake_tone(freq, 0.35, 0.045)
-	_bgm_tone_player.volume_db = bgm_volume_db
-	_bgm_tone_player.pitch_scale = 1.0
-	_bgm_tone_player.play()
+	_lifecycle_paused = true
+	if _bgm_player:
+		_bgm_player.stream_paused = true
+	if _bgm_fade_player:
+		_bgm_fade_player.stream_paused = true
+	for p in _sfx_players:
+		if p.playing:
+			p.stop()
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_mute(master_idx, true)
+
+func on_app_resumed() -> void:
+	if not _lifecycle_paused:
+		return
+	_lifecycle_paused = false
+	_apply_bus_volumes()
+	if _bgm_player and _bgm_player.stream != null:
+		_bgm_player.stream_paused = false
+	if _bgm_fade_player and _bgm_fade_player.stream != null and _bgm_fade_player.playing:
+		_bgm_fade_player.stream_paused = false
+
+func _apply_bus_volumes() -> void:
+	bgm_volume_db = linear_to_db(maxf(0.001, bgm_volume))
+	sfx_volume_db = linear_to_db(maxf(0.001, sfx_volume))
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_mute(master_idx, muted or _lifecycle_paused)
+	var bgm_idx: int = AudioServer.get_bus_index(BUS_BGM)
+	if bgm_idx >= 0:
+		AudioServer.set_bus_volume_db(bgm_idx, bgm_volume_db)
+		AudioServer.set_bus_mute(bgm_idx, muted or bgm_muted or bgm_volume <= 0.001)
+	var sfx_idx: int = AudioServer.get_bus_index(BUS_SFX)
+	if sfx_idx >= 0:
+		AudioServer.set_bus_volume_db(sfx_idx, sfx_volume_db)
+		AudioServer.set_bus_mute(sfx_idx, muted or sfx_muted or sfx_volume <= 0.001)
+
+func _on_day_started(_year: int, _season: String, _day: int, _weather: String = "") -> void:
+	play_sfx_named("morning")
+	update_bgm_for_context()
+
+func _on_minute_changed(_year: int, _season: String, _day: int, _minute: int) -> void:
+	update_bgm_for_context()
+
+func update_bgm_for_context() -> void:
+	var weather: String = str(TimeManager.weather_today).to_lower()
+	var target_key: String = "day"
+	if weather == "rain" or weather == "storm":
+		target_key = "rain"
+	elif TimeManager.minute_of_day >= 1080:
+		target_key = "night"
+	if target_key == _current_bgm_key and _bgm_player != null and _bgm_player.playing:
+		return
+	var stream: AudioStream = _load_cached_stream(str(BGM_PATHS.get(target_key, "")))
+	if stream != null:
+		_current_bgm_key = target_key
+		play_bgm(stream, true)
+
+func _load_cached_stream(path: String) -> AudioStream:
+	if path == "":
+		return null
+	if _stream_cache.has(path):
+		return _stream_cache[path] as AudioStream
+	if not ResourceLoader.exists(path):
+		return null
+	var st: AudioStream = load(path) as AudioStream
+	if st != null:
+		_stream_cache[path] = st
+	return st
+
+func _configure_loop(stream: AudioStream, loop: bool) -> void:
+	if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
+		stream.loop = loop
+	elif stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		if loop:
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			var bytes_per_sample: int = 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
+			var ch: int = 2 if wav.stereo else 1
+			wav.loop_begin = 0
+			wav.loop_end = maxi(0, int(wav.data.size() / maxi(1, bytes_per_sample * ch)))
+		else:
+			wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
 
 func play_bgm(stream: AudioStream, loop: bool = true) -> void:
-	if stream == null:
+	if stream == null or _bgm_player == null:
 		return
 	if _bgm_player.stream == stream and _bgm_player.playing:
 		return
-	_bgm_player.stream = stream
-	if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
-		stream.loop = loop
-	_bgm_player.volume_db = -80.0 if muted else bgm_volume_db
-	_bgm_player.play()
+	_configure_loop(stream, loop)
+	if _crossfade_tween and _crossfade_tween.is_valid():
+		_crossfade_tween.kill()
+	if _bgm_player.playing and is_inside_tree():
+		_bgm_fade_player.stream = _bgm_player.stream
+		_bgm_fade_player.volume_db = _bgm_player.volume_db
+		_bgm_fade_player.play(_bgm_player.get_playback_position())
+		_bgm_player.stream = stream
+		_bgm_player.volume_db = -36.0
+		_bgm_player.play()
+		_crossfade_tween = create_tween()
+		_crossfade_tween.set_parallel(true)
+		_crossfade_tween.tween_property(_bgm_player, "volume_db", 0.0, 0.85)
+		_crossfade_tween.tween_property(_bgm_fade_player, "volume_db", -40.0, 0.85)
+		_crossfade_tween.chain().tween_callback(func():
+			if _bgm_fade_player:
+				_bgm_fade_player.stop()
+		)
+	else:
+		_bgm_player.stream = stream
+		_bgm_player.volume_db = 0.0
+		_bgm_player.play()
+	if _lifecycle_paused:
+		_bgm_player.stream_paused = true
 
 func stop_bgm() -> void:
-	_bgm_player.stop()
+	_current_bgm_key = ""
+	if _bgm_player:
+		_bgm_player.stop()
+	if _bgm_fade_player:
+		_bgm_fade_player.stop()
 
 func play_sfx(stream: AudioStream, pitch_jitter: float = 0.05) -> void:
-	if stream == null or muted:
+	if stream == null or muted or sfx_muted or _lifecycle_paused:
 		return
 	for p in _sfx_players:
 		if not p.playing:
 			p.stream = stream
-			p.volume_db = sfx_volume_db
+			p.volume_db = 0.0
 			p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
 			p.play()
 			return
 
 func set_muted(value: bool) -> void:
 	muted = value
-	_bgm_player.volume_db = -80.0 if muted else bgm_volume_db
-	_bgm_tone_player.volume_db = -80.0 if muted else bgm_volume_db
+	_apply_bus_volumes()
+
+func set_bgm_muted(value: bool) -> void:
+	bgm_muted = value
+	_apply_bus_volumes()
+
+func set_sfx_muted(value: bool) -> void:
+	sfx_muted = value
+	_apply_bus_volumes()
+
+func set_bgm_volume(val: float) -> void:
+	bgm_volume = clampf(val, 0.0, 1.0)
+	_apply_bus_volumes()
+
+func set_sfx_volume(val: float) -> void:
+	sfx_volume = clampf(val, 0.0, 1.0)
+	_apply_bus_volumes()
+
+func save_audio_settings() -> void:
+	SaveManager.save_settings({
+		"bgm_volume": bgm_volume,
+		"sfx_volume": sfx_volume,
+		"bgm_muted": bgm_muted,
+		"sfx_muted": sfx_muted,
+		"muted": muted,
+		"smart_auto_tool": InventoryManager.smart_auto_tool
+	})
+
+func load_audio_settings() -> void:
+	var cfg: Dictionary = SaveManager.load_settings()
+	if cfg.is_empty():
+		return
+	bgm_volume = clampf(float(cfg.get("bgm_volume", 0.70)), 0.0, 1.0)
+	sfx_volume = clampf(float(cfg.get("sfx_volume", 0.85)), 0.0, 1.0)
+	bgm_muted = bool(cfg.get("bgm_muted", false))
+	sfx_muted = bool(cfg.get("sfx_muted", false))
+	muted = bool(cfg.get("muted", false))
+	if cfg.has("smart_auto_tool"):
+		InventoryManager.smart_auto_tool = bool(cfg.get("smart_auto_tool", true))
+	_apply_bus_volumes()
 
 func _get_or_bake_tone(freq: float, duration: float, volume: float) -> AudioStreamWAV:
 	var key := "%.2f_%.3f_%.3f" % [freq, duration, volume]
@@ -97,27 +281,31 @@ func _get_or_bake_tone(freq: float, duration: float, volume: float) -> AudioStre
 	return wav
 
 func play_tone(freq: float = 440.0, duration: float = 0.08, volume: float = 0.2, pitch_jitter: float = 0.0) -> void:
-	if muted:
+	if muted or sfx_muted or _lifecycle_paused:
 		return
 	var wav := _get_or_bake_tone(freq, duration, volume)
-	for p in _sfx_players:
-		if not p.playing:
-			p.stream = wav
-			p.volume_db = sfx_volume_db
-			p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
-			p.play()
-			return
+	play_sfx(wav, pitch_jitter)
 
 func play_sfx_named(event_name: String) -> void:
+	if SFX_PATHS.has(event_name):
+		var st: AudioStream = _load_cached_stream(str(SFX_PATHS[event_name]))
+		if st != null:
+			var jitter: float = 0.06 if event_name in ["till", "water", "harvest", "footstep", "plant"] else 0.0
+			play_sfx(st, jitter)
+			return
 	match event_name:
 		"till":
-			play_tone(180.0, 0.06, 0.18, 0.04)
+			play_tone(180.0, 0.06, 0.18, 0.05)
 		"water":
-			play_tone(480.0, 0.09, 0.15, 0.04)
+			play_tone(480.0, 0.09, 0.15, 0.05)
+		"water_refill":
+			play_tone(640.0, 0.12, 0.18, 0.04)
 		"plant":
-			play_tone(560.0, 0.07, 0.16, 0.04)
+			play_tone(560.0, 0.07, 0.16, 0.05)
 		"harvest":
-			play_tone(740.0, 0.11, 0.22, 0.04)
+			play_tone(740.0, 0.11, 0.22, 0.05)
+		"footstep":
+			play_tone(140.0, 0.04, 0.06, 0.08)
 		"coin":
 			play_tone(880.0, 0.09, 0.20)
 		"quest_complete":
@@ -128,5 +316,7 @@ func play_sfx_named(event_name: String) -> void:
 			play_tone(880.0, 0.15, 0.22)
 		"ui_click":
 			play_tone(620.0, 0.04, 0.12)
+		"morning":
+			play_tone(587.33, 0.14, 0.16)
 		_:
 			play_tone(440.0, 0.06, 0.15)

@@ -2,12 +2,15 @@ extends Node
 
 const HOTBAR_SIZE: int = 12
 const MAX_SLOTS: int = 24
+const BASE_WATER_CAPACITY: int = 20
 
 var gold: int = 500
 var stamina: int = 270
 var max_stamina: int = 270
 var mana: int = 100
 var max_mana: int = 100
+var water_charge: int = BASE_WATER_CAPACITY
+var smart_auto_tool: bool = true
 var active_slot: int = 0
 var slots: Array[Dictionary] = [] # [{ "item_id": String, "qty": int }]
 var discovered_items: Dictionary = {}
@@ -188,3 +191,35 @@ func restore_mana(amount: int) -> void:
 func add_gold(delta: int) -> void:
 	gold = maxi(0, gold + delta)
 	EventBus.gold_changed.emit(gold, delta)
+
+func get_watering_can_max() -> int:
+	if get_meta("watering_lv3", false):
+		return 40
+	if get_meta("watering_lv2", false):
+		return 30
+	return BASE_WATER_CAPACITY
+
+func get_watering_can_charge() -> int:
+	return clampi(water_charge, 0, get_watering_can_max())
+
+func use_water_charge(amount: int = 1) -> bool:
+	if amount <= 0:
+		return true
+	if water_charge < amount:
+		return false
+	water_charge = maxi(0, water_charge - amount)
+	EventBus.water_charge_changed.emit(water_charge, get_watering_can_max())
+	EventBus.inventory_updated.emit()
+	return true
+
+func refill_watering_can() -> void:
+	water_charge = get_watering_can_max()
+	EventBus.water_charge_changed.emit(water_charge, water_charge)
+	EventBus.inventory_updated.emit()
+
+func find_hotbar_slot(item_id: String) -> int:
+	var limit: int = mini(HOTBAR_SIZE, slots.size())
+	for i in range(limit):
+		if slots[i].get("item_id", "") == item_id:
+			return i
+	return -1
