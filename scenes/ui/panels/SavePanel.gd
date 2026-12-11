@@ -43,7 +43,8 @@ func rebuild() -> void:
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if info.get("exists", false):
-			lbl.text = "Slot %d: Th %d %s Hr %d (%dG)" % [slot, int(info.get("year", 1)), str(info.get("season", "spring")), int(info.get("day", 1)), int(info.get("gold", 0))]
+			var fn: String = str(info.get("farm_name", "Kebun"))
+			lbl.text = "Slot %d (%s): Th %d %s Hr %d (%dG)" % [slot, fn, int(info.get("year", 1)), str(info.get("season", "spring")), int(info.get("day", 1)), int(info.get("gold", 0))]
 		elif info.get("corrupted", false):
 			lbl.text = "Slot %d: Data Rusak!" % slot
 		else:
@@ -67,9 +68,12 @@ func rebuild() -> void:
 		load_btn.text = "Muat"
 		load_btn.disabled = not info.get("exists", false)
 		load_btn.pressed.connect(func():
+			if not bool(SaveManager.get_slot_summary(slot).get("exists", false)):
+				return
+			var main_node := get_tree().current_scene
+			SaveManager.reset_all_managers(main_node)
 			var parsed: Dictionary = SaveManager.load_game(slot)
 			if not parsed.is_empty():
-				var main_node := get_tree().current_scene
 				if main_node and main_node.has_method("_apply_loaded_state"):
 					main_node._apply_loaded_state(parsed)
 				EventBus.toast_requested.emit("Slot %d dimuat!" % slot)

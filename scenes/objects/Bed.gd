@@ -23,6 +23,7 @@ func _process_sleep(passed_out: bool) -> void:
 
 	if not passed_out:
 		InventoryManager.restore_full_stamina()
+	EventBus.tutorial_action.emit("slept")
 	TimeManager.advance_day(passed_out)
 
 	EventBus.sleep_recap_ready.emit(recap["total"], recap["items"])

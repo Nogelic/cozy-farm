@@ -13,6 +13,12 @@ var npc_milestones: Dictionary = {}
 func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
 
+func reset_state() -> void:
+	relations.clear()
+	weekly_quests.clear()
+	npc_gifted_today.clear()
+	npc_milestones.clear()
+
 func _ensure_npc(npc_id: String) -> Dictionary:
 	if not relations.has(npc_id):
 		relations[npc_id] = { "points": 0, "talked_today": false, "gifts_this_week": 0 }

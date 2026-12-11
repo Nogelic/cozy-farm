@@ -1,0 +1,197 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/TitleScreen.gd" id="1_title_gd"]
+[ext_resource type="Texture2D" path="res://assets/icons/icon_adaptive_bg_432.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/landmark_house.png" id="3_house"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tree.png" id="4_tree"]
+[ext_resource type="Texture2D" path="res://assets/sprites/animals_and_decor.png" id="5_animals"]
+[ext_resource type="Texture2D" path="res://assets/sprites/particle_firefly.png" id="6_firefly"]
+
+[node name="TitleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title_gd")
+
+[node name="VistaLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BackdropVista" type="TextureRect" parent="VistaLayer"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="VistaHouse" type="TextureRect" parent="VistaLayer"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 44.0
+offset_top = -172.0
+offset_right = 140.0
+offset_bottom = -76.0
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("3_house")
+stretch_mode = 5
+
+[node name="VistaTreeLeft" type="TextureRect" parent="VistaLayer"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -152.0
+offset_right = 74.0
+offset_bottom = -70.0
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("4_tree")
+stretch_mode = 5
+
+[node name="VistaTreeRight" type="TextureRect" parent="VistaLayer"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -98.0
+offset_top = -158.0
+offset_right = -26.0
+offset_bottom = -68.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("4_tree")
+stretch_mode = 5
+
+[node name="VistaChicken" type="Sprite2D" parent="VistaLayer"]
+texture_filter = 1
+position = Vector2(138, 286)
+scale = Vector2(2, 2)
+texture = ExtResource("5_animals")
+region_enabled = true
+region_rect = Rect2(0, 0, 16, 16)
+
+[node name="VistaCow" type="Sprite2D" parent="VistaLayer"]
+texture_filter = 1
+position = Vector2(512, 284)
+scale = Vector2(2, 2)
+texture = ExtResource("5_animals")
+region_enabled = true
+region_rect = Rect2(48, 0, 16, 16)
+
+[node name="FireflyParticles" type="CPUParticles2D" parent="VistaLayer"]
+position = Vector2(320, 180)
+amount = 22
+lifetime = 4.5
+preprocess = 2.0
+texture = ExtResource("6_firefly")
+emission_shape = 3
+emission_rect_extents = Vector2(320, 150)
+direction = Vector2(0, -1)
+spread = 60.0
+gravity = Vector2(0, -4)
+initial_velocity_min = 4.0
+initial_velocity_max = 12.0
+scale_amount_min = 0.8
+scale_amount_max = 1.6
+color = Color(1, 0.92, 0.55, 0.72)
+
+[node name="SafeArea" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterBox" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -132.0
+offset_top = -126.0
+offset_right = 132.0
+offset_bottom = 126.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="TitleBanner" type="PanelContainer" parent="SafeArea/CenterBox"]
+layout_mode = 2
+
+[node name="BannerVBox" type="VBoxContainer" parent="SafeArea/CenterBox/TitleBanner"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TitleLabel" type="Label" parent="SafeArea/CenterBox/TitleBanner/BannerVBox"]
+layout_mode = 2
+text = "Cozy Farm"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="SafeArea/CenterBox/TitleBanner/BannerVBox"]
+layout_mode = 2
+text = "v1.0.0 — Kehidupan Kebun Tenang"
+horizontal_alignment = 1
+
+[node name="MenuPanel" type="PanelContainer" parent="SafeArea/CenterBox"]
+layout_mode = 2
+
+[node name="MenuVBox" type="VBoxContainer" parent="SafeArea/CenterBox/MenuPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ContinueButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
+custom_minimum_size = Vector2(220, 28)
+layout_mode = 2
+focus_mode = 0
+text = "Lanjutkan"
+
+[node name="ContinueHintLabel" type="Label" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
+layout_mode = 2
+text = "Slot 1"
+horizontal_alignment = 1
+
+[node name="SelectFarmButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
+custom_minimum_size = Vector2(220, 28)
+layout_mode = 2
+focus_mode = 0
+text = "Pilih Kebun"
+
+[node name="SettingsButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
+custom_minimum_size = Vector2(220, 26)
+layout_mode = 2
+focus_mode = 0
+text = "Pengaturan"
+
+[node name="QuitButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
+custom_minimum_size = Vector2(220, 26)
+layout_mode = 2
+focus_mode = 0
+text = "Keluar"

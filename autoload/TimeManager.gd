@@ -66,6 +66,17 @@ func advance_day(passed_out: bool = false) -> void:
 func get_season() -> String:
 	return SEASONS[season_index]
 
+func reset_state() -> void:
+	year = 1
+	season_index = 0
+	day = 1
+	minute_of_day = START_MINUTE
+	_accum = 0.0
+	weather_today = "sunny"
+	weather_tomorrow = "sunny"
+	is_paused = false
+	EventBus.minute_changed.emit(year, get_season(), day, minute_of_day)
+
 func is_end_of_season_festival() -> bool:
 	return day == DAYS_PER_SEASON
 

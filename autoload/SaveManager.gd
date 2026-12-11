@@ -3,9 +3,26 @@ extends Node
 const SAVE_DIR: String = "user://saves/"
 const SAVE_PATH: String = "user://saves/slot_1.json"
 const TMP_PATH: String = "user://saves/slot_1.tmp"
+const META_PATH: String = "user://save_meta.json"
+const SETTINGS_PATH: String = "user://settings.json"
+const DEFAULT_FARM_NAME: String = "Kebun Harapan"
+const MAX_SLOTS: int = 3
+const LEGACY_SINGLE_PATHS: Array[String] = [
+	"user://save_slot_1.json",
+	"user://save.json",
+	"user://savegame.json"
+]
 
 var active_slot: int = 1
+var active_farm_name: String = DEFAULT_FARM_NAME
+var tutorial_step: int = 1
+var tutorial_completed: bool = false
+var tutorial_tilled: bool = false
+var tutorial_planted: bool = false
+var tutorial_shipped: bool = false
+var _pending_new_farm: bool = false
 var _last_saved_unix_by_slot: Dictionary = {}
+var _migrated_once: bool = false
 
 const STARTER_TOOLS: Array[String] = [
 	"tool_hoe",
@@ -31,14 +48,21 @@ const RESETTABLE_UPGRADE_KEYS: Array[String] = [
 	"catalog_claimed_75", "catalog_claimed_100"
 ]
 
+func _ready() -> void:
+	if EventBus.has_signal("tutorial_action"):
+		EventBus.tutorial_action.connect(_on_tutorial_action)
+	if EventBus.has_signal("item_shipped"):
+		EventBus.item_shipped.connect(_on_tutorial_item_shipped)
+	migrate_legacy_saves()
+
 func get_save_path(slot_index: int = 1) -> String:
-	return "%sslot_%d.json" % [SAVE_DIR, clampi(slot_index, 1, 3)]
+	return "%sslot_%d.json" % [SAVE_DIR, clampi(slot_index, 1, MAX_SLOTS)]
 
 func get_tmp_path(slot_index: int = 1) -> String:
-	return "%sslot_%d.tmp" % [SAVE_DIR, clampi(slot_index, 1, 3)]
+	return "%sslot_%d.tmp" % [SAVE_DIR, clampi(slot_index, 1, MAX_SLOTS)]
 
 func get_bak_path(slot_index: int = 1) -> String:
-	return "%sslot_%d.bak" % [SAVE_DIR, clampi(slot_index, 1, 3)]
+	return "%sslot_%d.bak" % [SAVE_DIR, clampi(slot_index, 1, MAX_SLOTS)]
 
 func clone_weekly_quests(raw: Variant) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY:
@@ -63,12 +87,149 @@ func clone_weekly_quests(raw: Variant) -> Dictionary:
 			out[str(npc_k)] = q_copy
 	return out
 
+func _atomic_write_json(target_path: String, payload: Dictionary, tmp_path: String = "", backup_path: String = "") -> bool:
+	var dir_path: String = target_path.get_base_dir()
+	if dir_path != "":
+		DirAccess.make_dir_recursive_absolute(dir_path)
+	var effective_tmp: String = tmp_path if tmp_path != "" else (target_path + ".tmp")
+	var json_str: String = JSON.stringify(payload, "\t")
+	if json_str.is_empty():
+		push_error("SaveManager: Empty JSON payload for %s" % target_path)
+		return false
+
+	var file := FileAccess.open(effective_tmp, FileAccess.WRITE)
+	if file == null:
+		push_error("SaveManager: Failed to open tmp file: %s" % effective_tmp)
+		return false
+	file.store_string(json_str)
+	file.flush()
+	file.close()
+
+	# Verify tmp write succeeded and parses cleanly before replacing target
+	var verify_file := FileAccess.open(effective_tmp, FileAccess.READ)
+	if verify_file == null or verify_file.get_length() <= 0:
+		if verify_file != null:
+			verify_file.close()
+		push_error("SaveManager: Tmp file verification failed (empty): %s" % effective_tmp)
+		return false
+	var verify_text: String = verify_file.get_as_text()
+	verify_file.close()
+	if typeof(JSON.parse_string(verify_text)) != TYPE_DICTIONARY:
+		push_error("SaveManager: Tmp file verification failed (invalid JSON): %s" % effective_tmp)
+		return false
+
+	if backup_path != "" and FileAccess.file_exists(target_path):
+		DirAccess.copy_absolute(target_path, backup_path)
+
+	var err: Error = DirAccess.rename_absolute(effective_tmp, target_path)
+	if err != OK:
+		push_error("SaveManager: Atomic rename failed (%s -> %s): %d" % [effective_tmp, target_path, err])
+		return false
+	return true
+
+func _read_meta_file() -> Dictionary:
+	var parsed: Dictionary = _read_parsed_save(META_PATH)
+	if parsed.is_empty():
+		return {
+			"schema_version": 1,
+			"last_slot": 0,
+			"slots": {}
+		}
+	if typeof(parsed.get("slots", null)) != TYPE_DICTIONARY:
+		parsed["slots"] = {}
+	return parsed
+
+func _write_meta_file(meta_doc: Dictionary) -> bool:
+	return _atomic_write_json(META_PATH, meta_doc, META_PATH + ".tmp", "")
+
+func _has_meaningful_progress(parsed: Dictionary) -> bool:
+	var clock_raw: Variant = parsed.get("clock", {})
+	var clock: Dictionary = clock_raw if typeof(clock_raw) == TYPE_DICTIONARY else {}
+	var yr: int = int(clock.get("year", 1))
+	var dy: int = int(clock.get("day", 1))
+	var sn: String = str(clock.get("season", "spring"))
+	if yr > 1 or dy > 1 or sn != "spring":
+		return true
+	var p_raw: Variant = parsed.get("player", {})
+	var p: Dictionary = p_raw if typeof(p_raw) == TYPE_DICTIONARY else {}
+	if int(p.get("gold", 500)) != 500:
+		return true
+	var tiles_raw: Variant = parsed.get("farm_tiles", {})
+	if typeof(tiles_raw) == TYPE_DICTIONARY:
+		var tiles_dict: Dictionary = tiles_raw
+		for k in tiles_dict.keys():
+			var st: Variant = tiles_dict[k]
+			if typeof(st) == TYPE_DICTIONARY:
+				var td: Dictionary = st
+				if td.get("tilled", false) or str(td.get("crop_id", "")) != "" or td.get("sprinkler", false) or td.get("scarecrow", false):
+					return true
+	var alm_raw: Variant = p.get("almanac", {})
+	if typeof(alm_raw) == TYPE_DICTIONARY and not (alm_raw as Dictionary).is_empty():
+		return true
+	return false
+
+func _extract_summary_from_save(slot_index: int, parsed: Dictionary) -> Dictionary:
+	var meta_raw: Variant = parsed.get("meta", {})
+	var meta: Dictionary = meta_raw if typeof(meta_raw) == TYPE_DICTIONARY else {}
+	var clock_raw: Variant = parsed.get("clock", {})
+	var clock: Dictionary = clock_raw if typeof(clock_raw) == TYPE_DICTIONARY else {}
+	var p_raw: Variant = parsed.get("player", {})
+	var p: Dictionary = p_raw if typeof(p_raw) == TYPE_DICTIONARY else {}
+	var animals_raw: Variant = parsed.get("animals", [])
+	var animals_count: int = int(meta.get("livestock_count", (animals_raw as Array).size() if typeof(animals_raw) == TYPE_ARRAY else 0))
+	var fname: String = str(meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME))).strip_edges()
+	if fname == "":
+		fname = DEFAULT_FARM_NAME
+	var tut_raw: Variant = parsed.get("tutorial", {})
+	var tut_done: bool = false
+	var tut_step: int = 1
+	if typeof(tut_raw) == TYPE_DICTIONARY and not (tut_raw as Dictionary).is_empty():
+		tut_done = bool((tut_raw as Dictionary).get("completed", false))
+		tut_step = clampi(int((tut_raw as Dictionary).get("step", 1)), 1, 4)
+	elif parsed.has("tutorial_completed"):
+		tut_done = bool(parsed.get("tutorial_completed", false))
+		tut_step = clampi(int(parsed.get("tutorial_step", 1)), 1, 4)
+	else:
+		tut_done = _has_meaningful_progress(parsed)
+		tut_step = 4 if tut_done else 1
+	return {
+		"exists": true,
+		"corrupted": false,
+		"slot": slot_index,
+		"farm_name": fname,
+		"year": maxi(1, int(clock.get("year", 1))),
+		"season": str(clock.get("season", "spring")),
+		"day": clampi(int(clock.get("day", 1)), 1, TimeManager.DAYS_PER_SEASON),
+		"gold": maxi(0, int(p.get("gold", 0))),
+		"livestock_count": maxi(0, animals_count),
+		"last_saved_unix": maxi(0, int(meta.get("last_saved_unix", 0))),
+		"tutorial_step": tut_step,
+		"tutorial_completed": tut_done
+	}
+
+func _update_meta_for_slot(slot_index: int, parsed: Dictionary, update_last_slot: bool = true) -> void:
+	var meta_doc: Dictionary = _read_meta_file()
+	var slots_dict: Dictionary = meta_doc["slots"]
+	var summary: Dictionary = _extract_summary_from_save(slot_index, parsed)
+	slots_dict[str(slot_index)] = summary
+	if update_last_slot:
+		meta_doc["last_slot"] = slot_index
+	_write_meta_file(meta_doc)
+
 func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dictionary = {}, slot_index: int = -1) -> bool:
-	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
+	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, MAX_SLOTS)
 	active_slot = target_slot
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	var save_path: String = get_save_path(target_slot)
 	var tmp_path: String = get_tmp_path(target_slot)
+	var bak_path: String = get_bak_path(target_slot)
+
+	var farm_name_arg: String = str(extra.get("farm_name", active_farm_name)).strip_edges()
+	if farm_name_arg != "":
+		active_farm_name = farm_name_arg
+	elif active_farm_name.strip_edges() == "":
+		active_farm_name = DEFAULT_FARM_NAME
+
 	var upgrades_dict: Dictionary = {
 		"watering_lv2": InventoryManager.get_meta("watering_lv2", false),
 		"watering_lv3": InventoryManager.get_meta("watering_lv3", false),
@@ -114,10 +275,22 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 	var safe_unix: int = maxi(prev_unix, now_unix)
 	_last_saved_unix_by_slot[target_slot] = safe_unix
 
+	var animals_raw: Variant = extra.get("animals", [])
+	var livestock_count: int = (animals_raw as Array).size() if typeof(animals_raw) == TYPE_ARRAY else 0
+
 	var data: Dictionary = {
-		"schema_version": 2,
+		"schema_version": 3,
 		"meta": {
-			"last_saved_unix": safe_unix
+			"last_saved_unix": safe_unix,
+			"farm_name": active_farm_name,
+			"livestock_count": livestock_count
+		},
+		"tutorial": {
+			"step": tutorial_step,
+			"completed": tutorial_completed,
+			"tilled": tutorial_tilled,
+			"planted": tutorial_planted,
+			"shipped": tutorial_shipped
 		},
 		"clock": {
 			"year": TimeManager.year,
@@ -147,7 +320,7 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		"weekly_quests": saved_weekly_quests,
 		"festival_trophies": InventoryManager.festival_trophies.duplicate(true),
 		"festival_entered_season": InventoryManager.festival_entered_season,
-		"animals": extra.get("animals", []),
+		"animals": animals_raw,
 		"trough_hay": int(extra.get("trough_hay", 0)),
 		"decorations": extra.get("decorations", {}),
 		"mine_floor": extra.get("mine_floor", 1),
@@ -164,22 +337,9 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 				"y": float(ppos_dict["y"])
 			}
 
-	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
-	if file == null:
-		push_error("SaveManager: Failed to open tmp file")
+	if not _atomic_write_json(save_path, data, tmp_path, bak_path):
 		return false
-	file.store_string(JSON.stringify(data, "\t"))
-	file.flush()
-	file.close()
-
-	var bak_path := get_bak_path(target_slot)
-	if FileAccess.file_exists(save_path):
-		DirAccess.copy_absolute(save_path, bak_path)
-
-	var err := DirAccess.rename_absolute(tmp_path, save_path)
-	if err != OK:
-		push_error("SaveManager: Atomic rename failed: %d" % err)
-		return false
+	_update_meta_for_slot(target_slot, data, true)
 	return true
 
 func _read_parsed_save(path: String) -> Dictionary:
@@ -189,6 +349,7 @@ func _read_parsed_save(path: String) -> Dictionary:
 	if file == null:
 		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	return parsed
@@ -209,7 +370,8 @@ func _ensure_starter_tools() -> void:
 			InventoryManager.add_item(tool_id, 1)
 
 func load_game(slot_index: int = -1) -> Dictionary:
-	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, 3)
+	migrate_legacy_saves()
+	var target_slot: int = active_slot if slot_index <= 0 else clampi(slot_index, 1, MAX_SLOTS)
 	var save_path: String = get_save_path(target_slot)
 	var parsed: Dictionary = _read_parsed_save(save_path)
 	if parsed.is_empty():
@@ -224,8 +386,10 @@ func load_game(slot_index: int = -1) -> Dictionary:
 		parsed["_preserve_starter_animals"] = true
 
 	var meta_raw: Variant = parsed.get("meta", {})
-	if typeof(meta_raw) == TYPE_DICTIONARY:
-		_last_saved_unix_by_slot[target_slot] = maxi(0, int(meta_raw.get("last_saved_unix", 0)))
+	var meta: Dictionary = meta_raw if typeof(meta_raw) == TYPE_DICTIONARY else {}
+	_last_saved_unix_by_slot[target_slot] = maxi(0, int(meta.get("last_saved_unix", 0)))
+	var fname: String = str(meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME))).strip_edges()
+	active_farm_name = fname if fname != "" else DEFAULT_FARM_NAME
 
 	var clock_raw: Variant = parsed.get("clock", {})
 	var clock: Dictionary = clock_raw if typeof(clock_raw) == TYPE_DICTIONARY else {}
@@ -336,48 +500,289 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	InventoryManager.festival_trophies = loaded_trophies.duplicate(true) if typeof(loaded_trophies) == TYPE_DICTIONARY else {}
 	InventoryManager.festival_entered_season = str(parsed.get("festival_entered_season", ""))
 
+	var tut_raw: Variant = parsed.get("tutorial", {})
+	if typeof(tut_raw) == TYPE_DICTIONARY and not (tut_raw as Dictionary).is_empty():
+		var tut: Dictionary = tut_raw
+		tutorial_step = clampi(int(tut.get("step", 1)), 1, 4)
+		tutorial_completed = bool(tut.get("completed", false))
+		tutorial_tilled = bool(tut.get("tilled", false))
+		tutorial_planted = bool(tut.get("planted", false))
+		tutorial_shipped = bool(tut.get("shipped", false))
+	elif parsed.has("tutorial_completed"):
+		tutorial_completed = bool(parsed.get("tutorial_completed", false))
+		tutorial_step = clampi(int(parsed.get("tutorial_step", 1)), 1, 4)
+		tutorial_tilled = false
+		tutorial_planted = false
+		tutorial_shipped = false
+	else:
+		# Auto-skip tutorial for migrated saves with day > 1 or existing progress
+		tutorial_completed = _has_meaningful_progress(parsed)
+		tutorial_step = 4 if tutorial_completed else 1
+		tutorial_tilled = false
+		tutorial_planted = false
+		tutorial_shipped = false
+
 	active_slot = target_slot
+	_update_meta_for_slot(target_slot, parsed, true)
+
 	EventBus.inventory_updated.emit()
 	EventBus.gold_changed.emit(InventoryManager.gold, 0)
 	EventBus.stamina_changed.emit(InventoryManager.stamina, InventoryManager.max_stamina)
 	EventBus.mana_changed.emit(InventoryManager.mana, InventoryManager.max_mana)
 	EventBus.water_charge_changed.emit(InventoryManager.get_watering_can_charge(), InventoryManager.get_watering_can_max())
 	EventBus.minute_changed.emit(TimeManager.year, TimeManager.get_season(), TimeManager.day, TimeManager.minute_of_day)
+	EventBus.tutorial_updated.emit(tutorial_step, tutorial_completed)
 	return parsed
 
 func get_slot_summary(slot_index: int) -> Dictionary:
-	var path := get_save_path(slot_index)
-	if not FileAccess.file_exists(path) and not FileAccess.file_exists(get_bak_path(slot_index)):
-		return { "exists": false, "corrupted": false, "slot": slot_index }
+	migrate_legacy_saves()
+	var slot: int = clampi(slot_index, 1, MAX_SLOTS)
+	var path: String = get_save_path(slot)
+	var bak_path: String = get_bak_path(slot)
+	if not FileAccess.file_exists(path) and not FileAccess.file_exists(bak_path):
+		var meta_doc: Dictionary = _read_meta_file()
+		var slots_dict: Dictionary = meta_doc["slots"]
+		if slots_dict.has(str(slot)):
+			slots_dict.erase(str(slot))
+			if int(meta_doc.get("last_slot", 0)) == slot:
+				meta_doc["last_slot"] = _pick_fallback_last_slot(slots_dict)
+			_write_meta_file(meta_doc)
+		return { "exists": false, "corrupted": false, "slot": slot }
+
 	var parsed: Dictionary = _read_parsed_save(path)
 	if parsed.is_empty():
-		parsed = _read_parsed_save(get_bak_path(slot_index))
+		parsed = _read_parsed_save(bak_path)
 	if parsed.is_empty():
-		return { "exists": false, "corrupted": true, "slot": slot_index }
-	var clock_raw: Variant = parsed.get("clock", {})
-	var clock: Dictionary = clock_raw if typeof(clock_raw) == TYPE_DICTIONARY else {}
-	var p_raw: Variant = parsed.get("player", {})
-	var p: Dictionary = p_raw if typeof(p_raw) == TYPE_DICTIONARY else {}
-	return {
-		"exists": true,
-		"corrupted": false,
-		"slot": slot_index,
-		"year": maxi(1, int(clock.get("year", 1))),
-		"season": str(clock.get("season", "spring")),
-		"day": clampi(int(clock.get("day", 1)), 1, TimeManager.DAYS_PER_SEASON),
-		"gold": maxi(0, int(p.get("gold", 0)))
-	}
+		return { "exists": false, "corrupted": true, "slot": slot }
 
-const SETTINGS_PATH: String = "user://settings.json"
+	var summary: Dictionary = _extract_summary_from_save(slot, parsed)
+	var meta_doc: Dictionary = _read_meta_file()
+	var slots_dict: Dictionary = meta_doc["slots"]
+	if not slots_dict.has(str(slot)) or int(slots_dict[str(slot)].get("day", -1)) != int(summary["day"]) or int(slots_dict[str(slot)].get("gold", -1)) != int(summary["gold"]):
+		slots_dict[str(slot)] = summary
+		if int(meta_doc.get("last_slot", 0)) <= 0:
+			meta_doc["last_slot"] = slot
+		_write_meta_file(meta_doc)
+	return summary
+
+func get_all_slot_summaries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in range(1, MAX_SLOTS + 1):
+		out.append(get_slot_summary(s))
+	return out
+
+func has_any_save() -> bool:
+	for s in range(1, MAX_SLOTS + 1):
+		if bool(get_slot_summary(s).get("exists", false)):
+			return true
+	return false
+
+func get_last_slot() -> int:
+	migrate_legacy_saves()
+	var meta_doc: Dictionary = _read_meta_file()
+	var candidate: int = int(meta_doc.get("last_slot", 0))
+	if candidate >= 1 and candidate <= MAX_SLOTS and bool(get_slot_summary(candidate).get("exists", false)):
+		return candidate
+	var best_slot: int = 0
+	var best_unix: int = -1
+	for s in range(1, MAX_SLOTS + 1):
+		var info: Dictionary = get_slot_summary(s)
+		if bool(info.get("exists", false)):
+			var u: int = int(info.get("last_saved_unix", 0))
+			if best_slot == 0 or u > best_unix:
+				best_slot = s
+				best_unix = u
+	return best_slot
+
+func _pick_fallback_last_slot(slots_dict: Dictionary) -> int:
+	var best_slot: int = 0
+	var best_unix: int = -1
+	for k in slots_dict.keys():
+		var s: int = int(k)
+		if s >= 1 and s <= MAX_SLOTS and (FileAccess.file_exists(get_save_path(s)) or FileAccess.file_exists(get_bak_path(s))):
+			var u: int = int(slots_dict[k].get("last_saved_unix", 0))
+			if best_slot == 0 or u > best_unix:
+				best_slot = s
+				best_unix = u
+	return best_slot
+
+func delete_slot(slot_index: int) -> bool:
+	var slot: int = clampi(slot_index, 1, MAX_SLOTS)
+	for path in [get_save_path(slot), get_tmp_path(slot), get_bak_path(slot)]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	var meta_doc: Dictionary = _read_meta_file()
+	var slots_dict: Dictionary = meta_doc["slots"]
+	slots_dict.erase(str(slot))
+	if int(meta_doc.get("last_slot", 0)) == slot:
+		meta_doc["last_slot"] = _pick_fallback_last_slot(slots_dict)
+	_write_meta_file(meta_doc)
+	_last_saved_unix_by_slot.erase(slot)
+	return true
+
+func migrate_legacy_saves(custom_legacy_paths: Array[String] = []) -> bool:
+	if _migrated_once and custom_legacy_paths.is_empty():
+		return false
+	if custom_legacy_paths.is_empty():
+		_migrated_once = true
+	var migrated_any: bool = false
+	var legacy_candidates: Array[String] = custom_legacy_paths if not custom_legacy_paths.is_empty() else LEGACY_SINGLE_PATHS
+
+	# Case 1: Legacy single save file exists while Slot 1 does not
+	var slot1_path: String = get_save_path(1)
+	if not FileAccess.file_exists(slot1_path):
+		for leg_path in legacy_candidates:
+			if not FileAccess.file_exists(leg_path):
+				continue
+			var parsed: Dictionary = _read_parsed_save(leg_path)
+			if parsed.is_empty():
+				continue
+			if typeof(parsed.get("meta", null)) != TYPE_DICTIONARY:
+				parsed["meta"] = {}
+			var meta: Dictionary = parsed["meta"]
+			if str(meta.get("farm_name", "")).strip_edges() == "":
+				meta["farm_name"] = DEFAULT_FARM_NAME
+			if not meta.has("livestock_count"):
+				var anims: Variant = parsed.get("animals", [])
+				meta["livestock_count"] = (anims as Array).size() if typeof(anims) == TYPE_ARRAY else 0
+			if not meta.has("last_saved_unix"):
+				meta["last_saved_unix"] = int(Time.get_unix_time_from_system())
+			if typeof(parsed.get("tutorial", null)) != TYPE_DICTIONARY:
+				var skip_tut: bool = _has_meaningful_progress(parsed)
+				parsed["tutorial"] = {
+					"step": 4 if skip_tut else 1,
+					"completed": skip_tut,
+					"tilled": false,
+					"planted": false,
+					"shipped": false
+				}
+			if _atomic_write_json(slot1_path, parsed, get_tmp_path(1), get_bak_path(1)):
+				_update_meta_for_slot(1, parsed, true)
+				DirAccess.rename_absolute(leg_path, leg_path + ".migrated.bak")
+				migrated_any = true
+				break
+
+	# Case 2: Existing v0.5.0 slot files on disk missing save_meta.json or tutorial metadata
+	for s in range(1, MAX_SLOTS + 1):
+		var sp: String = get_save_path(s)
+		if not FileAccess.file_exists(sp):
+			continue
+		var meta_doc: Dictionary = _read_meta_file()
+		var slots_dict: Dictionary = meta_doc["slots"]
+		var parsed: Dictionary = _read_parsed_save(sp)
+		if parsed.is_empty():
+			continue
+		var needs_meta_sync: bool = not slots_dict.has(str(s))
+		if needs_meta_sync:
+			_update_meta_for_slot(s, parsed, int(meta_doc.get("last_slot", 0)) <= 0)
+			migrated_any = true
+	return migrated_any
+
+func reset_all_managers(main_scene: Node = null) -> void:
+	TimeManager.reset_state()
+	InventoryManager.reset_state()
+	FriendshipManager.reset_state()
+	active_farm_name = DEFAULT_FARM_NAME
+	tutorial_step = 1
+	tutorial_completed = false
+	tutorial_tilled = false
+	tutorial_planted = false
+	tutorial_shipped = false
+
+	var target: Node = main_scene
+	if target == null and is_inside_tree() and get_tree():
+		target = get_tree().current_scene
+	if target != null:
+		var ft: Node = target.get("farm_tiles") if target.get("farm_tiles") != null else target.get_node_or_null("FarmTileManager")
+		if ft != null and ft.has_method("reset_state"):
+			ft.reset_state(true)
+		var am: Node = target.get("animal_manager") if target.get("animal_manager") != null else target.get_node_or_null("AnimalManager")
+		if am != null and am.has_method("reset_state"):
+			am.reset_state()
+		var sb: Node = target.get("shipping_bin") if target.get("shipping_bin") != null else target.get_node_or_null("ShippingBin")
+		if sb != null and "queued_items" in sb:
+			sb.queued_items.clear()
+		if "current_mine_floor" in target:
+			target.current_mine_floor = 1
+		if "max_mine_floor" in target:
+			target.max_mine_floor = 1
+		if "_cached_mine_floor" in target:
+			target._cached_mine_floor = -1
+		if "_cached_floor_layout" in target and target._cached_floor_layout is Dictionary:
+			target._cached_floor_layout.clear()
+
+	EventBus.tutorial_updated.emit(tutorial_step, tutorial_completed)
+
+func prepare_new_farm(slot_index: int, farm_name: String = DEFAULT_FARM_NAME) -> void:
+	var slot: int = clampi(slot_index, 1, MAX_SLOTS)
+	delete_slot(slot)
+	reset_all_managers()
+	active_slot = slot
+	var clean_name: String = farm_name.strip_edges()
+	active_farm_name = clean_name if clean_name != "" else DEFAULT_FARM_NAME
+	_pending_new_farm = true
+
+func prepare_load_slot(slot_index: int) -> void:
+	var slot: int = clampi(slot_index, 1, MAX_SLOTS)
+	reset_all_managers()
+	active_slot = slot
+	_pending_new_farm = false
+
+func consume_pending_new_farm() -> bool:
+	var res: bool = _pending_new_farm
+	_pending_new_farm = false
+	return res
+
+func skip_tutorial() -> void:
+	if tutorial_completed:
+		return
+	tutorial_completed = true
+	EventBus.tutorial_updated.emit(tutorial_step, tutorial_completed)
+
+func _on_tutorial_item_shipped(_item_id: String, _qty: int, _quality: int) -> void:
+	_on_tutorial_action("shipped")
+
+func _on_tutorial_action(action_name: String) -> void:
+	if tutorial_completed:
+		return
+	var changed: bool = false
+	match tutorial_step:
+		1:
+			if action_name == "tilled" and not tutorial_tilled:
+				tutorial_tilled = true
+				changed = true
+			elif action_name == "planted" and not tutorial_planted:
+				tutorial_planted = true
+				changed = true
+			if tutorial_tilled and tutorial_planted:
+				tutorial_step = 2
+				changed = true
+				EventBus.toast_requested.emit("Langkah 1 selesai! Lanjut: Siram tanaman.")
+		2:
+			if action_name == "watered":
+				tutorial_step = 3
+				changed = true
+				EventBus.toast_requested.emit("Langkah 2 selesai! Lanjut: Jelajah kebun.")
+		3:
+			if action_name == "foraged" or action_name == "talked_npc":
+				tutorial_step = 4
+				changed = true
+				EventBus.toast_requested.emit("Langkah 3 selesai! Lanjut: Jual 1 item & tidur.")
+		4:
+			if action_name == "shipped" and not tutorial_shipped:
+				tutorial_shipped = true
+				changed = true
+			elif action_name == "slept" and tutorial_shipped:
+				tutorial_completed = true
+				changed = true
+				InventoryManager.add_gold(50)
+				AudioManager.play_sfx_named("bonus")
+				EventBus.toast_requested.emit("★ Tutorial Day-1 selesai! Bonus pemula +50g!")
+	if changed:
+		EventBus.tutorial_updated.emit(tutorial_step, tutorial_completed)
 
 func save_settings(settings: Dictionary) -> bool:
-	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(settings, "\t"))
-	file.flush()
-	file.close()
-	return true
+	return _atomic_write_json(SETTINGS_PATH, settings, SETTINGS_PATH + ".tmp", "")
 
 func load_settings() -> Dictionary:
 	return _read_parsed_save(SETTINGS_PATH)

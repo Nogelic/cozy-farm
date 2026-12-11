@@ -45,6 +45,10 @@ var _pause_panel: PanelContainer
 var _festival_panel: PanelContainer
 var _festival_list: VBoxContainer
 var _onboarding_banner: PanelContainer
+var _tutorial_card: PanelContainer
+var _tutorial_title_lbl: Label
+var _tutorial_desc_lbl: Label
+var _tutorial_skip_btn: Button
 var _safe_margins: Dictionary = { "left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0 }
 
 func _ready() -> void:
@@ -64,6 +68,8 @@ func _ready() -> void:
 	EventBus.inventory_updated.connect(_update_buff_badge)
 	EventBus.day_started.connect(func(_y, _s, _d, _w): _update_buff_badge())
 	EventBus.toast_requested.connect(_show_toast)
+	if EventBus.has_signal("tutorial_updated"):
+		EventBus.tutorial_updated.connect(func(_s, _c): refresh_tutorial())
 	_on_minute_changed(TimeManager.year, TimeManager.get_season(), TimeManager.day, TimeManager.minute_of_day)
 	_on_gold_changed(InventoryManager.gold, 0)
 	_on_stamina_changed(InventoryManager.stamina, InventoryManager.max_stamina)
@@ -475,7 +481,7 @@ func is_modal_open() -> bool:
 
 func get_interactive_controls() -> Array[Control]:
 	var ctrls: Array[Control] = []
-	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _recap_panel, _shipping_panel, _pause_panel]:
+	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _recap_panel, _shipping_panel, _pause_panel]:
 		if c is Control:
 			ctrls.append(c as Control)
 	return ctrls
@@ -789,11 +795,11 @@ func _setup_pause_panel() -> void:
 	_pause_panel.name = "PausePanel"
 	_pause_panel.visible = false
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_panel.custom_minimum_size = Vector2(260, 260)
+	_pause_panel.custom_minimum_size = Vector2(260, 290)
 	_pause_panel.offset_left = -130.0
-	_pause_panel.offset_top = -130.0
+	_pause_panel.offset_top = -145.0
 	_pause_panel.offset_right = 130.0
-	_pause_panel.offset_bottom = 130.0
+	_pause_panel.offset_bottom = 145.0
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.14, 0.11, 0.08, 0.96)
 	sb.border_color = Color(0.85, 0.68, 0.40, 1.0)
@@ -896,6 +902,19 @@ func _setup_pause_panel() -> void:
 	)
 	vbox.add_child(auto_tool_btn)
 
+	var return_title_btn := Button.new()
+	return_title_btn.name = "ReturnToTitleButton"
+	return_title_btn.text = "Simpan & Ke Menu Utama"
+	return_title_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_save_active_game()
+		_pause_panel.visible = false
+		TimeManager.is_paused = false
+		if is_inside_tree() and get_tree():
+			get_tree().change_scene_to_file("res://scenes/ui/TitleScreen.tscn")
+	)
+	vbox.add_child(return_title_btn)
+
 	var quit_btn := Button.new()
 	quit_btn.name = "QuitButton"
 	quit_btn.text = "Keluar Game"
@@ -949,6 +968,8 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 		_harvest_all_btn.position = Vector2(right_edge - 94.0, 104.0 + top_m)
 	if _daily_btn:
 		_daily_btn.position = Vector2(right_edge - 94.0, 134.0 + top_m)
+	if _tutorial_card and is_instance_valid(_tutorial_card):
+		_tutorial_card.position = Vector2(maxf(212.0 + left_m, right_edge - 328.0), 34.0 + top_m)
 	if _onboarding_banner and is_instance_valid(_onboarding_banner):
 		_onboarding_banner.offset_left = 100.0 + left_m
 		_onboarding_banner.offset_right = -100.0 - right_m
@@ -960,28 +981,92 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 			tl.position = Vector2(maxf(140.0 + left_m, vp_size.x * 0.5 - 140.0), 82.0 + top_m)
 
 func _setup_onboarding_banner() -> void:
-	if TimeManager.day != 1 or TimeManager.year != 1 or TimeManager.get_season() != "spring":
+	_tutorial_card = PanelContainer.new()
+	_tutorial_card.name = "TutorialCard"
+	_tutorial_card.custom_minimum_size = Vector2(226, 38)
+	_tutorial_card.position = Vector2(312, 34)
+	_tutorial_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	var card_sb := StyleBoxFlat.new()
+	card_sb.bg_color = Color(0.14, 0.10, 0.07, 0.90)
+	card_sb.border_color = Color(0.86, 0.70, 0.36, 0.95)
+	card_sb.set_border_width_all(1)
+	card_sb.set_corner_radius_all(5)
+	card_sb.content_margin_left = 6.0
+	card_sb.content_margin_right = 6.0
+	card_sb.content_margin_top = 4.0
+	card_sb.content_margin_bottom = 4.0
+	_tutorial_card.add_theme_stylebox_override("panel", card_sb)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+	hbox.mouse_filter = Control.MOUSE_FILTER_PASS
+
+	var text_col := VBoxContainer.new()
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 1)
+	text_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_tutorial_title_lbl = Label.new()
+	_tutorial_title_lbl.name = "TutorialTitleLabel"
+	_tutorial_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_title_lbl.add_theme_font_size_override("font_size", 9)
+	_tutorial_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
+	text_col.add_child(_tutorial_title_lbl)
+
+	_tutorial_desc_lbl = Label.new()
+	_tutorial_desc_lbl.name = "TutorialDescLabel"
+	_tutorial_desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_desc_lbl.add_theme_font_size_override("font_size", 8)
+	_tutorial_desc_lbl.add_theme_color_override("font_color", Color(0.95, 0.93, 0.85))
+	text_col.add_child(_tutorial_desc_lbl)
+	hbox.add_child(text_col)
+
+	_tutorial_skip_btn = Button.new()
+	_tutorial_skip_btn.name = "TutorialSkipButton"
+	_tutorial_skip_btn.text = "Lewati"
+	_tutorial_skip_btn.focus_mode = Control.FOCUS_NONE
+	_tutorial_skip_btn.custom_minimum_size = Vector2(42, 22)
+	_tutorial_skip_btn.add_theme_font_size_override("font_size", 8)
+	var skip_sb := _make_compact_btn_style(Color(0.28, 0.18, 0.12, 0.95), Color(0.82, 0.64, 0.36, 0.9))
+	_tutorial_skip_btn.add_theme_stylebox_override("normal", skip_sb)
+	_tutorial_skip_btn.add_theme_stylebox_override("hover", skip_sb)
+	_tutorial_skip_btn.add_theme_stylebox_override("pressed", skip_sb)
+	_tutorial_skip_btn.pressed.connect(_on_tutorial_skip_pressed)
+	hbox.add_child(_tutorial_skip_btn)
+
+	_tutorial_card.add_child(hbox)
+	add_child(_tutorial_card)
+	refresh_tutorial()
+
+func _on_tutorial_skip_pressed() -> void:
+	AudioManager.play_sfx_named("ui_click")
+	SaveManager.skip_tutorial()
+	_save_active_game()
+	refresh_tutorial()
+	EventBus.toast_requested.emit("Tutorial dilewati.")
+
+func refresh_tutorial() -> void:
+	if _tutorial_card == null:
 		return
-	var banner := PanelContainer.new()
-	_onboarding_banner = banner
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	banner.offset_left = 100.0
-	banner.offset_right = -100.0
-	banner.offset_top = -74.0
-	banner.offset_bottom = -48.0
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.10, 0.08, 0.06, 0.82)
-	style.set_corner_radius_all(6)
-	banner.add_theme_stylebox_override("panel", style)
-	var lbl := Label.new()
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.text = "Tips Hari 1: 1) Cangkul tanah  2) Pilih Benih & Tanam  3) Siram / Tidur di Kasur"
-	banner.add_child(lbl)
-	add_child(banner)
-	var t := get_tree().create_timer(18.0)
-	t.timeout.connect(func():
-		if is_instance_valid(banner):
-			banner.queue_free())
+	if SaveManager.tutorial_completed:
+		_tutorial_card.visible = false
+		return
+	_tutorial_card.visible = true
+	match SaveManager.tutorial_step:
+		1:
+			_tutorial_title_lbl.text = "1/4 Mulai Berkebun"
+			var c_flag: String = "✓" if SaveManager.tutorial_tilled else "○"
+			var t_flag: String = "✓" if SaveManager.tutorial_planted else "○"
+			_tutorial_desc_lbl.text = "%s Cangkul  %s Tanam 1 benih" % [c_flag, t_flag]
+		2:
+			_tutorial_title_lbl.text = "2/4 Siram & Kolam"
+			_tutorial_desc_lbl.text = "Siram tanaman (isi air di Kolam)"
+		3:
+			_tutorial_title_lbl.text = "3/4 Jelajah Kebun"
+			_tutorial_desc_lbl.text = "Petik buah liar / bicara Aria & Bima"
+		4:
+			_tutorial_title_lbl.text = "4/4 Jual & Istirahat"
+			var j_flag: String = "✓" if SaveManager.tutorial_shipped else "○"
+			_tutorial_desc_lbl.text = "%s Jual 1 item • Tidur di Kasur" % j_flag
+		_:
+			_tutorial_card.visible = false

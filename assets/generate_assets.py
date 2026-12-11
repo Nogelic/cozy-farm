@@ -877,6 +877,202 @@ def gen_animals_and_decor() -> None:
     c.save("sprites/animals_and_decor.png")
 
 
+def _draw_scaled_grid(grid_w: int, grid_h: int, scale: int, draw_fn) -> Canvas:
+    small = Canvas(grid_w, grid_h)
+    draw_fn(small)
+    out = Canvas(grid_w * scale, grid_h * scale)
+    for gy in range(grid_h):
+        for gx in range(grid_w):
+            idx = (gy * grid_w + gx) * 4
+            col = (small.buf[idx], small.buf[idx + 1], small.buf[idx + 2], small.buf[idx + 3])
+            if col[3] == 0:
+                continue
+            out.rect(gx * scale, gy * scale, scale, scale, col)
+    return out
+
+
+def _draw_farmhouse_emblem(c: Canvas, ox: int, oy: int) -> None:
+    # 24x24 cozy farmhouse + sprout/turnip emblem at (ox, oy)
+    ROOF_D = (146, 44, 38, 255)
+    ROOF_M = (196, 66, 52, 255)
+    ROOF_L = (224, 96, 72, 255)
+    WALL_L = (248, 228, 192, 255)
+    WALL_S = (224, 196, 152, 255)
+    WIN_G = (255, 224, 112, 255)
+    TURNIP_B = (248, 240, 212, 255)
+    TURNIP_S = (218, 200, 168, 255)
+    TURNIP_TOP = (214, 152, 198, 255)
+
+    # Contact shadow
+    c.ellipse(ox + 12, oy + 21, 9.5, 2.2, (32, 46, 24, 130))
+
+    # Chimney
+    c.rect(ox + 16, oy + 2, 3, 5, OUTLINE)
+    c.rect(ox + 17, oy + 3, 1, 3, (176, 108, 86, 255))
+    c.px(ox + 17, oy + 1, (244, 244, 240, 200))
+    c.px(ox + 18, oy + 0, (244, 244, 240, 150))
+
+    # Pitched cozy roof
+    for row in range(7):
+        w = 8 + row * 2
+        rx = ox + 12 - w // 2
+        ry = oy + 4 + row
+        c.hline(rx - 1, ry, w + 2, OUTLINE)
+        col = ROOF_L if row < 2 else (ROOF_M if row < 5 else ROOF_D)
+        c.hline(rx, ry, w, col)
+    c.hline(ox + 3, oy + 11, 18, OUTLINE)
+
+    # Timber walls
+    c.rect(ox + 5, oy + 11, 14, 10, OUTLINE)
+    c.rect(ox + 6, oy + 12, 12, 8, WALL_L)
+    c.hline(ox + 6, oy + 12, 12, WALL_S)
+    c.vline(ox + 6, oy + 12, 8, WOOD_MID)
+    c.vline(ox + 17, oy + 12, 8, WOOD_MID)
+
+    # Door & warm glowing window
+    c.rect(ox + 10, oy + 14, 4, 6, WOOD_DARK)
+    c.rect(ox + 11, oy + 15, 2, 5, WOOD_LIGHT)
+    c.px(ox + 12, oy + 17, (255, 214, 82, 255))
+    c.rect(ox + 7, oy + 14, 2, 3, WOOD_DARK)
+    c.rect(ox + 7, oy + 14, 2, 2, WIN_G)
+    c.rect(ox + 15, oy + 14, 2, 3, WOOD_DARK)
+    c.rect(ox + 15, oy + 14, 2, 2, WIN_G)
+
+    # Cozy sprout + turnip badge on bottom-right foreground
+    c.rect(ox + 16, oy + 16, 5, 5, OUTLINE)
+    c.rect(ox + 17, oy + 17, 3, 3, TURNIP_B)
+    c.px(ox + 19, oy + 19, TURNIP_S)
+    c.hline(ox + 17, oy + 17, 3, TURNIP_TOP)
+    c.vline(ox + 18, oy + 13, 3, GRASS_DEEP)
+    c.rect(ox + 16, oy + 13, 2, 2, GRASS_LIGHT)
+    c.rect(ox + 19, oy + 12, 2, 2, GRASS_LIGHT)
+
+
+def _draw_pixel_text(c: Canvas, text: str, ox: int, oy: int, fg: tuple, shadow: tuple) -> int:
+    FONT_5X7 = {
+        "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
+        "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+        "Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+        "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+        "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+        "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+        "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+        "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+        " ": ["000", "000", "000", "000", "000", "000", "000"],
+    }
+    cx = ox
+    for ch in text:
+        glyph = FONT_5X7.get(ch, FONT_5X7[" "])
+        for ry, row in enumerate(glyph):
+            for rx, bit in enumerate(row):
+                if bit == "1":
+                    c.px(cx + rx + 1, oy + ry + 1, shadow)
+        for ry, row in enumerate(glyph):
+            for rx, bit in enumerate(row):
+                if bit == "1":
+                    c.px(cx + rx, oy + ry, fg)
+        cx += len(glyph[0]) + 2
+    return cx - ox
+
+
+def gen_icons_and_splash() -> None:
+    SKY_TOP = (106, 184, 224, 255)
+    SKY_MID = (168, 214, 228, 255)
+    SKY_HORIZON = (242, 220, 164, 255)
+    SUN_GLOW = (255, 236, 148, 255)
+
+    def paint_bg(c: Canvas, w: int, h: int) -> None:
+        horizon_y = int(h * 0.56)
+        for y in range(h):
+            for x in range(w):
+                ht = hash2(x, y, 404)
+                if y < horizon_y:
+                    t = y / max(1, horizon_y)
+                    col = SKY_TOP if t < 0.45 else (SKY_MID if t < 0.8 else SKY_HORIZON)
+                    if 6 <= x <= 13 and 5 <= y <= 10 and (x + y) % 3 != 0:
+                        col = SUN_GLOW
+                    elif ht > 244 and y < horizon_y - 3:
+                        col = (248, 246, 238, 255)
+                    c.px(x, y, col)
+                else:
+                    if y == horizon_y:
+                        c.px(x, y, GRASS_LIGHT)
+                    elif ht < 34:
+                        c.px(x, y, GRASS_DARK)
+                    elif ht > 224:
+                        c.px(x, y, GRASS_LIGHT)
+                    else:
+                        c.px(x, y, GRASS_BASE)
+        # Small daisies in meadow foreground
+        for fx, fy in [(int(w * 0.18), int(h * 0.78)), (int(w * 0.82), int(h * 0.74)), (int(w * 0.28), int(h * 0.88))]:
+            c.px(fx, fy, (255, 222, 82, 255))
+            c.px(fx - 1, fy, (255, 248, 226, 255))
+            c.px(fx + 1, fy, (255, 248, 226, 255))
+            c.px(fx, fy - 1, (255, 248, 226, 255))
+
+    # 1. icon_main_192.png (32x32 grid * 6 = 192x192)
+    def draw_main_icon(c: Canvas) -> None:
+        paint_bg(c, 32, 32)
+        _draw_farmhouse_emblem(c, 4, 4)
+        # Subtle warm border frame
+        for i in range(32):
+            c.px(i, 0, WOOD_DARK)
+            c.px(i, 31, WOOD_DARK)
+            c.px(0, i, WOOD_DARK)
+            c.px(31, i, WOOD_DARK)
+        for i in range(1, 31):
+            c.px(i, 1, WOOD_LIGHT)
+            c.px(i, 30, WOOD_MID)
+            c.px(1, i, WOOD_LIGHT)
+            c.px(30, i, WOOD_MID)
+
+    _draw_scaled_grid(32, 32, 6, draw_main_icon).save("icons/icon_main_192.png")
+
+    # 2. icon_adaptive_fg_432.png (48x48 grid * 9 = 432x432)
+    # Safe zone 66% center is 9..38; emblem occupies 12..35 (strictly centered inside safe zone)
+    def draw_adaptive_fg(c: Canvas) -> None:
+        _draw_farmhouse_emblem(c, 12, 12)
+
+    _draw_scaled_grid(48, 48, 9, draw_adaptive_fg).save("icons/icon_adaptive_fg_432.png")
+
+    # 3. icon_adaptive_bg_432.png (48x48 grid * 9 = 432x432)
+    def draw_adaptive_bg(c: Canvas) -> None:
+        paint_bg(c, 48, 48)
+
+    _draw_scaled_grid(48, 48, 9, draw_adaptive_bg).save("icons/icon_adaptive_bg_432.png")
+
+    # 4. boot_splash.png (160x90 grid * 3 = 480x270)
+    SPLASH_BG = (46, 69, 39, 255)
+
+    def draw_boot_splash(c: Canvas) -> None:
+        c.rect(0, 0, 160, 90, SPLASH_BG)
+        # Subtle warm meadow vignette dots
+        for y in range(90):
+            for x in range(160):
+                h = hash2(x, y, 777)
+                if h > 246:
+                    c.px(x, y, (62, 92, 50, 255))
+        # Cozy parchment/wood emblem plaque centered
+        c.rect(28, 16, 104, 58, WOOD_DARK)
+        c.rect(29, 17, 102, 56, WOOD_MID)
+        c.rect(31, 19, 98, 52, WOOD_HIGH)
+        c.rect(33, 21, 94, 48, PARCHMENT)
+        c.hline(33, 68, 94, PARCHMENT_SHADE)
+        # Farmhouse emblem centered near top of plaque
+        _draw_farmhouse_emblem(c, 68, 23)
+        # Pixel title text "COZY FARM" centered below emblem
+        text_w = _draw_pixel_text(Canvas(1, 1), "COZY FARM", 0, 0, WOOD_DARK, WOOD_DARK)
+        tx = (160 - text_w) // 2 + 1
+        _draw_pixel_text(c, "COZY FARM", tx, 52, (98, 52, 22, 255), (212, 184, 138, 255))
+        # Decorative meadow bar
+        c.hline(48, 62, 64, GRASS_BASE)
+        c.hline(52, 63, 56, GRASS_DARK)
+        c.px(44, 55, (255, 222, 96, 255))
+        c.px(115, 55, (255, 222, 96, 255))
+
+    _draw_scaled_grid(160, 90, 3, draw_boot_splash).save("icons/boot_splash.png")
+
+
 if __name__ == "__main__":
     gen_terrain()
     gen_crops_and_props()
@@ -885,4 +1081,5 @@ if __name__ == "__main__":
     gen_particles_and_lights()
     gen_ui_9slice()
     gen_animals_and_decor()
+    gen_icons_and_splash()
     print("Generated all cozy pixel-art & 9-slice UI assets successfully.")
