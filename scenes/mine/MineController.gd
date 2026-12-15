@@ -1,0 +1,271 @@
+extends Node2D
+
+signal exited_mine
+
+const ARENA_W: int = 12
+const ARENA_H: int = 10
+const TILE_SIZE: int = 16
+const MAX_FLOOR: int = 15
+const SHEET_PATH := "res://assets/sprites/mine_and_kitchen.png"
+
+var active: bool = false
+var current_floor: int = 1
+var deepest_floor: int = 1
+var nodes: Dictionary = {} # "x,y" -> { type: String, hp: int, max_hp: int }
+var downward_ladder_pos: Vector2i = Vector2i(-1, -1)
+var exit_ladder_pos: Vector2i = Vector2i(1, 1)
+
+var _floor_layer: Node2D
+var _props_layer: Node2D
+var _node_sprites: Dictionary = {}
+var _ladder_sprite: Sprite2D
+var _exit_sprite: Sprite2D
+var _sheet_tex: Texture2D
+var _torch_anim_time: float = 0.0
+var _torches: Array[Sprite2D] = []
+
+func _ready() -> void:
+	visible = false
+	y_sort_enabled = true
+	_sheet_tex = load(SHEET_PATH)
+	_floor_layer = Node2D.new()
+	_floor_layer.name = "MineFloorLayer"
+	_floor_layer.z_index = -10
+	add_child(_floor_layer)
+	_props_layer = Node2D.new()
+	_props_layer.name = "MinePropsLayer"
+	_props_layer.y_sort_enabled = true
+	add_child(_props_layer)
+
+func _process(delta: float) -> void:
+	if not active:
+		return
+	var dt: float = minf(delta, 0.05)
+	_torch_anim_time += dt * 5.0
+	for i in range(_torches.size()):
+		var t: Sprite2D = _torches[i]
+		if is_instance_valid(t):
+			var flicker: float = 0.85 + 0.15 * sin(_torch_anim_time + float(i) * 1.7)
+			t.modulate = Color(1.0, 0.78, 0.42, flicker)
+
+func enter_mine(floor_num: int, player: Node2D = null) -> void:
+	current_floor = clampi(floor_num, 1, MAX_FLOOR)
+	deepest_floor = maxi(deepest_floor, current_floor)
+	active = true
+	visible = true
+	_build_floor(current_floor)
+	if player != null:
+		player.global_position = to_global(Vector2(float(exit_ladder_pos.x) * TILE_SIZE + 8.0, float(exit_ladder_pos.y + 1) * TILE_SIZE + 8.0))
+	if is_instance_valid(AudioManager) and AudioManager.has_method("set_mine_context"):
+		AudioManager.set_mine_context(true)
+	EventBus.toast_requested.emit("Tambang Lantai %d" % current_floor)
+
+func exit_mine(player: Node2D = null, return_world_pos: Vector2 = Vector2.ZERO) -> void:
+	if not active:
+		return
+	active = false
+	visible = false
+	_clear_arena()
+	if player != null and return_world_pos != Vector2.ZERO:
+		player.global_position = return_world_pos
+	if is_instance_valid(AudioManager) and AudioManager.has_method("set_mine_context"):
+		AudioManager.set_mine_context(false)
+	exited_mine.emit()
+
+func _clear_arena() -> void:
+	for c in _floor_layer.get_children():
+		c.queue_free()
+	for c in _props_layer.get_children():
+		c.queue_free()
+	_node_sprites.clear()
+	_torches.clear()
+	_ladder_sprite = null
+	_exit_sprite = null
+
+func _build_floor(floor_num: int) -> void:
+	_clear_arena()
+	nodes.clear()
+	downward_ladder_pos = Vector2i(-1, -1)
+	exit_ladder_pos = Vector2i(1, 1)
+
+	# Build cavern floor & border walls (12x10)
+	for y in range(ARENA_H):
+		for x in range(ARENA_W):
+			var is_wall: bool = (x == 0 or y == 0 or x == ARENA_W - 1 or y == ARENA_H - 1)
+			var tile := Sprite2D.new()
+			tile.texture = _sheet_tex
+			tile.region_enabled = true
+			tile.region_rect = Rect2(16 if is_wall else 0, 64, 16, 16)
+			tile.position = Vector2(float(x * TILE_SIZE + 8), float(y * TILE_SIZE + 8))
+			_floor_layer.add_child(tile)
+
+	# Wall torches using Sprite2D + CanvasItemMaterial BLEND_MODE_ADD (ZERO PointLight2D)
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for tx in [2, 6, 9]:
+		var torch := Sprite2D.new()
+		torch.texture = _sheet_tex
+		torch.region_enabled = true
+		torch.region_rect = Rect2(144, 64, 16, 16)
+		torch.material = add_mat
+		torch.position = Vector2(float(tx * TILE_SIZE + 8), 10.0)
+		_props_layer.add_child(torch)
+		_torches.append(torch)
+
+	# Always-accessible Exit Ladder at (1, 1)
+	_exit_sprite = Sprite2D.new()
+	_exit_sprite.texture = _sheet_tex
+	_exit_sprite.region_enabled = true
+	_exit_sprite.region_rect = Rect2(112, 64, 16, 16)
+	_exit_sprite.position = Vector2(float(exit_ladder_pos.x * TILE_SIZE + 8), float(exit_ladder_pos.y * TILE_SIZE + 8))
+	_props_layer.add_child(_exit_sprite)
+
+	# Spawn rock/ore nodes
+	var rock_count: int = randi_range(12, 18)
+	for _i in range(rock_count):
+		var gx: int = randi_range(1, ARENA_W - 2)
+		var gy: int = randi_range(2, ARENA_H - 2)
+		if Vector2i(gx, gy) == exit_ladder_pos or Vector2i(gx, gy) == Vector2i(exit_ladder_pos.x, exit_ladder_pos.y + 1):
+			continue
+		var k := "%d,%d" % [gx, gy]
+		if nodes.has(k):
+			continue
+		var node_data: Dictionary = _roll_node_for_floor(floor_num)
+		nodes[k] = node_data
+		var spr := Sprite2D.new()
+		spr.texture = _sheet_tex
+		spr.region_enabled = true
+		spr.region_rect = _get_node_rect(str(node_data.get("type", "rock")))
+		spr.position = Vector2(float(gx * TILE_SIZE + 8), float(gy * TILE_SIZE + 8))
+		_props_layer.add_child(spr)
+		_node_sprites[k] = spr
+
+func _roll_node_for_floor(floor_num: int) -> Dictionary:
+	var r: float = randf()
+	if floor_num <= 5:
+		if r < 0.35:
+			return { "type": "copper", "hp": 2, "max_hp": 2 }
+		return { "type": "rock", "hp": 1, "max_hp": 1 }
+	elif floor_num <= 10:
+		if r < 0.40:
+			return { "type": "iron", "hp": 4, "max_hp": 4 }
+		return { "type": "rock", "hp": 2, "max_hp": 2 }
+	else:
+		if r < 0.45:
+			return { "type": "gold", "hp": 6, "max_hp": 6 }
+		return { "type": "rock", "hp": 3, "max_hp": 3 }
+
+func _get_node_rect(node_type: String) -> Rect2:
+	match node_type:
+		"copper":
+			return Rect2(48, 64, 16, 16)
+		"iron":
+			return Rect2(64, 64, 16, 16)
+		"gold":
+			return Rect2(80, 64, 16, 16)
+		_:
+			return Rect2(32, 64, 16, 16)
+
+func get_pickaxe_damage() -> int:
+	if InventoryManager.get_meta("pickaxe_lv3", false):
+		return 3
+	if InventoryManager.get_meta("pickaxe_lv2", false):
+		return 2
+	return 1
+
+func _roll_drop_for_node(node_type: String, floor_num: int) -> Dictionary:
+	var luck_bonus: float = 0.15 if InventoryManager.has_active_buff("mine_luck") else 0.0
+	var r: float = randf()
+	if floor_num <= 5:
+		if node_type == "copper":
+			return { "item_id": "ore_copper", "qty": 2 if randf() < 0.3 + luck_bonus else 1, "is_gem": false }
+		if r < 0.14 + luck_bonus:
+			return { "item_id": "gem_quartz", "qty": 1, "is_gem": true }
+		if r < 0.40:
+			return { "item_id": "res_coal", "qty": 1, "is_gem": false }
+		return { "item_id": "res_stone", "qty": 1, "is_gem": false }
+	elif floor_num <= 10:
+		if node_type == "iron":
+			return { "item_id": "ore_iron", "qty": 2 if randf() < 0.3 + luck_bonus else 1, "is_gem": false }
+		if r < 0.16 + luck_bonus:
+			return { "item_id": "gem_amethyst", "qty": 1, "is_gem": true }
+		if r < 0.42:
+			return { "item_id": "res_coal", "qty": 1, "is_gem": false }
+		return { "item_id": "res_stone", "qty": 1, "is_gem": false }
+	else:
+		if node_type == "gold":
+			return { "item_id": "ore_gold", "qty": 2 if randf() < 0.3 + luck_bonus else 1, "is_gem": false }
+		if r < 0.10 + luck_bonus * 0.5:
+			return { "item_id": "gem_emerald", "qty": 1, "is_gem": true }
+		if r < 0.24 + luck_bonus:
+			return { "item_id": "gem_ruby", "qty": 1, "is_gem": true }
+		return { "item_id": "res_stone", "qty": 1, "is_gem": false }
+
+func interact_at_world(world_pos: Vector2, player: Node2D = null, farm_return_pos: Vector2 = Vector2.ZERO) -> String:
+	if not active:
+		return "inactive"
+	var local_pos: Vector2 = to_local(world_pos)
+	var gx: int = clampi(floori(local_pos.x / TILE_SIZE), 0, ARENA_W - 1)
+	var gy: int = clampi(floori(local_pos.y / TILE_SIZE), 0, ARENA_H - 1)
+	var gpos := Vector2i(gx, gy)
+	if gpos == exit_ladder_pos:
+		exit_mine(player, farm_return_pos)
+		return "exit"
+	if downward_ladder_pos != Vector2i(-1, -1) and gpos == downward_ladder_pos:
+		if current_floor < MAX_FLOOR:
+			enter_mine(current_floor + 1, player)
+		else:
+			EventBus.toast_requested.emit("Sudah di Lantai %d (Dasar Tambang)!" % MAX_FLOOR)
+		return "descend"
+	return hit_node_at(gpos)
+
+func hit_node_at(gpos: Vector2i) -> String:
+	var k := "%d,%d" % [gpos.x, gpos.y]
+	if not nodes.has(k):
+		return "empty"
+	var base_cost: int = 2
+	var cost: int = InventoryManager.get_effective_stamina_cost(base_cost)
+	if InventoryManager.stamina < cost:
+		EventBus.toast_requested.emit("Stamina habis! Makan atau keluar tambang.")
+		return "no_stamina"
+	var node_data: Dictionary = nodes[k]
+	var dmg: int = get_pickaxe_damage()
+	var new_hp: int = int(node_data.get("hp", 1)) - dmg
+	AudioManager.play_sfx_named("mine_hit")
+	if new_hp > 0:
+		InventoryManager.consume_stamina(cost)
+		node_data["hp"] = new_hp
+		nodes[k] = node_data
+		return "damaged"
+	# Node will break — Full-Bag Guard BEFORE removing node!
+	var drop: Dictionary = _roll_drop_for_node(str(node_data.get("type", "rock")), current_floor)
+	var drop_id: String = str(drop.get("item_id", "res_stone"))
+	var drop_qty: int = int(drop.get("qty", 1))
+	if not InventoryManager.can_add_item(drop_id, drop_qty):
+		EventBus.toast_requested.emit("Tas penuh!")
+		return "bag_full"
+	InventoryManager.consume_stamina(cost)
+	InventoryManager.add_item(drop_id, drop_qty)
+	InventoryManager.record_almanac(drop_id, drop_qty)
+	nodes.erase(k)
+	if _node_sprites.has(k):
+		var spr: Sprite2D = _node_sprites[k]
+		if is_instance_valid(spr):
+			spr.queue_free()
+		_node_sprites.erase(k)
+	if bool(drop.get("is_gem", false)):
+		AudioManager.play_sfx_named("gem_found")
+	var item_name: String = str(GameData.get_item(drop_id).get("name", drop_id))
+	EventBus.toast_requested.emit("+%dx %s" % [drop_qty, item_name])
+	# Guarantee downward ladder by final rock
+	if downward_ladder_pos == Vector2i(-1, -1) and current_floor < MAX_FLOOR:
+		if nodes.is_empty() or randf() < 0.25:
+			downward_ladder_pos = gpos
+			_ladder_sprite = Sprite2D.new()
+			_ladder_sprite.texture = _sheet_tex
+			_ladder_sprite.region_enabled = true
+			_ladder_sprite.region_rect = Rect2(96, 64, 16, 16)
+			_ladder_sprite.position = Vector2(float(gpos.x * TILE_SIZE + 8), float(gpos.y * TILE_SIZE + 8))
+			_props_layer.add_child(_ladder_sprite)
+			EventBus.toast_requested.emit("Tangga turun ke Lantai %d terbuka!" % (current_floor + 1))
+	return "broken"

@@ -6,8 +6,8 @@ const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 @onready var ground_layer: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
 @onready var path_layer: TileMapLayer = get_node_or_null("PathLayer") as TileMapLayer
 @onready var day_night_modulate: CanvasModulate = get_node_or_null("DayNightModulate") as CanvasModulate
-@onready var house_light: PointLight2D = get_node_or_null("Bed/HouseLight") as PointLight2D
-@onready var mine_light: PointLight2D = get_node_or_null("MineSpot/MineLight") as PointLight2D
+@onready var house_light: Sprite2D = get_node_or_null("Bed/HouseLight") as Sprite2D
+@onready var mine_light: Sprite2D = get_node_or_null("MineSpot/MineLight") as Sprite2D
 @onready var player: CharacterBody2D = $Player
 @onready var farm_tiles: Node2D = $FarmTileManager
 @onready var bed: Node2D = $Bed
@@ -25,6 +25,8 @@ const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 
 var _weather_particles: CPUParticles2D
 var npc_bima: CharacterBody2D
+var mine_controller: Node2D
+var _mine_return_pos: Vector2 = Vector2.ZERO
 var current_mine_floor: int = 1
 var max_mine_floor: int = 1
 var _cached_mine_floor: int = -1
@@ -47,11 +49,18 @@ func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
 	EventBus.stamina_changed.connect(_on_stamina_changed)
 	EventBus.minute_changed.connect(_on_minute_changed)
+	if EventBus.has_signal("house_upgraded"):
+		EventBus.house_upgraded.connect(_on_house_upgraded)
 	_setup_weather_particles()
 	WorldTilemapBuilder.populate_world_layers(ground_layer, path_layer)
 	_update_weather_particles(TimeManager.weather_today)
 	_update_day_night_lighting(TimeManager.minute_of_day)
 	_spawn_npc_bima()
+	mine_controller = preload("res://scenes/mine/MineController.gd").new()
+	mine_controller.name = "MineController"
+	mine_controller.position = Vector2(2000, 2000)
+	add_child(mine_controller)
+	EventBus.passed_out_overnight.connect(_on_passed_out_in_mine)
 	if animal_manager and animal_manager.animals.is_empty():
 		animal_manager.add_animal("chicken", "Chicky")
 		animal_manager.add_animal("cow", "Moomoo")
@@ -72,6 +81,7 @@ func _ready() -> void:
 			_apply_loaded_state(saved)
 	if hud and hud.has_method("refresh_tutorial"):
 		hud.refresh_tutorial()
+	_on_house_upgraded(InventoryManager.house_level)
 
 func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
@@ -106,6 +116,8 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 		var ppos: Dictionary = ppos_raw
 		if ppos.has("x") and ppos.has("y") and (typeof(ppos["x"]) == TYPE_FLOAT or typeof(ppos["x"]) == TYPE_INT) and (typeof(ppos["y"]) == TYPE_FLOAT or typeof(ppos["y"]) == TYPE_INT):
 			var target_pos := Vector2(float(ppos["x"]), float(ppos["y"]))
+			if target_pos.x > 1000.0 or target_pos.y > 1000.0:
+				target_pos = get_mine_return_pos()
 			if player.is_inside_tree():
 				player.global_position = target_pos
 			else:
@@ -113,7 +125,9 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 			if farm_tiles and player.has_method("get_target_grid_pos"):
 				farm_tiles.set_target_grid_pos(player.get_target_grid_pos())
 	current_mine_floor = maxi(1, int(saved.get("mine_floor", 1)))
-	max_mine_floor = maxi(current_mine_floor, int(saved.get("max_mine_floor", 1)))
+	max_mine_floor = maxi(current_mine_floor, int(saved.get("mine_deepest_floor", saved.get("max_mine_floor", 1))))
+	if mine_controller:
+		mine_controller.deepest_floor = max_mine_floor
 	_cached_mine_floor = -1
 	_cached_floor_layout.clear()
 	_update_weather_particles(TimeManager.weather_today)
@@ -121,6 +135,53 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 		hud.refresh_quest_toast()
 	if hud and hud.has_method("refresh_tutorial"):
 		hud.refresh_tutorial()
+	_on_house_upgraded(InventoryManager.house_level)
+
+func is_in_mine() -> bool:
+	return mine_controller != null and mine_controller.active
+
+func get_mine_return_pos() -> Vector2:
+	if _mine_return_pos != Vector2.ZERO:
+		return _mine_return_pos
+	if mine_spot != null:
+		return mine_spot.global_position + Vector2(0, 22)
+	return Vector2(64, -20)
+
+func enter_mine(floor_num: int) -> void:
+	if mine_controller == null:
+		return
+	_mine_return_pos = get_mine_return_pos() if not is_in_mine() else _mine_return_pos
+	current_mine_floor = clampi(floor_num, 1, 15)
+	max_mine_floor = maxi(max_mine_floor, current_mine_floor)
+	mine_controller.enter_mine(current_mine_floor, player)
+	max_mine_floor = maxi(max_mine_floor, mine_controller.deepest_floor)
+
+func exit_mine() -> void:
+	if mine_controller != null and mine_controller.active:
+		mine_controller.exit_mine(player, get_mine_return_pos())
+
+func _on_passed_out_in_mine() -> void:
+	if is_in_mine():
+		var home_pos: Vector2 = bed.global_position + Vector2(0, 18) if bed != null else get_mine_return_pos()
+		mine_controller.exit_mine(player, home_pos)
+
+func _on_house_upgraded(level: int) -> void:
+	if not is_instance_valid(bed):
+		return
+	var vis := bed.get_node_or_null("BedVisual") as Sprite2D
+	if vis == null:
+		return
+	if level >= 3:
+		vis.texture = load("res://assets/sprites/mine_and_kitchen.png")
+		vis.region_enabled = true
+		vis.region_rect = Rect2(48, 0, 48, 48)
+	elif level == 2:
+		vis.texture = load("res://assets/sprites/mine_and_kitchen.png")
+		vis.region_enabled = true
+		vis.region_rect = Rect2(0, 0, 48, 48)
+	else:
+		vis.texture = load("res://assets/sprites/landmark_house.png")
+		vis.region_enabled = false
 
 func _process(_delta: float) -> void:
 	if player and farm_tiles:
@@ -153,10 +214,11 @@ func _get_save_extra() -> Dictionary:
 		"decorations": farm_tiles.decorations.duplicate(true) if farm_tiles else {},
 		"mine_floor": current_mine_floor,
 		"max_mine_floor": max_mine_floor,
+		"mine_deepest_floor": max_mine_floor,
 		"weekly_quests": SaveManager.clone_weekly_quests(FriendshipManager.weekly_quests)
 	}
 	if player:
-		var pos_val: Vector2 = player.global_position if player.is_inside_tree() else player.position
+		var pos_val: Vector2 = get_mine_return_pos() if is_in_mine() else (player.global_position if player.is_inside_tree() else player.position)
 		extra["player_pos"] = {
 			"x": float(pos_val.x),
 			"y": float(pos_val.y)
@@ -233,9 +295,9 @@ func _update_day_night_lighting(minute_of_day: int) -> void:
 	if day_night_modulate != null:
 		day_night_modulate.color = target_col
 	if house_light != null:
-		house_light.energy = light_energy
+		house_light.modulate.a = light_energy
 	if mine_light != null:
-		mine_light.energy = light_energy
+		mine_light.modulate.a = light_energy
 	if _weather_particles != null and TimeManager.weather_today == "sunny":
 		if minute_of_day >= 1140:
 			_weather_particles.apply_weather("fireflies")

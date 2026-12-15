@@ -4,6 +4,7 @@ const AnimalEntityScript = preload("res://scenes/animals/AnimalEntity.gd")
 const MAX_CHICKENS: int = 4
 const MAX_COWS: int = 2
 const MAX_TROUGH_HAY: int = 12
+const POINTS_PER_HEART: int = 100
 const PASTURE_BOUNDS: Rect2 = Rect2(-152, -72, 80, 44)
 
 # [{ id: String, type: "chicken"|"cow", name: String, fed_today: bool, petted_today: bool, friendship: int }]
@@ -27,6 +28,12 @@ func reset_state() -> void:
 func get_max_animals() -> int:
 	return 8 if InventoryManager.get_meta("coop_lv2", false) else 6
 
+func get_max_chickens() -> int:
+	return 6 if InventoryManager.get_meta("coop_lv2", false) else MAX_CHICKENS
+
+func get_max_cows() -> int:
+	return 4 if InventoryManager.get_meta("coop_lv2", false) else MAX_COWS
+
 func get_animal_count_by_type(animal_type: String) -> int:
 	var c: int = 0
 	for a in animals:
@@ -38,9 +45,9 @@ func can_buy_animal(animal_type: String) -> bool:
 	if not can_add_animal():
 		return false
 	if animal_type == "chicken":
-		return get_animal_count_by_type("chicken") < MAX_CHICKENS
+		return get_animal_count_by_type("chicken") < get_max_chickens()
 	if animal_type == "cow":
-		return get_animal_count_by_type("cow") < MAX_COWS
+		return get_animal_count_by_type("cow") < get_max_cows()
 	return true
 
 func can_add_animal() -> bool:
@@ -48,7 +55,7 @@ func can_add_animal() -> bool:
 
 func add_animal(animal_type: String, animal_name: String) -> bool:
 	if not can_buy_animal(animal_type):
-		var cap_msg: String = "Maks %d Ayam!" % MAX_CHICKENS if animal_type == "chicken" else ("Maks %d Sapi!" % MAX_COWS if animal_type == "cow" else "Kandang penuh! Maks %d ternak." % get_max_animals())
+		var cap_msg: String = "Maks %d Ayam!" % get_max_chickens() if animal_type == "chicken" else ("Maks %d Sapi!" % get_max_cows() if animal_type == "cow" else "Kandang penuh! Maks %d ternak." % get_max_animals())
 		EventBus.toast_requested.emit(cap_msg)
 		return false
 	animals.append({
@@ -65,7 +72,7 @@ func add_animal(animal_type: String, animal_name: String) -> bool:
 func get_animal_hearts(index: int) -> int:
 	if index < 0 or index >= animals.size():
 		return 0
-	return clampi(int(animals[index].get("friendship", 0)) / 100, 0, 5)
+	return clampi(int(animals[index].get("friendship", 0)) / POINTS_PER_HEART, 0, 5)
 
 func add_hay_to_trough(amount: int = 1) -> bool:
 	if amount <= 0 or trough_hay >= MAX_TROUGH_HAY:
@@ -101,7 +108,7 @@ func sync_entities() -> void:
 	_entities.clear()
 	for i in range(animals.size()):
 		var a_type: String = str(animals[i].get("type", "chicken"))
-		if a_type != "chicken" and a_type != "cow":
+		if not (a_type in ["chicken", "cow", "spirit_fox", "slime"]):
 			continue
 		var ent := AnimalEntityScript.new()
 		ent.name = "AnimalEntity_%d" % i
@@ -149,7 +156,7 @@ func _on_day_started(_year: int, _season: String, _day: int, weather: String) ->
 		if was_fed:
 			var a_type: String = str(a.get("type", "chicken"))
 			var fr: int = int(a.get("friendship", 0))
-			var hearts: int = clampi(fr / 100, 0, 5)
+			var hearts: int = clampi(fr / POINTS_PER_HEART, 0, 5)
 			var golden_p: float = golden_chance_override if golden_chance_override >= 0.0 else 0.35
 			var is_golden: bool = hearts >= 3 and randf() < golden_p
 			var prod_id: String = "prod_egg"

@@ -103,6 +103,16 @@ func _spawn_heart_popup() -> void:
 
 func interact() -> void:
 	EventBus.tutorial_action.emit("talked_npc")
+	if FriendshipManager.try_complete_weekly_quest(npc_id):
+		var wq: Dictionary = FriendshipManager.get_weekly_quest(npc_id)
+		var q_item_name: String = str(GameData.get_item(str(wq.get("item_id", ""))).get("name", str(wq.get("item_id", ""))))
+		AudioManager.play_sfx_named("quest_complete")
+		_spawn_heart_popup()
+		EventBus.dialog_requested.emit(npc_id, [
+			"Terima kasih! Ini tepat %dx %s yang aku cari minggu ini." % [int(wq.get("qty", 1)), q_item_name],
+			"Hadiah Quest Mingguan: +%dg & +%d Persahabatan!" % [int(wq.get("gold", 0)), int(wq.get("points", 0))]
+		])
+		return
 	var npc_name: String = npc_def.get("name", npc_id)
 	var active: Dictionary = InventoryManager.get_active_item()
 	var item_id: String = active.get("item_id", "")
@@ -142,23 +152,7 @@ func interact() -> void:
 			InventoryManager.add_gold(25)
 			AudioManager.play_sfx_named("coin")
 			EventBus.toast_requested.emit("Hadiah Festival: +25g!")
-		var contest_key: String = "fest_contest_%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
-		if not InventoryManager.get_meta(contest_key, false):
-			InventoryManager.set_meta(contest_key, true)
-			var best_score: int = FriendshipManager.get_hearts(npc_id) * 15
-			for slot in InventoryManager.slots:
-				if not slot.is_empty():
-					var def := GameData.get_item(slot.get("item_id", ""))
-					var cat: String = str(def.get("category", ""))
-					if cat in ["crop", "fish", "animal_product", "food"]:
-						var score: int = int(def.get("sell_price", 0)) + int(slot.get("quality", 0)) * 50
-						best_score = maxi(best_score, score)
-			var prize: int = 150 if best_score >= 150 else (90 if best_score >= 70 else 45)
-			var rank: String = "Juara 1" if prize == 150 else ("Juara 2" if prize == 90 else "Harapan")
-			InventoryManager.add_gold(prize)
-			FriendshipManager.add_points(npc_id, 20)
-			AudioManager.play_sfx_named("quest_complete")
-			contest_msg = "Kontes %s: %s! Hadiah +%dg & +20 Persahabatan!" % [fest, rank, prize]
+		contest_msg = "Kunjungi Stan Festival di alun-alun untuk mendaftarkan hasil panenmu!"
 	var hearts: int = FriendshipManager.get_hearts(npc_id)
 	var greeting: String = "Halo! Semoga panenmu hari ini melimpah, ya!"
 	if fest != "":

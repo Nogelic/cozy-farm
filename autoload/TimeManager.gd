@@ -57,7 +57,10 @@ func advance_day(passed_out: bool = false) -> void:
 		var fee: int = mini(50, int(InventoryManager.gold * 0.1))
 		if fee > 0:
 			InventoryManager.add_gold(-fee)
-		InventoryManager.stamina = maxi(1, InventoryManager.max_stamina / 2)
+		if InventoryManager.house_level >= 3:
+			InventoryManager.stamina = InventoryManager.max_stamina
+		else:
+			InventoryManager.stamina = maxi(1, InventoryManager.max_stamina / 2)
 		EventBus.stamina_changed.emit(InventoryManager.stamina, InventoryManager.max_stamina)
 
 	EventBus.day_started.emit(year, get_season(), day, weather_today)

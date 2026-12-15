@@ -8,8 +8,12 @@ var _bin: Node
 
 func _ready() -> void:
 	visible = false
-	position = Vector2(180, 54)
+	set_anchors_preset(Control.PRESET_CENTER)
 	custom_minimum_size = Vector2(340, 240)
+	offset_left = -170.0
+	offset_top = -120.0
+	offset_right = 170.0
+	offset_bottom = 120.0
 	var wrapper := VBoxContainer.new()
 	var top_row := HBoxContainer.new()
 	var close_btn := Button.new()

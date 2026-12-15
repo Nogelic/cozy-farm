@@ -57,13 +57,18 @@ func check_and_grant_milestone(npc_id: String) -> Dictionary:
 	var hearts: int = get_hearts(npc_id)
 	var key2: String = "%s_2" % npc_id
 	if hearts >= 2 and not bool(npc_milestones.get(key2, false)):
-		npc_milestones[key2] = true
 		if npc_id == "npc_bima":
-			InventoryManager.add_item("item_hay", 3)
-			return { "hearts": 2, "reward_text": "Hadiah Persahabatan 2♥ dari Bima: +3 Jerami!" }
+			if InventoryManager.add_item("item_hay", 3):
+				npc_milestones[key2] = true
+				return { "hearts": 2, "reward_text": "Hadiah Persahabatan 2♥ dari Bima: +3 Jerami!" }
+			EventBus.toast_requested.emit("Tas penuh! Kosongkan slot untuk hadiah 2♥ Bima.")
+			return {}
 		else:
-			InventoryManager.add_item("seed_strawberry", 2)
-			return { "hearts": 2, "reward_text": "Hadiah Persahabatan 2♥ dari Aria: +2 Benih Stroberi!" }
+			if InventoryManager.add_item("seed_strawberry", 2):
+				npc_milestones[key2] = true
+				return { "hearts": 2, "reward_text": "Hadiah Persahabatan 2♥ dari Aria: +2 Benih Stroberi!" }
+			EventBus.toast_requested.emit("Tas penuh! Kosongkan slot untuk hadiah 2♥ Aria.")
+			return {}
 	var key4: String = "%s_4" % npc_id
 	if hearts >= 4 and not bool(npc_milestones.get(key4, false)):
 		npc_milestones[key4] = true

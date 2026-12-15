@@ -306,6 +306,8 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 			"max_stamina": InventoryManager.max_stamina,
 			"mana": InventoryManager.mana,
 			"max_mana": InventoryManager.max_mana,
+			"house_level": InventoryManager.house_level,
+			"unlocked_recipes": InventoryManager.unlocked_recipes.duplicate(),
 			"water_charge": InventoryManager.get_watering_can_charge(),
 			"inventory": InventoryManager.slots,
 			"discovered_items": InventoryManager.discovered_items,
@@ -325,6 +327,7 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		"decorations": extra.get("decorations", {}),
 		"mine_floor": extra.get("mine_floor", 1),
 		"max_mine_floor": extra.get("max_mine_floor", 1),
+		"mine_deepest_floor": extra.get("mine_deepest_floor", extra.get("max_mine_floor", 1)),
 		"farm_tiles": farm_tiles,
 		"shipping_bin": shipping_bin
 	}
@@ -405,10 +408,18 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	var p_raw: Variant = parsed.get("player", {})
 	var p: Dictionary = p_raw if typeof(p_raw) == TYPE_DICTIONARY else {}
 	InventoryManager.gold = maxi(0, int(p.get("gold", 500)))
+	InventoryManager.house_level = clampi(int(p.get("house_level", 1)), 1, 3)
 	InventoryManager.max_stamina = maxi(50, int(p.get("max_stamina", 270)))
 	InventoryManager.stamina = clampi(int(p.get("stamina", InventoryManager.max_stamina)), 0, InventoryManager.max_stamina)
 	InventoryManager.max_mana = maxi(50, int(p.get("max_mana", 100)))
 	InventoryManager.mana = clampi(int(p.get("mana", InventoryManager.max_mana)), 0, InventoryManager.max_mana)
+	InventoryManager.unlocked_recipes.clear()
+	var loaded_recipes: Variant = p.get("unlocked_recipes", [])
+	if typeof(loaded_recipes) == TYPE_ARRAY:
+		for rid in loaded_recipes:
+			var rstr: String = str(rid)
+			if rstr != "" and not (rstr in InventoryManager.unlocked_recipes):
+				InventoryManager.unlocked_recipes.append(rstr)
 
 	_reset_player_meta_for_load()
 	var upg_raw: Variant = p.get("upgrades", {})
@@ -531,6 +542,7 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	EventBus.mana_changed.emit(InventoryManager.mana, InventoryManager.max_mana)
 	EventBus.water_charge_changed.emit(InventoryManager.get_watering_can_charge(), InventoryManager.get_watering_can_max())
 	EventBus.minute_changed.emit(TimeManager.year, TimeManager.get_season(), TimeManager.day, TimeManager.minute_of_day)
+	EventBus.house_upgraded.emit(InventoryManager.house_level)
 	EventBus.tutorial_updated.emit(tutorial_step, tutorial_completed)
 	return parsed
 
@@ -786,3 +798,62 @@ func save_settings(settings: Dictionary) -> bool:
 
 func load_settings() -> Dictionary:
 	return _read_parsed_save(SETTINGS_PATH)
+
+func export_slot_code(slot: int) -> String:
+	var target_slot: int = clampi(slot, 1, MAX_SLOTS)
+	var parsed: Dictionary = _read_parsed_save(get_save_path(target_slot))
+	if parsed.is_empty():
+		parsed = _read_parsed_save(get_bak_path(target_slot))
+	if parsed.is_empty():
+		return ""
+	var json_bytes: PackedByteArray = JSON.stringify(parsed).to_utf8_buffer()
+	var gz: PackedByteArray = json_bytes.compress(FileAccess.COMPRESSION_GZIP)
+	var b64: String = Marshalls.raw_to_base64(gz)
+	var chk: String = b64.sha256_text().substr(0, 8)
+	return "COZYFARM1:%s:%s" % [chk, b64]
+
+func preview_import_code(code: String) -> Dictionary:
+	var clean: String = code.strip_edges()
+	if not clean.begins_with("COZYFARM1:"):
+		return { "ok": false, "error": "Format kode tidak valid (harus diawali COZYFARM1:)." }
+	var parts: PackedStringArray = clean.split(":", false)
+	if parts.size() != 3:
+		return { "ok": false, "error": "Struktur kode backup rusak." }
+	var chk: String = parts[1]
+	var b64: String = parts[2]
+	if chk.length() != 8 or b64 == "" or b64.sha256_text().substr(0, 8) != chk:
+		return { "ok": false, "error": "Checksum tidak cocok! Kode backup korup atau diubah." }
+	var gz: PackedByteArray = Marshalls.base64_to_raw(b64)
+	if gz.is_empty():
+		return { "ok": false, "error": "Payload Base64 tidak valid." }
+	var raw: PackedByteArray = gz.decompress_dynamic(262144, FileAccess.COMPRESSION_GZIP)
+	if raw.is_empty():
+		return { "ok": false, "error": "Gagal dekompresi data backup (melebihi batas 256 KB atau korup)." }
+	var parsed_var: Variant = JSON.parse_string(raw.get_string_from_utf8())
+	if typeof(parsed_var) != TYPE_DICTIONARY:
+		return { "ok": false, "error": "Data JSON di dalam kode backup tidak valid." }
+	var parsed: Dictionary = parsed_var as Dictionary
+	if not parsed.has("clock") or not parsed.has("player") or not parsed.has("farm_tiles"):
+		return { "ok": false, "error": "Skema save tidak lengkap (clock/player/farm_tiles hilang)." }
+	var clock: Dictionary = parsed.get("clock", {})
+	var player: Dictionary = parsed.get("player", {})
+	var summary := {
+		"farm_name": str(parsed.get("farm_name", DEFAULT_FARM_NAME)),
+		"season": str(clock.get("season", "spring")),
+		"day": maxi(1, int(clock.get("day", 1))),
+		"year": maxi(1, int(clock.get("year", 1))),
+		"gold": maxi(0, int(player.get("gold", 0))),
+		"house_level": clampi(int(player.get("house_level", 1)), 1, 3)
+	}
+	return { "ok": true, "data": parsed, "summary": summary }
+
+func import_slot_code(slot: int, code: String) -> Dictionary:
+	var preview: Dictionary = preview_import_code(code)
+	if not bool(preview.get("ok", false)):
+		return preview
+	var target_slot: int = clampi(slot, 1, MAX_SLOTS)
+	var parsed: Dictionary = (preview["data"] as Dictionary).duplicate(true)
+	if not _atomic_write_json(get_save_path(target_slot), parsed, get_tmp_path(target_slot), get_bak_path(target_slot)):
+		return { "ok": false, "error": "Gagal menulis file save ke slot %d." % target_slot }
+	_update_meta_for_slot(target_slot, parsed, true)
+	return { "ok": true, "summary": preview["summary"] }

@@ -256,10 +256,66 @@ def generate_sfx() -> None:
         mix_into(buf, epiano_note(f, d, 0.38), int(st * SAMPLE_RATE))
     write_wav("sfx_festival_fanfare.wav", buf)
 
+    # 14. cook_done (warm kitchen bell + sizzle)
+    n = int(SAMPLE_RATE * 0.36)
+    buf = [0.0] * n
+    for st, f, d in [(0.0, 659.25, 0.12), (0.09, 987.77, 0.24)]:
+        mix_into(buf, epiano_note(f, d, 0.38), int(st * SAMPLE_RATE))
+    write_wav("sfx_cook_done.wav", buf)
+
+    # 15. eat_food (soft cozy crunch + chime)
+    n = int(SAMPLE_RATE * 0.24)
+    buf = [0.0] * n
+    for i in range(int(SAMPLE_RATE * 0.10)):
+        t = i / SAMPLE_RATE
+        buf[i] = rng.uniform(-1.0, 1.0) * math.exp(-32.0 * t) * 0.25
+    mix_into(buf, epiano_note(523.25, 0.14, 0.30), int(0.08 * SAMPLE_RATE))
+    write_wav("sfx_eat_food.wav", buf)
+
+    # 16. mine_hit (crisp pickaxe clink on stone)
+    n = int(SAMPLE_RATE * 0.14)
+    buf = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        clink = math.sin(2.0 * math.pi * 1180.0 * t) * 0.45 + math.sin(2.0 * math.pi * 1760.0 * t) * 0.25
+        thud = math.sin(2.0 * math.pi * 180.0 * t) * 0.35
+        env = math.exp(-28.0 * t)
+        buf.append((clink + thud) * env * 0.55)
+    write_wav("sfx_mine_hit.wav", buf)
+
+    # 17. gem_found (crystalline ascending sparkle)
+    n = int(SAMPLE_RATE * 0.42)
+    buf = [0.0] * n
+    for st, f, d in [(0.0, 880.0, 0.14), (0.07, 1174.66, 0.16), (0.14, 1567.98, 0.24)]:
+        mix_into(buf, epiano_note(f, d, 0.34), int(st * SAMPLE_RATE))
+    write_wav("sfx_gem_found.wav", buf)
+
+
+def generate_bgm_mine() -> None:
+    dur = 16.0
+    n = int(SAMPLE_RATE * dur)
+    buf = [0.0] * n
+    # Atmospheric cavern loop: Am9 -> Fmaj7 -> Dm9 -> Em7
+    chords = [
+        [110.00, 164.81, 246.94],
+        [87.31, 130.81, 174.61],
+        [73.42, 130.81, 164.81],
+        [82.41, 146.83, 196.00],
+    ]
+    for idx, ch in enumerate(chords):
+        start_s = idx * 4.0
+        for f in ch:
+            mix_into(buf, epiano_note(f, 3.8, 0.10), int(start_s * SAMPLE_RATE), wrap=True)
+    echoes = [(0.8, 659.25), (2.4, 523.25), (4.8, 587.33), (6.6, 440.00), (9.2, 659.25), (12.8, 493.88)]
+    for t, f in echoes:
+        mix_into(buf, epiano_note(f, 1.5, 0.09), int(t * SAMPLE_RATE), wrap=True)
+    write_wav("bgm_mine.wav", buf)
+
 
 if __name__ == "__main__":
     generate_bgm_day()
     generate_bgm_night()
     generate_bgm_rain()
+    generate_bgm_mine()
     generate_sfx()
     print("Generated audio assets in", OUT_DIR)

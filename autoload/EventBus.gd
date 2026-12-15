@@ -12,6 +12,8 @@ signal water_charge_changed(current: int, max_val: int)
 signal gold_changed(new_gold: int, delta: int)
 signal inventory_updated()
 signal active_hotbar_changed(slot_index: int)
+signal house_upgraded(new_level: int)
+signal buff_changed(buff: Dictionary)
 
 # Farming & Interaction
 signal tile_interacted(grid_pos: Vector2i, tool_or_item_id: String)

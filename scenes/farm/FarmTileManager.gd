@@ -335,7 +335,8 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
 		var can_till: bool = false
 		for off in offsets:
-			if tiles.get(_key(grid_pos + off), {}).is_empty():
+			var p: Vector2i = grid_pos + off
+			if is_valid_farm_spawn_tile(p) and tiles.get(_key(p), {}).is_empty():
 				can_till = true
 				break
 		if not can_till:
@@ -349,7 +350,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 		for off in offsets:
 			var p: Vector2i = grid_pos + off
 			var pk: String = _key(p)
-			if tiles.get(pk, {}).is_empty():
+			if is_valid_farm_spawn_tile(p) and tiles.get(pk, {}).is_empty():
 				tiles[pk] = { "tilled": true, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false }
 				_spawn_vfx(p, Color(0.55, 0.35, 0.18))
 		_ready_dirty = true
@@ -481,6 +482,8 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	queue_redraw()
 
 func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: String, vfx_color: Color) -> void:
+	if not is_valid_farm_spawn_tile(grid_pos):
+		return
 	if state.get(prop, false) or state.get("tree", false):
 		return
 	if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
@@ -509,6 +512,8 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 	if state["crop_id"] == "crop_moonberry" and TimeManager.minute_of_day >= 1080:
 		quality = maxi(quality, 1)
 	if InventoryManager.add_item(harvest_id, qty, quality):
+		if InventoryManager.has_method("record_almanac"):
+			InventoryManager.record_almanac(harvest_id, qty)
 		if not silent:
 			AudioManager.play_sfx_named("harvest")
 		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
@@ -641,16 +646,50 @@ func _has_scarecrow_near(grid_pos: Vector2i) -> bool:
 				return true
 	return false
 
+func is_valid_farm_spawn_tile(grid_pos: Vector2i) -> bool:
+	if grid_pos == Vector2i.ZERO:
+		return false
+	if decorations.has(_key(grid_pos)):
+		return false
+	# Pond basin (-10..-6, 2..5)
+	if grid_pos.x >= -10 and grid_pos.x <= -6 and grid_pos.y >= 2 and grid_pos.y <= 5:
+		return false
+	# Paths from WorldTilemapBuilder
+	if grid_pos.y == -2 and grid_pos.x >= -7 and grid_pos.x <= 8:
+		return false
+	if grid_pos.x == 4 and grid_pos.y >= -3 and grid_pos.y <= 3:
+		return false
+	if grid_pos.y == 3 and grid_pos.x >= 4 and grid_pos.x <= 7:
+		return false
+	if grid_pos.x == -6 and grid_pos.y >= -2 and grid_pos.y <= 3:
+		return false
+	if grid_pos.y == -5 and grid_pos.x >= -9 and grid_pos.x <= 9:
+		if grid_pos.x == -9 or grid_pos.x == 9 or (absi(grid_pos.x - 4) > 1 and absi(grid_pos.x + 4) > 1):
+			return false
+	# Landmarks & NPCs: Bed(4,-3), ShippingBin(-4,-3), ShopCounter(7,3), PondSpot(-7,3),
+	# CoopSpot(-7,-3), FeedingTrough(-6,-3), MineSpot(7,-3), FestivalStand(1,4), NPCAria(5,3), NPCBima(18,6)
+	const BLOCKED_LANDMARKS: Array[Vector2i] = [
+		Vector2i(4, -3), Vector2i(-4, -3), Vector2i(7, 3), Vector2i(-7, 3),
+		Vector2i(-7, -3), Vector2i(-6, -3), Vector2i(7, -3), Vector2i(1, 4),
+		Vector2i(5, 3), Vector2i(18, 6)
+	]
+	if grid_pos in BLOCKED_LANDMARKS:
+		return false
+	return true
+
 func _spawn_trees(target_count: int) -> void:
 	var existing: int = 0
 	for k in tiles.keys():
 		if tiles[k].get("tree", false):
 			existing += 1
 	var attempts: int = 0
-	while existing < target_count and attempts < 40:
+	while existing < target_count and attempts < 60:
 		attempts += 1
 		var tx: int = randi_range(2, 18)
 		var ty: int = randi_range(2, 10)
+		var pos := Vector2i(tx, ty)
+		if not is_valid_farm_spawn_tile(pos):
+			continue
 		var tk := "%d,%d" % [tx, ty]
 		if not tiles.has(tk):
 			tiles[tk] = { "tilled": false, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false, "tree": true }
@@ -666,11 +705,14 @@ func spawn_daily_forageables(target_count: int = 4) -> void:
 	if season == "winter":
 		pool = ["forage_mushroom"]
 	var attempts: int = 0
-	while existing < target_count and attempts < 50:
+	while existing < target_count and attempts < 60:
 		attempts += 1
 		var fx: int = randi_range(1, 18)
 		var fy: int = randi_range(1, 11)
 		if fx <= 2 and fy <= 2:
+			continue
+		var pos := Vector2i(fx, fy)
+		if not is_valid_farm_spawn_tile(pos):
 			continue
 		var fk := "%d,%d" % [fx, fy]
 		if not tiles.has(fk):

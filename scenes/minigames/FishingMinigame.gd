@@ -39,8 +39,12 @@ func _build_ui() -> void:
 		host.add_child.call_deferred(_ui_root)
 
 	var panel := Panel.new()
-	panel.size = Vector2(150, 270)
-	panel.position = Vector2(20, 45)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.custom_minimum_size = Vector2(150, 270)
+	panel.offset_left = -75.0
+	panel.offset_top = -135.0
+	panel.offset_right = 75.0
+	panel.offset_bottom = 135.0
 	_ui_root.add_child(panel)
 
 	var title := Label.new()
@@ -228,6 +232,8 @@ func _finish(won: bool) -> void:
 		TimeManager.is_paused = false
 	if won:
 		if InventoryManager.add_item(target_fish_id, 1):
+			if InventoryManager.has_method("record_almanac"):
+				InventoryManager.record_almanac(target_fish_id, 1)
 			fish_caught.emit(target_fish_id)
 		else:
 			EventBus.toast_requested.emit("Tas penuh! Ikan tidak muat.")

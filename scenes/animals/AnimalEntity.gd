@@ -83,9 +83,14 @@ func _process(delta: float) -> void:
 func _update_frame() -> void:
 	if _sprite == null:
 		return
+	if animal_type == "slime":
+		_sprite.region_rect = Rect2(0, 16, 16, 16)
+		_sprite.modulate = Color(0.42, 0.95, 0.55)
+		return
 	var base_col: int = 3 if animal_type == "cow" else 0
 	var col: int = base_col + (_anim_frame if _state == "wander" else 0)
 	_sprite.region_rect = Rect2(col * 16, 0, 16, 16)
+	_sprite.modulate = Color(0.55, 0.92, 1.0) if animal_type == "spirit_fox" else Color.WHITE
 
 func show_heart_popup() -> void:
 	if _sheet_tex == null or not is_inside_tree():

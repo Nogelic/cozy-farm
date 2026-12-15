@@ -6,8 +6,12 @@ var _list: VBoxContainer
 
 func _ready() -> void:
 	visible = false
-	position = Vector2(160, 54)
+	set_anchors_preset(Control.PRESET_CENTER)
 	custom_minimum_size = Vector2(320, 220)
+	offset_left = -160.0
+	offset_top = -110.0
+	offset_right = 160.0
+	offset_bottom = 110.0
 	var wrapper := VBoxContainer.new()
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Koleksi (X)"
@@ -42,12 +46,14 @@ func rebuild() -> void:
 		var iid: String = str(o.get("item_id", ""))
 		var req: int = int(o.get("required", 1))
 		var have: int = InventoryManager.count_item(iid)
+		var raw_npc: String = str(o.get("npc_id", ""))
+		var npc_label: String = "Aria" if raw_npc in ["npc_aria", "aria"] else ("Bima" if raw_npc in ["npc_bima", "bima"] else raw_npc.capitalize())
 		var btn := Button.new()
 		if bool(o.get("completed", false)):
-			btn.text = "✓ %s (%s) [Selesai]" % [str(o.get("item_name", iid)), str(o.get("npc_id", "")).capitalize()]
+			btn.text = "✓ %s (%s) [Selesai]" % [str(o.get("item_name", iid)), npc_label]
 			btn.disabled = true
 		else:
-			btn.text = "Kirim %dx %s (%d/%d) → +%dg +❤️%s" % [req, str(o.get("item_name", iid)), mini(have, req), req, int(o.get("reward_gold", 0)), str(o.get("npc_id", "")).capitalize()]
+			btn.text = "Kirim %dx %s (%d/%d) → +%dg +❤️%s" % [req, str(o.get("item_name", iid)), mini(have, req), req, int(o.get("reward_gold", 0)), npc_label]
 			btn.disabled = (have < req)
 			var idx: int = i
 			btn.pressed.connect(func():
@@ -55,6 +61,25 @@ func rebuild() -> void:
 					rebuild()
 			)
 		_list.add_child(btn)
+
+	var wq_hdr := Label.new()
+	wq_hdr.text = "── Quest Mingguan Warga ──"
+	wq_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	_list.add_child(wq_hdr)
+	for entry in [["npc_aria", "Aria"], ["npc_bima", "Bima"]]:
+		var nid: String = entry[0]
+		var nlabel: String = entry[1]
+		var wq: Dictionary = FriendshipManager.get_weekly_quest(nid)
+		var wq_iid: String = str(wq.get("item_id", ""))
+		var wq_name: String = str(GameData.get_item(wq_iid).get("name", wq_iid))
+		var wq_qty: int = int(wq.get("qty", 1))
+		var wq_done: bool = bool(wq.get("completed", false))
+		var wq_lbl := Label.new()
+		if wq_done:
+			wq_lbl.text = "✓ %s: %dx %s [Selesai]" % [nlabel, wq_qty, wq_name]
+		else:
+			wq_lbl.text = "• %s butuh %dx %s (+%dg)" % [nlabel, wq_qty, wq_name, int(wq.get("gold", 0))]
+		_list.add_child(wq_lbl)
 
 	var trophy_hdr := Label.new()
 	trophy_hdr.text = "── Trofi Festival Musim ──"
@@ -70,6 +95,22 @@ func rebuild() -> void:
 			var t_lbl := Label.new()
 			t_lbl.text = "★ %s Y%d: %s (%s)" % [str(tr.get("season", "")).capitalize(), int(tr.get("year", 1)), str(tr.get("rank", "Bronze")), str(tr.get("item_name", ""))]
 			_list.add_child(t_lbl)
+
+	var rec_hdr := Label.new()
+	rec_hdr.text = "── Resep Masakan ──"
+	rec_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	_list.add_child(rec_hdr)
+	for rec in GameData.recipes:
+		if str(rec.get("type", "")) != "cooking":
+			continue
+		var rid: String = str(rec.get("id", ""))
+		var out_id: String = str(rec.get("output_item_id", ""))
+		var out_name: String = str(GameData.get_item(out_id).get("name", out_id))
+		var unlock_rule: String = str(rec.get("unlock", "starter"))
+		var unlocked: bool = InventoryManager.house_level >= 2 and InventoryManager.is_recipe_unlocked(rid, unlock_rule)
+		var r_lbl := Label.new()
+		r_lbl.text = "✓ %s" % out_name if unlocked else "🔒 %s (%s)" % [out_name, unlock_rule]
+		_list.add_child(r_lbl)
 
 	var total: int = GameData.items.size()
 	var found: int = InventoryManager.discovered_items.size()
