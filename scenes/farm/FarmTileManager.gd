@@ -14,6 +14,7 @@ var decorations: Dictionary = {}
 var target_grid_pos: Vector2i = Vector2i.ZERO
 var _cached_ready_count: int = 0
 var _ready_dirty: bool = true
+var _deco_dirty: bool = true
 var _tile_revision: int = 0
 var _visual_revision: int = -1
 var soil_layer: TileMapLayer = null
@@ -82,6 +83,7 @@ func set_target_grid_pos(pos: Vector2i) -> void:
 func reset_state(spawn_default_trees: bool = true) -> void:
 	tiles.clear()
 	decorations.clear()
+	_deco_dirty = true
 	target_grid_pos = Vector2i.ZERO
 	_cached_ready_count = 0
 	_ready_dirty = true
@@ -162,6 +164,7 @@ func set_decorations_data(data: Dictionary) -> void:
 		var did: String = str(data[k])
 		if did in DECO_IDS:
 			decorations[str(k)] = did
+	_deco_dirty = true
 	mark_dirty()
 
 func is_valid_decoration_tile(grid_pos: Vector2i) -> bool:
@@ -175,7 +178,7 @@ func is_valid_decoration_tile(grid_pos: Vector2i) -> bool:
 	# Block player spawn, doors, pond, pasture/coop, shop, mine, festival stand, NPC spawns
 	if grid_pos == Vector2i(0, 0) or grid_pos == Vector2i(4, -3) or grid_pos == Vector2i(-4, -3):
 		return false
-	if grid_pos == Vector2i(7, 3) or grid_pos == Vector2i(-7, 3) or grid_pos == Vector2i(7, -3) or grid_pos == Vector2i(1, 4):
+	if grid_pos == Vector2i(7, 3) or grid_pos == Vector2i(9, 3) or grid_pos == Vector2i(-7, 3) or grid_pos == Vector2i(7, -3) or grid_pos == Vector2i(1, 4):
 		return false
 	if grid_pos == Vector2i(5, 3) or grid_pos == Vector2i(18, 6):
 		return false
@@ -196,6 +199,7 @@ func place_decoration(grid_pos: Vector2i, deco_id: String, consume_inventory: bo
 		elif not InventoryManager.remove_item(deco_id, 1):
 			return false
 	decorations[_key(grid_pos)] = deco_id
+	_deco_dirty = true
 	AudioManager.play_sfx_named("deco_place")
 	_spawn_vfx(grid_pos, Color(0.95, 0.85, 0.45))
 	mark_dirty()
@@ -210,6 +214,7 @@ func reclaim_decoration(grid_pos: Vector2i) -> bool:
 		EventBus.toast_requested.emit("Tas penuh!")
 		return false
 	decorations.erase(k)
+	_deco_dirty = true
 	AudioManager.play_sfx_named("deco_place")
 	_spawn_vfx(grid_pos, Color(0.85, 0.78, 0.55))
 	mark_dirty()
@@ -232,6 +237,8 @@ func update_lantern_glow(minute_of_day: int) -> void:
 			g.modulate = Color(1.0, 0.82, 0.42, alpha)
 
 func _sync_decoration_visuals() -> void:
+	if not _deco_dirty:
+		return
 	_ensure_visual_layers()
 	for k in _deco_sprites.keys():
 		var old_n: Node = _deco_sprites[k] as Node
@@ -240,6 +247,7 @@ func _sync_decoration_visuals() -> void:
 	_deco_sprites.clear()
 	_lantern_glows.clear()
 	if _anim_decor_tex == null:
+		_deco_dirty = false
 		return
 	var deco_cols: Dictionary = {
 		"deco_lantern": 0,
@@ -294,6 +302,7 @@ func _sync_decoration_visuals() -> void:
 		_deco_sprites[str(k)] = holder
 	var cur_min: int = TimeManager.minute_of_day if is_instance_valid(TimeManager) else 360
 	update_lantern_glow(cur_min)
+	_deco_dirty = false
 
 func _key(pos: Vector2i) -> String:
 	return "%d,%d" % [pos.x, pos.y]
@@ -518,14 +527,15 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 			AudioManager.play_sfx_named("harvest")
 		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
 		var crop_name: String = str(GameData.get_item(harvest_id).get("name", ""))
+		var regrow: int = int(crop_def.get("regrow_days", 0))
 		if fx:
 			_spawn_vfx(grid_pos, Color(0.98, 0.86, 0.25))
-			_bounce_prop_sprite(grid_pos)
+			if regrow > 0:
+				_bounce_prop_sprite(grid_pos)
 			var pop_txt: String = "+%d %s%s" % [qty, crop_name, q_tag] if crop_name != "" else "+%d%s" % [qty, q_tag]
 			_spawn_floating_text(grid_pos, pop_txt, Color(1.0, 0.94, 0.45))
 		if not silent and quality > 0:
 			EventBus.toast_requested.emit("Panen kualitas %s!" % q_tag)
-		var regrow: int = int(crop_def.get("regrow_days", 0))
 		if regrow > 0:
 			state["ready"] = false
 			state["days_grown"] = int(crop_def.get("total_days", 4)) - regrow
@@ -659,17 +669,17 @@ func is_valid_farm_spawn_tile(grid_pos: Vector2i) -> bool:
 		return false
 	if grid_pos.x == 4 and grid_pos.y >= -3 and grid_pos.y <= 3:
 		return false
-	if grid_pos.y == 3 and grid_pos.x >= 4 and grid_pos.x <= 7:
+	if grid_pos.y == 3 and grid_pos.x >= 4 and grid_pos.x <= 9:
 		return false
 	if grid_pos.x == -6 and grid_pos.y >= -2 and grid_pos.y <= 3:
 		return false
 	if grid_pos.y == -5 and grid_pos.x >= -9 and grid_pos.x <= 9:
 		if grid_pos.x == -9 or grid_pos.x == 9 or (absi(grid_pos.x - 4) > 1 and absi(grid_pos.x + 4) > 1):
 			return false
-	# Landmarks & NPCs: Bed(4,-3), ShippingBin(-4,-3), ShopCounter(7,3), PondSpot(-7,3),
+	# Landmarks & NPCs: Bed(4,-3), ShippingBin(-4,-3), ShopCounter(7,3), NoticeBoard(9,3), PondSpot(-7,3),
 	# CoopSpot(-7,-3), FeedingTrough(-6,-3), MineSpot(7,-3), FestivalStand(1,4), NPCAria(5,3), NPCBima(18,6)
 	const BLOCKED_LANDMARKS: Array[Vector2i] = [
-		Vector2i(4, -3), Vector2i(-4, -3), Vector2i(7, 3), Vector2i(-7, 3),
+		Vector2i(4, -3), Vector2i(-4, -3), Vector2i(7, 3), Vector2i(9, 3), Vector2i(-7, 3),
 		Vector2i(-7, -3), Vector2i(-6, -3), Vector2i(7, -3), Vector2i(1, 4),
 		Vector2i(5, 3), Vector2i(18, 6)
 	]

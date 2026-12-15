@@ -12,6 +12,8 @@ static func get_context_action_label(main: Node2D) -> String:
 		return "Bicara"
 	if main.shop_counter and p.distance_to(main.shop_counter.global_position) <= INTERACT_RANGE:
 		return "Toko"
+	if main.get("notice_board") != null and p.distance_to(main.notice_board.global_position) <= INTERACT_RANGE:
+		return "Papan"
 	if main.pond_spot and p.distance_to(main.pond_spot.global_position) <= INTERACT_RANGE:
 		var active_id_pond: String = str(InventoryManager.get_active_item().get("item_id", ""))
 		if _should_refill_at_pond(active_id_pond):
@@ -97,6 +99,11 @@ static func handle_action_pressed(main: Node2D) -> void:
 		EventBus.shop_requested.emit("seed_shop")
 		return
 
+	if main.get("notice_board") != null and p.distance_to(main.notice_board.global_position) <= INTERACT_RANGE:
+		if main.get("hud") != null and main.hud.has_method("show_notice_board"):
+			main.hud.show_notice_board()
+		return
+
 	if main.pond_spot and p.distance_to(main.pond_spot.global_position) <= INTERACT_RANGE:
 		_handle_pond(main)
 		return
@@ -158,6 +165,7 @@ static func _find_tapped_landmark(main: Node2D, world_pos: Vector2) -> Node2D:
 		main.get("npc_aria"),
 		main.get("npc_bima"),
 		main.get("shop_counter"),
+		main.get("notice_board"),
 		main.get("pond_spot"),
 		main.get("coop_spot"),
 		main.get("mine_spot"),

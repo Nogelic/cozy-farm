@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main_gd"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2_player"]
@@ -22,6 +22,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/landmark_mine.png" id="20_mine"]
 [ext_resource type="Texture2D" path="res://assets/sprites/light_glow.png" id="21_glow"]
 [ext_resource type="Texture2D" path="res://assets/sprites/animals_and_decor.png" id="22_animdecor"]
+[ext_resource type="Texture2D" path="res://assets/sprites/landmark_notice_board.png" id="23_notice"]
+[ext_resource type="Texture2D" path="res://assets/sprites/item_icons.png" id="24_item_icons"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
 blend_mode = 1
@@ -34,6 +36,9 @@ size = Vector2(20, 12)
 
 [sub_resource type="RectangleShape2D" id="RectShape_shop"]
 size = Vector2(24, 14)
+
+[sub_resource type="RectangleShape2D" id="RectShape_notice"]
+size = Vector2(20, 12)
 
 [sub_resource type="RectangleShape2D" id="RectShape_pond"]
 size = Vector2(60, 48)
@@ -148,6 +153,34 @@ offset_right = 20.0
 offset_bottom = -16.0
 theme_override_font_sizes/font_size = 9
 text = "TOKO"
+horizontal_alignment = 1
+
+[node name="NoticeBoard" type="Node2D" parent="."]
+position = Vector2(144, 48)
+
+[node name="NoticeVisual" type="Sprite2D" parent="NoticeBoard"]
+position = Vector2(0, -10)
+texture = ExtResource("23_notice")
+
+[node name="NoticeBadge" type="Sprite2D" parent="NoticeBoard"]
+position = Vector2(0, -37)
+texture = ExtResource("24_item_icons")
+region_enabled = true
+region_rect = Rect2(112, 0, 16, 16)
+
+[node name="NoticeBody" type="StaticBody2D" parent="NoticeBoard"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="NoticeBoard/NoticeBody"]
+position = Vector2(0, -5)
+shape = SubResource("RectShape_notice")
+
+[node name="NoticeLabel" type="Label" parent="NoticeBoard"]
+offset_left = -22.0
+offset_top = -31.0
+offset_right = 22.0
+offset_bottom = -17.0
+theme_override_font_sizes/font_size = 9
+text = "PAPAN"
 horizontal_alignment = 1
 
 [node name="HUD" parent="." instance=ExtResource("3_hud")]

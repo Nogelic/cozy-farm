@@ -130,14 +130,19 @@ func get_weekly_quest(npc_id: String, season: String = "") -> Dictionary:
 	weekly_quests[npc_id] = q
 	return q
 
-func try_complete_weekly_quest(npc_id: String) -> bool:
+func try_complete_weekly_quest(npc_id: String, allow_any_slot: bool = false) -> bool:
 	var q: Dictionary = get_weekly_quest(npc_id)
 	if q.get("completed", false):
 		return false
+	var req_id: String = str(q.get("item_id", ""))
+	var req_qty: int = int(q.get("qty", 1))
+	var removed: bool = false
 	var active: Dictionary = InventoryManager.get_active_item()
-	if active.get("item_id", "") != q.get("item_id", "") or int(active.get("qty", 0)) < int(q.get("qty", 1)):
-		return false
-	if InventoryManager.remove_item_at(InventoryManager.active_slot, int(q.get("qty", 1))):
+	if active.get("item_id", "") == req_id and int(active.get("qty", 0)) >= req_qty:
+		removed = InventoryManager.remove_item_at(InventoryManager.active_slot, req_qty)
+	elif allow_any_slot and InventoryManager.count_item(req_id) >= req_qty:
+		removed = InventoryManager.remove_item(req_id, req_qty)
+	if removed:
 		q["completed"] = true
 		InventoryManager.add_gold(int(q.get("gold", 0)))
 		var rel := _ensure_npc(npc_id)

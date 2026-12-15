@@ -58,6 +58,15 @@ func close_shop() -> void:
 	else:
 		TimeManager.is_paused = false
 
+func _add_icon_button_row(item_id: String, btn: Button) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(ItemIconAtlas.create_icon_rect(item_id, 16))
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.add_theme_font_size_override("font_size", 10)
+	row.add_child(btn)
+	list_container.add_child(row)
+
 func _rebuild_list() -> void:
 	if list_container == null:
 		return
@@ -87,13 +96,17 @@ func _rebuild_list() -> void:
 					season_tag = " [%s %s]" % ["/".join(s_names), "✓" if in_season else "✗"]
 					break
 		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(ItemIconAtlas.create_icon_rect(item_id, 16))
 		var btn := Button.new()
 		btn.text = "%s%s - %dg" % [item_def.get("name", item_id), season_tag, eff_price]
+		btn.add_theme_font_size_override("font_size", 10)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(func(): _buy_item(item_id, base_price, 1, in_season))
 		row.add_child(btn)
 		var btn5 := Button.new()
 		btn5.text = "x5 (%dg)" % (eff_price * 5)
+		btn5.add_theme_font_size_override("font_size", 10)
 		btn5.pressed.connect(func(): _buy_item(item_id, base_price, 5, in_season))
 		row.add_child(btn5)
 		list_container.add_child(row)
@@ -108,27 +121,28 @@ func _rebuild_list() -> void:
 		var upg_btn := Button.new()
 		upg_btn.text = "Upgrade Penyiram Lv.2 (3 petak) - 150g + 2x Copper Bar"
 		upg_btn.pressed.connect(func(): _try_buy_upgrade("watering_lv2", 150, Callable(), "bar_copper", 2))
-		list_container.add_child(upg_btn)
+		_add_icon_button_row("tool_watering_can", upg_btn)
 	elif not InventoryManager.get_meta("watering_lv3", false):
 		var upg3_btn := Button.new()
 		upg3_btn.text = "Upgrade Penyiram Lv.3 (Hemat Stamina) - 400g + 2x Iron Bar"
 		upg3_btn.pressed.connect(func(): _try_buy_upgrade("watering_lv3", 400, Callable(), "bar_iron", 2))
-		list_container.add_child(upg3_btn)
+		_add_icon_button_row("tool_watering_can", upg3_btn)
 
 	if not InventoryManager.get_meta("hoe_lv2", false):
 		var hoe_btn := Button.new()
 		hoe_btn.text = "Upgrade Cangkul Lv.2 (3 petak) - 200g + 2x Copper Bar"
 		hoe_btn.pressed.connect(func(): _try_buy_upgrade("hoe_lv2", 200, Callable(), "bar_copper", 2))
-		list_container.add_child(hoe_btn)
+		_add_icon_button_row("tool_hoe", hoe_btn)
 	elif not InventoryManager.get_meta("hoe_lv3", false):
 		var hoe3_btn := Button.new()
 		hoe3_btn.text = "Upgrade Cangkul Lv.3 (Hemat Stamina) - 450g + 2x Iron Bar"
 		hoe3_btn.pressed.connect(func(): _try_buy_upgrade("hoe_lv3", 450, Callable(), "bar_iron", 2))
-		list_container.add_child(hoe3_btn)
+		_add_icon_button_row("tool_hoe", hoe3_btn)
 
 	if not InventoryManager.get_meta("bag_lv2", false):
 		var bag_btn := Button.new()
 		bag_btn.text = "Upgrade Tas (+12 Slot) - 250g"
+		bag_btn.add_theme_font_size_override("font_size", 10)
 		bag_btn.pressed.connect(func():
 			_try_buy_upgrade("bag_lv2", 250, func():
 				for _k in range(12):
@@ -139,6 +153,7 @@ func _rebuild_list() -> void:
 	if not InventoryManager.get_meta("coop_lv2", false):
 		var coop_btn := Button.new()
 		coop_btn.text = "Perluas Kandang Lv.2 - 300g"
+		coop_btn.add_theme_font_size_override("font_size", 10)
 		coop_btn.pressed.connect(func(): _try_buy_upgrade("coop_lv2", 300))
 		list_container.add_child(coop_btn)
 
@@ -146,23 +161,23 @@ func _rebuild_list() -> void:
 		var pick_btn := Button.new()
 		pick_btn.text = "Upgrade Beliung Lv.2 (Tambang++) - 250g + 2x Copper Bar"
 		pick_btn.pressed.connect(func(): _try_buy_upgrade("pickaxe_lv2", 250, Callable(), "bar_copper", 2))
-		list_container.add_child(pick_btn)
+		_add_icon_button_row("tool_pickaxe", pick_btn)
 	elif not InventoryManager.get_meta("pickaxe_lv3", false):
 		var pick3_btn := Button.new()
 		pick3_btn.text = "Upgrade Beliung Lv.3 (Tambang+++) - 450g + 2x Gold Bar"
 		pick3_btn.pressed.connect(func(): _try_buy_upgrade("pickaxe_lv3", 450, Callable(), "bar_gold", 2))
-		list_container.add_child(pick3_btn)
+		_add_icon_button_row("tool_pickaxe", pick3_btn)
 
 	if not InventoryManager.get_meta("rod_lv2", false):
 		var rod_btn := Button.new()
 		rod_btn.text = "Upgrade Joran Lv.2 (Pancing++) - 250g + 2x Copper Bar"
 		rod_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv2", 250, Callable(), "bar_copper", 2))
-		list_container.add_child(rod_btn)
+		_add_icon_button_row("tool_rod", rod_btn)
 	elif not InventoryManager.get_meta("rod_lv3", false):
 		var rod3_btn := Button.new()
 		rod3_btn.text = "Upgrade Joran Lv.3 (Pancing+++) - 450g + 2x Gold Bar"
 		rod3_btn.pressed.connect(func(): _try_buy_upgrade("rod_lv3", 450, Callable(), "bar_gold", 2))
-		list_container.add_child(rod3_btn)
+		_add_icon_button_row("tool_rod", rod3_btn)
 
 	var main_node := get_tree().current_scene
 	var animal_mgr := main_node.get_node_or_null("AnimalManager") if main_node else null
@@ -176,13 +191,17 @@ func _rebuild_list() -> void:
 		var hay_def := GameData.get_item("item_hay")
 		var hay_price: int = _get_effective_price(int(hay_def.get("buy_price", 15)))
 		var hay_row := HBoxContainer.new()
+		hay_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hay_row.add_child(ItemIconAtlas.create_icon_rect("item_hay", 16))
 		var hay_btn := Button.new()
 		hay_btn.text = "%s - %dg" % [hay_def.get("name", "Jerami"), hay_price]
+		hay_btn.add_theme_font_size_override("font_size", 10)
 		hay_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hay_btn.pressed.connect(func(): _buy_item("item_hay", int(hay_def.get("buy_price", 15)), 1, true))
 		hay_row.add_child(hay_btn)
 		var hay_btn5 := Button.new()
 		hay_btn5.text = "x5 (%dg)" % (hay_price * 5)
+		hay_btn5.add_theme_font_size_override("font_size", 10)
 		hay_btn5.pressed.connect(func(): _buy_item("item_hay", int(hay_def.get("buy_price", 15)), 5, true))
 		hay_row.add_child(hay_btn5)
 		list_container.add_child(hay_row)
@@ -201,6 +220,7 @@ func _rebuild_list() -> void:
 			var can_buy: bool = animal_mgr.can_buy_animal(a_def["type"]) if animal_mgr.has_method("can_buy_animal") else (cur_count < max_animals)
 			var abtn := Button.new()
 			abtn.text = "%s (%d/%d) - %dg" % [a_def["label"], type_count, a_def["cap"], a_def["price"]]
+			abtn.add_theme_font_size_override("font_size", 10)
 			abtn.disabled = not can_buy
 			abtn.pressed.connect(func():
 				if not can_buy:
@@ -228,11 +248,12 @@ func _rebuild_list() -> void:
 		var d_btn := Button.new()
 		d_btn.text = "%s - %dg" % [d_def.get("name", deco_id), d_eff]
 		d_btn.pressed.connect(func(): _buy_item(deco_id, d_base, 1, true))
-		list_container.add_child(d_btn)
+		_add_icon_button_row(deco_id, d_btn)
 
 	if not InventoryManager.get_meta("wisp_helper", false):
 		var wisp_btn := Button.new()
 		wisp_btn.text = "Panggil Roh Wisp (Siram Otomatis) - 400g"
+		wisp_btn.add_theme_font_size_override("font_size", 10)
 		wisp_btn.pressed.connect(func(): _try_buy_upgrade("wisp_helper", 400))
 		list_container.add_child(wisp_btn)
 
@@ -246,13 +267,17 @@ func _rebuild_list() -> void:
 		var m_base: int = int(m_def.get("buy_price", 10))
 		var m_eff: int = _get_effective_price(m_base)
 		var m_row := HBoxContainer.new()
+		m_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		m_row.add_child(ItemIconAtlas.create_icon_rect(mat_id, 16))
 		var m_btn := Button.new()
 		m_btn.text = "%s - %dg" % [m_def.get("name", mat_id), m_eff]
+		m_btn.add_theme_font_size_override("font_size", 10)
 		m_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		m_btn.pressed.connect(func(): _buy_item(mat_id, m_base, 1, true))
 		m_row.add_child(m_btn)
 		var m_btn5 := Button.new()
 		m_btn5.text = "x5 (%dg)" % (m_eff * 5)
+		m_btn5.add_theme_font_size_override("font_size", 10)
 		m_btn5.pressed.connect(func(): _buy_item(mat_id, m_base, 5, true))
 		m_row.add_child(m_btn5)
 		list_container.add_child(m_row)
@@ -265,6 +290,7 @@ func _rebuild_list() -> void:
 	if InventoryManager.house_level < 2:
 		var h2_btn := Button.new()
 		h2_btn.text = "Rumah Dapur Lv.2 (Stamina 300) - 1500g + 20 Kayu + 15 Batu"
+		h2_btn.add_theme_font_size_override("font_size", 10)
 		h2_btn.pressed.connect(func():
 			_try_buy_multi_upgrade(1500, {"res_wood": 20, "res_stone": 15}, func():
 				InventoryManager.set_house_level(2)
@@ -274,6 +300,7 @@ func _rebuild_list() -> void:
 	elif InventoryManager.house_level < 3:
 		var h3_btn := Button.new()
 		h3_btn.text = "Vila Kebun Lv.3 (Stamina 350, 100%% Pulih) - 4000g + 30 Kayu + 10 Besi + 5 Emas"
+		h3_btn.add_theme_font_size_override("font_size", 10)
 		h3_btn.pressed.connect(func():
 			_try_buy_multi_upgrade(4000, {"res_wood": 30, "ore_iron": 10, "ore_gold": 5}, func():
 				InventoryManager.set_house_level(3)
@@ -294,7 +321,8 @@ func _rebuild_list() -> void:
 	for rec in GameData.recipes:
 		if str(rec.get("unlock", "")) == "shop":
 			var rid: String = str(rec.get("id", ""))
-			var out_name: String = str(GameData.get_item(str(rec.get("output_item_id", ""))).get("name", rid))
+			var out_id: String = str(rec.get("output_item_id", ""))
+			var out_name: String = str(GameData.get_item(out_id).get("name", rid))
 			var rprice: int = _get_effective_price(int(rec.get("shop_price", 150)))
 			var rbtn := Button.new()
 			if InventoryManager.is_recipe_unlocked(rid, "shop"):
@@ -311,7 +339,7 @@ func _rebuild_list() -> void:
 					AudioManager.play_sfx_named("quest_complete")
 					EventBus.toast_requested.emit("Resep %s terbuka!" % out_name)
 					_rebuild_list())
-			list_container.add_child(rbtn)
+			_add_icon_button_row(out_id, rbtn)
 
 func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callable(), req_item: String = "", req_qty: int = 0) -> void:
 	if InventoryManager.gold < cost:

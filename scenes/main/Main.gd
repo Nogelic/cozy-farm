@@ -13,6 +13,7 @@ const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 @onready var bed: Node2D = $Bed
 @onready var shipping_bin: Node2D = $ShippingBin
 @onready var shop_counter: Node2D = $ShopCounter
+@onready var notice_board: Node2D = get_node_or_null("NoticeBoard") as Node2D
 @onready var npc_aria: CharacterBody2D = $NPCAria
 @onready var pond_spot: Node2D = $PondSpot
 @onready var coop_spot: Node2D = $CoopSpot
@@ -49,6 +50,8 @@ func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
 	EventBus.stamina_changed.connect(_on_stamina_changed)
 	EventBus.minute_changed.connect(_on_minute_changed)
+	EventBus.inventory_updated.connect(update_notice_board_badge)
+	EventBus.gold_changed.connect(_on_notice_badge_gold_changed)
 	if EventBus.has_signal("house_upgraded"):
 		EventBus.house_upgraded.connect(_on_house_upgraded)
 	_setup_weather_particles()
@@ -82,6 +85,7 @@ func _ready() -> void:
 	if hud and hud.has_method("refresh_tutorial"):
 		hud.refresh_tutorial()
 	_on_house_upgraded(InventoryManager.house_level)
+	update_notice_board_badge()
 
 func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
@@ -136,6 +140,7 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 	if hud and hud.has_method("refresh_tutorial"):
 		hud.refresh_tutorial()
 	_on_house_upgraded(InventoryManager.house_level)
+	update_notice_board_badge()
 
 func is_in_mine() -> bool:
 	return mine_controller != null and mine_controller.active
@@ -322,6 +327,7 @@ func _on_day_started(_year: int, _season: String, _day: int, weather: String) ->
 			EventBus.toast_requested.emit("Roh Wisp menyiram %d tanaman!" % watered_by_wisp)
 	var fest: String = TimeManager.get_today_festival()
 	_update_festival_decor()
+	update_notice_board_badge()
 	if fest != "":
 		InventoryManager.add_gold(100)
 		AudioManager.play_sfx_named("festival_fanfare")
@@ -335,6 +341,26 @@ func _on_day_started(_year: int, _season: String, _day: int, weather: String) ->
 func _update_festival_decor() -> void:
 	if festival_decor != null:
 		festival_decor.visible = TimeManager.is_end_of_season_festival() or TimeManager.get_today_festival() != ""
+
+func has_pending_notice_board_tasks() -> bool:
+	for o in InventoryManager.daily_orders:
+		if not bool(o.get("completed", false)):
+			return true
+	for npc_id in ["npc_aria", "npc_bima"]:
+		var wq: Dictionary = FriendshipManager.get_weekly_quest(npc_id)
+		if not bool(wq.get("completed", false)):
+			return true
+	return false
+
+func _on_notice_badge_gold_changed(_new_gold: int, _delta: int) -> void:
+	update_notice_board_badge()
+
+func update_notice_board_badge() -> void:
+	if notice_board == null or not is_instance_valid(notice_board):
+		return
+	var badge: Sprite2D = notice_board.get_node_or_null("NoticeBadge") as Sprite2D
+	if badge != null:
+		badge.visible = has_pending_notice_board_tasks()
 
 func _spawn_npc_bima() -> void:
 	var npc_scene := load("res://scenes/npc/NPCBase.tscn") as PackedScene

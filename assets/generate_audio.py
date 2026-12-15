@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Generate 100% original CC0 cozy BGM loops and tactile SFX WAVs for Cozy Farm Android."""
+"""Generate 100% original CC0 cozy BGM loops (Ogg Vorbis) and tactile SFX WAVs for Cozy Farm Android."""
 import math
 import os
 import random
+import shutil
 import struct
+import subprocess
+import tempfile
 import wave
 
 SAMPLE_RATE = 22050
@@ -24,6 +27,32 @@ def write_wav(filename: str, samples: list[float]) -> None:
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
         wf.writeframes(bytes(pcm))
+
+
+def write_bgm(filename: str, samples: list[float]) -> None:
+    """Encode a looping BGM track to Ogg Vorbis (small download, seamless loop).
+
+    Synthesis stays pure-Python; encoding uses ffmpeg's libvorbis (or oggenc as
+    fallback) so the shipped asset is a compressed .ogg instead of a .wav.
+    """
+    if shutil.which("ffmpeg") is None and shutil.which("oggenc") is None:
+        raise SystemExit("ffmpeg or oggenc is required to encode Ogg Vorbis BGM tracks")
+    os.makedirs(OUT_DIR, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=OUT_DIR, suffix=".wav", delete=False) as tmp:
+        src = tmp.name
+    try:
+        write_wav(os.path.basename(src), samples)
+        dst = os.path.join(OUT_DIR, filename)
+        if shutil.which("ffmpeg") is not None:
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-c:a", "libvorbis", "-q:a", "3", dst],
+                check=True,
+            )
+        else:
+            subprocess.run(["oggenc", "-q", "3", "-o", dst, src], check=True)
+    finally:
+        if os.path.exists(src):
+            os.remove(src)
 
 
 def epiano_note(freq: float, dur: float, amp: float = 0.25) -> list[float]:
@@ -83,7 +112,7 @@ def generate_bgm_day() -> None:
                 mix_into(buf, note, int((t + j * 0.04) * SAMPLE_RATE), wrap=True)
     for t, f, d in melody:
         mix_into(buf, epiano_note(f, d, 0.18), int(t * SAMPLE_RATE), wrap=True)
-    write_wav("bgm_day.wav", buf)
+    write_bgm("bgm_day.ogg", buf)
 
 
 def generate_bgm_night() -> None:
@@ -104,7 +133,7 @@ def generate_bgm_night() -> None:
     bells = [(1.5, 523.25), (3.2, 659.25), (5.5, 440.00), (7.5, 523.25), (10.0, 587.33), (13.5, 392.00)]
     for t, f in bells:
         mix_into(buf, epiano_note(f, 1.8, 0.12), int(t * SAMPLE_RATE), wrap=True)
-    write_wav("bgm_night.wav", buf)
+    write_bgm("bgm_night.ogg", buf)
 
 
 def generate_bgm_rain() -> None:
@@ -129,7 +158,7 @@ def generate_bgm_rain() -> None:
         t = (k * 0.43) % dur
         f = rng.choice([784.0, 880.0, 1046.5, 1174.66])
         mix_into(buf, epiano_note(f, 0.18, 0.045), int(t * SAMPLE_RATE), wrap=True)
-    write_wav("bgm_rain.wav", buf)
+    write_bgm("bgm_rain.ogg", buf)
 
 
 def generate_sfx() -> None:
@@ -309,7 +338,7 @@ def generate_bgm_mine() -> None:
     echoes = [(0.8, 659.25), (2.4, 523.25), (4.8, 587.33), (6.6, 440.00), (9.2, 659.25), (12.8, 493.88)]
     for t, f in echoes:
         mix_into(buf, epiano_note(f, 1.5, 0.09), int(t * SAMPLE_RATE), wrap=True)
-    write_wav("bgm_mine.wav", buf)
+    write_bgm("bgm_mine.ogg", buf)
 
 
 if __name__ == "__main__":
