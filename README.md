@@ -8,11 +8,11 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | --- | --- |
 | Engine | Godot 4.3 (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT (`57/57` tests passing across 8 suites, 541 assertions) |
+| Automated Tests | GUT (`73/73` tests passing across 11 suites, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks) |
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 21` / `targetSdk 34` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.0.0` (`versionCode 6`) |
+| Version | `1.1.1` (`versionCode 8`) |
 
 ---
 
@@ -52,6 +52,34 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 
 ---
 
+## Features (`v1.1.1` — "Hearth, Mine & Portability", Hardened Release)
+
+### Hearth & House Upgrades
+- Progressive House Upgrades (`Lv1 -> Lv2 -> Lv3`) with `max_stamina` scaling (`300`/`350` at higher levels).
+- Anti soft-lock `Wood`/`Stone` stock in the Shop so upgrade materials are always obtainable.
+- Lv3 house grants 100% stamina recovery on midnight sleep.
+
+### Cooking & Buffs
+- Balanced 10-recipe Cooking system (`1.2x–1.35x` ingredient value) with touch-safe contextual `Makan` action and a no-waste guard.
+- Deterministic single-active-buff model: `energy_saver`, `speed_boost`, `mine_luck`.
+
+### Cozy Mine
+- Lightweight 15-floor Cozy Mine with Elevator checkpoints at floors `5`/`10`/`15`.
+- Pickaxe tier scaling, full-bag guard, and input isolation while inside the mine.
+- Safe `NOTIFICATION_APPLICATION_PAUSED` respawn outside `MineSpot` (no clip-through on app pause).
+
+### Portability
+- Portable `COZYFARM1` clipboard Save Export/Import (`GZIP` + `Base64` + 8-char `SHA256` checksum, `decompress_dynamic`).
+- Import is TitleScreen-only with a preview before applying, protecting in-game state.
+
+### Hardening Highlights
+- Solid world/building/pond colliders (no walking through scenery or into water).
+- Seasonal Daily Orders (`npc_aria`/`npc_bima`) and in-game Weekly Quests with turn-in.
+- `spirit_fox`/`slime` pasture rendering and `coop_lv2` animal cap scaling; Coop rainy-day hay guard.
+- SafeArea-centered modals with proper touch locks, Almanac recording fixes, and `0 PointLight2D` GPU-safe rendering.
+
+---
+
 ## Directory Structure
 
 ```text
@@ -60,7 +88,7 @@ cozy-farm-android/
 ├── scenes/         # Farm, player, animals, NPCs, objects, mine, minigames, and UI scenes
 ├── data/           # JSON definitions (crops.json, items.json, npcs.json, recipes.json)
 ├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized WAV audio
-└── tests/          # 8 GUT test suites (57 tests)
+└── tests/          # 11 GUT test suites (73 tests)
 ```
 
 ---
@@ -92,17 +120,18 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_USER="your_key_alias"
 export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="your_keystore_password"
 
 mkdir -p build
-godot --headless --export-release "Android APK" build/cozy-farm-android-v1.0.0-release.apk
-apksigner verify --verbose --print-certs build/cozy-farm-android-v1.0.0-release.apk
+godot --headless --export-release "Android APK" build/cozy-farm-android-v1.1.1-release.apk
+apksigner verify --verbose --print-certs build/cozy-farm-android-v1.1.1-release.apk
 ```
 
 ---
 
 ## Android Installation
 
-1. Download `cozy-farm-android-v1.0.0-release.apk` from the **GitHub Releases** page.
+1. Download `cozy-farm-android-v1.1.1-release.apk` from the **GitHub Releases** page.
 2. Enable **Install unknown apps** for your browser or file manager if prompted.
-3. **Important (Upgrading from pre-`v1.0.0` debug builds):** If you previously installed a debug-signed build (`v0.4.0` or earlier), you **must uninstall the old debug APK first** before installing the release-signed `v1.0.0` APK due to Android signature mismatch rules.
+3. **Upgrading from `v1.0.0`/`v1.1.0`:** `v1.1.1` is signed with the same release key and supports seamless in-place upgrades — install directly over the existing app and your saves are preserved.
+4. **Important (Upgrading from pre-`v1.0.0` debug builds):** If you previously installed a debug-signed build (`v0.4.0` or earlier), you **must uninstall the old debug APK first** before installing the release-signed APK due to Android signature mismatch rules.
 
 ---
 
