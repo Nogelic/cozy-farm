@@ -2,6 +2,8 @@ extends PanelContainer
 
 signal closed
 
+const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+
 var _list: VBoxContainer
 var _banner: Label
 var _bin: Node
@@ -15,6 +17,7 @@ func _ready() -> void:
 	offset_right = 170.0
 	offset_bottom = 120.0
 	var wrapper := VBoxContainer.new()
+	wrapper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var top_row := HBoxContainer.new()
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Kotak Jual (X)"
@@ -31,7 +34,10 @@ func _ready() -> void:
 	wrapper.add_child(_banner)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(320, 190)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	wrapper.add_child(scroll)
 	add_child(wrapper)
@@ -40,6 +46,9 @@ func open(bin: Node) -> void:
 	_bin = bin
 	visible = true
 	rebuild()
+	if is_inside_tree() and get_viewport() != null:
+		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+		SafeAreaHelper.center_panel_in_viewport(self, Vector2(340.0, 240.0), m, get_viewport().get_visible_rect().size)
 
 static func unit_price(item_id: String, quality: int) -> int:
 	var item_def := GameData.get_item(item_id)
@@ -83,17 +92,22 @@ func rebuild() -> void:
 		if item_id.begins_with("tool_") or price <= 0:
 			continue
 		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(ItemIconAtlas.create_icon_rect(item_id, 16))
 		var lbl := Label.new()
 		lbl.text = "%s%s x%d" % [item_def.get("name", item_id), q_tag, qty]
+		lbl.add_theme_font_size_override("font_size", 10)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lbl)
 		var send1 := Button.new()
 		send1.text = "Kirim 1 (+%dg)" % price
+		send1.add_theme_font_size_override("font_size", 10)
 		var idx1 := i
 		send1.pressed.connect(func(): _ship_from_slot(idx1, item_id, q, price, false))
 		row.add_child(send1)
 		var send_all := Button.new()
 		send_all.text = "Semua (+%dg)" % (price * qty)
+		send_all.add_theme_font_size_override("font_size", 10)
 		var idx2 := i
 		send_all.pressed.connect(func(): _ship_from_slot(idx2, item_id, q, price, true))
 		row.add_child(send_all)
@@ -111,12 +125,16 @@ func rebuild() -> void:
 			var edef := GameData.get_item(eid)
 			var eq_tag: String = " ★★" if eq == 2 else (" ★" if eq == 1 else "")
 			var qrow := HBoxContainer.new()
+			qrow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			qrow.add_child(ItemIconAtlas.create_icon_rect(eid, 16))
 			var qlbl := Label.new()
 			qlbl.text = "%s%s x%d" % [edef.get("name", eid), eq_tag, eqty]
+			qlbl.add_theme_font_size_override("font_size", 10)
 			qlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			qrow.add_child(qlbl)
 			var undo_btn := Button.new()
 			undo_btn.text = "Ambil Kembali"
+			undo_btn.add_theme_font_size_override("font_size", 10)
 			var qi2 := qi
 			undo_btn.pressed.connect(func(): _take_back(qi2))
 			qrow.add_child(undo_btn)

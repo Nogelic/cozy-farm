@@ -604,6 +604,42 @@ def gen_landmarks() -> None:
     mn.px(11, 18, (255, 205, 85, 255))
     mn.save("sprites/landmark_mine.png")
 
+    # 8. Notice Board (24x28)
+    nb = Canvas(24, 28)
+    nb.ellipse(12, 25, 9, 2.5, (20, 18, 16, 95))
+    # Support posts
+    nb.rect(4, 8, 3, 18, OUTLINE)
+    nb.rect(5, 9, 1, 16, WOOD_MID)
+    nb.rect(17, 8, 3, 18, OUTLINE)
+    nb.rect(18, 9, 1, 16, WOOD_MID)
+    # Main wooden board frame
+    nb.rect(2, 6, 20, 15, OUTLINE)
+    nb.rect(3, 7, 18, 13, WOOD_MID)
+    nb.rect(4, 8, 16, 11, WOOD_DARK)
+    # Small shingled roof cap
+    nb.rect(1, 3, 22, 4, OUTLINE)
+    nb.rect(2, 4, 20, 2, WOOD_LIGHT)
+    nb.hline(2, 3, 20, WOOD_HIGH)
+    # Three pinned parchment notes
+    # Left note
+    nb.rect(5, 9, 5, 7, PARCHMENT)
+    nb.hline(6, 11, 3, WOOD_MID)
+    nb.hline(6, 13, 2, PARCHMENT_SHADE)
+    nb.px(7, 9, (214, 58, 56, 255))
+    # Center-top note
+    nb.rect(11, 9, 4, 5, PARCHMENT_SHADE)
+    nb.rect(11, 9, 4, 4, PARCHMENT)
+    nb.hline(12, 11, 2, WOOD_MID)
+    nb.px(13, 9, (246, 202, 68, 255))
+    # Right note
+    nb.rect(15, 11, 4, 6, PARCHMENT)
+    nb.hline(16, 13, 2, WOOD_MID)
+    nb.hline(16, 15, 2, PARCHMENT_SHADE)
+    nb.px(17, 11, (72, 156, 224, 255))
+    # Bottom wooden ledge
+    nb.hline(3, 19, 18, WOOD_HIGH)
+    nb.save("sprites/landmark_notice_board.png")
+
 
 def gen_particles_and_lights() -> None:
     # Rain (4x10)
@@ -1267,6 +1303,266 @@ def gen_mine_and_kitchen() -> None:
     c.save("sprites/mine_and_kitchen.png")
 
 
+def gen_item_icons() -> None:
+    """Generate cohesive 128x80 (8x5 of 16x16) CC0 item icon sheet for tools, seeds, bars, fish, foods & UI badges."""
+    c = Canvas(128, 80)
+    STEEL_D = (88, 96, 112, 255)
+    STEEL_M = (146, 158, 178, 255)
+    STEEL_L = (212, 224, 240, 255)
+    GOLD = (246, 202, 68, 255)
+    GOLD_L = (255, 238, 148, 255)
+    GOLD_D = (184, 134, 32, 255)
+
+    def diag_handle(ox: int, oy: int, start: int = 3, length: int = 10) -> None:
+        for i in range(length):
+            x = ox + start + i
+            y = oy + 13 - i
+            c.px(x, y, OUTLINE)
+            c.px(x - 1, y, WOOD_MID)
+            c.px(x, y - 1, WOOD_LIGHT)
+
+    # --- Row 0 (y=0): 6 Tools + Chest + Notice Exclamation Badge ---
+    # 0: tool_hoe
+    diag_handle(0, 0, 3, 9)
+    c.rect(7, 2, 5, 3, OUTLINE)
+    c.rect(8, 3, 3, 1, STEEL_M)
+    c.rect(5, 3, 3, 3, OUTLINE)
+    c.rect(6, 4, 1, 2, STEEL_L)
+
+    # 1: tool_watering_can
+    ox = 16
+    c.rect(ox + 5, 6, 7, 7, OUTLINE)
+    c.rect(ox + 6, 7, 5, 5, (76, 148, 208, 255))
+    c.hline(ox + 6, 7, 5, (142, 204, 244, 255))
+    c.hline(ox + 7, 4, 4, OUTLINE)
+    c.vline(ox + 11, 4, 3, OUTLINE)
+    c.hline(ox + 7, 5, 3, STEEL_L)
+    c.px(ox + 4, 8, OUTLINE)
+    c.px(ox + 3, 7, OUTLINE)
+    c.px(ox + 2, 6, (142, 204, 244, 255))
+    c.px(ox + 4, 7, (76, 148, 208, 255))
+    c.px(ox + 3, 6, STEEL_L)
+
+    # 2: tool_scythe
+    ox = 32
+    diag_handle(ox, 0, 3, 9)
+    c.hline(ox + 6, 2, 6, OUTLINE)
+    c.hline(ox + 5, 3, 6, STEEL_L)
+    c.hline(ox + 4, 4, 4, STEEL_M)
+    c.px(ox + 4, 5, STEEL_D)
+
+    # 3: tool_axe
+    ox = 48
+    diag_handle(ox, 0, 3, 9)
+    c.rect(ox + 7, 2, 5, 5, OUTLINE)
+    c.rect(ox + 8, 3, 3, 3, STEEL_M)
+    c.vline(ox + 7, 3, 3, STEEL_L)
+    c.px(ox + 11, 3, WOOD_LIGHT)
+
+    # 4: tool_pickaxe
+    ox = 64
+    diag_handle(ox, 0, 3, 9)
+    c.hline(ox + 5, 2, 7, OUTLINE)
+    c.hline(ox + 6, 3, 5, STEEL_L)
+    c.px(ox + 4, 3, STEEL_M)
+    c.px(ox + 11, 4, STEEL_M)
+    c.px(ox + 12, 5, STEEL_D)
+
+    # 5: tool_rod
+    ox = 80
+    for i in range(10):
+        c.px(ox + 3 + i, 13 - i, WOOD_DARK)
+        c.px(ox + 3 + i, 12 - i, WOOD_LIGHT)
+    c.vline(ox + 12, 4, 6, (230, 238, 245, 255))
+    c.rect(ox + 11, 10, 3, 2, (224, 58, 62, 255))
+    c.hline(ox + 11, 12, 3, (248, 244, 236, 255))
+
+    # 6: ui_chest
+    ox = 96
+    c.rect(ox + 2, 4, 12, 9, OUTLINE)
+    c.rect(ox + 3, 5, 10, 3, WOOD_HIGH)
+    c.rect(ox + 3, 8, 10, 4, WOOD_MID)
+    c.hline(ox + 3, 8, 10, STEEL_D)
+    c.rect(ox + 7, 7, 2, 3, GOLD)
+
+    # 7: ui_notice_badge ('!' exclamation mark)
+    ox = 112
+    c.ellipse(ox + 8, 8, 6.2, 6.2, OUTLINE)
+    c.ellipse(ox + 8, 8, 5.0, 5.0, GOLD)
+    c.ellipse(ox + 7, 6, 2.5, 2.0, GOLD_L)
+    c.rect(ox + 7, 4, 2, 5, OUTLINE)
+    c.rect(ox + 7, 10, 2, 2, OUTLINE)
+
+    # --- Row 1 (y=16): 6 Seed Packets + Wood + Stone ---
+    seed_themes = [
+        ((118, 186, 72, 255), (245, 232, 185, 255), (85, 178, 62, 255)),   # seed_parsnip
+        ((216, 56, 72, 255), (232, 62, 78, 255), (72, 172, 58, 255)),      # seed_strawberry
+        ((86, 176, 76, 255), (126, 206, 92, 255), (56, 125, 52, 255)),     # seed_melon
+        ((226, 122, 36, 255), (242, 146, 48, 255), (72, 156, 54, 255)),    # seed_pumpkin
+        ((138, 78, 212, 255), (174, 114, 242, 255), (88, 174, 128, 255)),  # seed_moonberry
+        ((56, 198, 214, 255), (98, 236, 244, 255), (238, 228, 182, 255)),  # seed_glowshroom
+    ]
+    for idx, (banner_c, emb_c, accent_c) in enumerate(seed_themes):
+        ox, oy = idx * 16, 16
+        c.rect(ox + 3, oy + 2, 10, 12, OUTLINE)
+        c.rect(ox + 4, oy + 3, 8, 10, PARCHMENT)
+        c.hline(ox + 4, oy + 12, 8, PARCHMENT_SHADE)
+        c.rect(ox + 4, oy + 3, 8, 3, banner_c)
+        c.hline(ox + 4, oy + 2, 8, OUTLINE)
+        # Miniature crop emblem centered in packet
+        c.rect(ox + 6, oy + 8, 4, 3, emb_c)
+        c.hline(ox + 7, oy + 7, 2, accent_c)
+        c.px(ox + 8, oy + 10, accent_c)
+
+    # 6: res_wood
+    ox, oy = 96, 16
+    c.rect(ox + 2, oy + 6, 12, 4, OUTLINE)
+    c.rect(ox + 3, oy + 7, 10, 2, WOOD_MID)
+    c.rect(ox + 11, oy + 7, 2, 2, DIRT_LIGHT)
+    c.rect(ox + 3, oy + 10, 11, 4, OUTLINE)
+    c.rect(ox + 4, oy + 11, 9, 2, WOOD_LIGHT)
+    c.rect(ox + 11, oy + 11, 2, 2, PARCHMENT_SHADE)
+    c.rect(ox + 4, oy + 3, 9, 4, OUTLINE)
+    c.rect(ox + 5, oy + 4, 7, 2, WOOD_MID)
+    c.rect(ox + 10, oy + 4, 2, 2, DIRT_LIGHT)
+
+    # 7: res_stone
+    ox, oy = 112, 16
+    c.ellipse(ox + 8, oy + 9, 5.8, 4.5, OUTLINE)
+    c.ellipse(ox + 8, oy + 9, 4.8, 3.5, STEEL_D)
+    c.ellipse(ox + 7, oy + 8, 3.6, 2.5, (158, 162, 170, 255))
+    c.rect(ox + 5, oy + 6, 3, 2, (206, 210, 218, 255))
+
+    # --- Row 2 (y=32) & (0, 48): 9 Fish ---
+    def draw_fish(ox: int, oy: int, body_c: tuple, belly_c: tuple, fin_c: tuple,
+                  whisker: bool = False, crown: bool = False) -> None:
+        # Tail
+        c.rect(ox + 1, oy + 6, 3, 5, OUTLINE)
+        c.rect(ox + 2, oy + 7, 2, 3, fin_c)
+        # Body
+        c.ellipse(ox + 8, oy + 8, 5.4, 3.8, OUTLINE)
+        c.ellipse(ox + 8, oy + 8, 4.4, 2.8, body_c)
+        c.ellipse(ox + 8, oy + 9, 3.5, 1.5, belly_c)
+        # Dorsal fin
+        c.rect(ox + 6, oy + 4, 4, 2, fin_c)
+        # Eye & gill
+        c.px(ox + 11, oy + 7, OUTLINE)
+        c.px(ox + 10, oy + 8, fin_c)
+        if whisker:
+            c.hline(ox + 12, oy + 9, 2, OUTLINE)
+            c.px(ox + 13, oy + 10, OUTLINE)
+        if crown:
+            c.px(ox + 10, oy + 3, GOLD)
+            c.px(ox + 12, oy + 3, GOLD)
+            c.hline(ox + 10, oy + 4, 3, GOLD_L)
+
+    fish_specs = [
+        (0, 32, (226, 138, 52, 255), (246, 198, 114, 255), (184, 88, 32, 255), False, False),   # fish_carp
+        (16, 32, (112, 122, 74, 255), (178, 182, 128, 255), (76, 84, 48, 255), True, False),     # fish_catfish
+        (32, 32, (116, 152, 178, 255), (236, 148, 142, 255), (84, 112, 138, 255), False, False), # fish_salmon
+        (48, 32, (124, 206, 232, 255), (222, 246, 255, 255), (72, 154, 196, 255), False, False), # fish_ice_perch
+        (64, 32, (48, 86, 148, 255), (186, 208, 228, 255), (34, 58, 108, 255), False, False),    # fish_tuna
+        (80, 32, (54, 178, 96, 255), (224, 228, 112, 255), (34, 124, 62, 255), False, True),     # fish_legend_spring
+        (96, 32, (218, 58, 52, 255), (252, 186, 72, 255), (156, 32, 32, 255), False, True),      # fish_legend_summer
+        (112, 32, (218, 142, 38, 255), (252, 222, 118, 255), (168, 82, 24, 255), False, True),   # fish_legend_fall
+        (0, 48, (76, 178, 236, 255), (232, 250, 255, 255), (44, 124, 186, 255), False, True),    # fish_legend_winter
+    ]
+    for fx, fy, bc, bel, fc, wh, cr in fish_specs:
+        draw_fish(fx, fy, bc, bel, fc, wh, cr)
+
+    # --- Row 3 (y=48): 3 Metal Bars + 2 Magical Products ---
+    def draw_ingot(ox: int, oy: int, dark: tuple, mid: tuple, hi: tuple) -> None:
+        c.rect(ox + 3, oy + 6, 10, 6, OUTLINE)
+        c.rect(ox + 4, oy + 5, 8, 2, OUTLINE)
+        c.rect(ox + 4, oy + 7, 8, 4, dark)
+        c.rect(ox + 5, oy + 6, 6, 3, mid)
+        c.hline(ox + 5, oy + 6, 5, hi)
+
+    draw_ingot(16, 48, (162, 76, 38, 255), (218, 118, 58, 255), (248, 174, 116, 255))   # bar_copper
+    draw_ingot(32, 48, (108, 120, 138, 255), (184, 198, 214, 255), (236, 244, 252, 255)) # bar_iron
+    draw_ingot(48, 48, GOLD_D, GOLD, GOLD_L)                                              # bar_gold
+
+    # 4: prod_mana_dew
+    ox, oy = 64, 48
+    c.rect(ox + 6, oy + 2, 4, 3, WOOD_MID)
+    c.ellipse(ox + 8, oy + 9, 4.5, 4.8, OUTLINE)
+    c.ellipse(ox + 8, oy + 9, 3.5, 3.8, (64, 174, 246, 255))
+    c.ellipse(ox + 7, oy + 8, 1.5, 1.8, (196, 244, 255, 255))
+
+    # 5: prod_slime_jelly
+    ox, oy = 80, 48
+    c.rect(ox + 5, oy + 3, 6, 2, WOOD_HIGH)
+    c.rect(ox + 4, oy + 5, 8, 9, OUTLINE)
+    c.rect(ox + 5, oy + 6, 6, 7, (78, 206, 132, 255))
+    c.rect(ox + 6, oy + 7, 2, 3, (176, 248, 198, 255))
+
+    # --- Row 4 (y=64): 8 Remaining Foods ---
+    # 0: food_fried_egg
+    ox, oy = 0, 64
+    c.ellipse(ox + 8, oy + 9, 6.2, 4.8, OUTLINE)
+    c.ellipse(ox + 8, oy + 9, 5.2, 3.8, (248, 246, 240, 255))
+    c.ellipse(ox + 8, oy + 8, 2.5, 2.2, (248, 186, 42, 255))
+    c.px(ox + 7, oy + 7, GOLD_L)
+
+    # 1: food_pumpkin_soup
+    ox, oy = 16, 64
+    c.ellipse(ox + 8, oy + 11, 6, 3.5, OUTLINE)
+    c.ellipse(ox + 8, oy + 10, 5.4, 3.0, WOOD_MID)
+    c.ellipse(ox + 8, oy + 8, 5, 2.5, (238, 132, 38, 255))
+    c.hline(ox + 7, oy + 8, 3, GOLD_L)
+    c.px(ox + 7, oy + 4, (244, 244, 240, 200))
+
+    # 2: food_strawberry_jam
+    ox, oy = 32, 64
+    c.rect(ox + 4, oy + 5, 8, 9, OUTLINE)
+    c.rect(ox + 5, oy + 6, 6, 7, (214, 48, 68, 255))
+    c.rect(ox + 6, oy + 8, 4, 3, PARCHMENT)
+    c.rect(ox + 4, oy + 3, 8, 3, (238, 118, 138, 255))
+    c.px(ox + 6, oy + 7, (255, 164, 176, 255))
+
+    # 3: food_cheese
+    ox, oy = 48, 64
+    c.rect(ox + 3, oy + 7, 10, 6, OUTLINE)
+    c.rect(ox + 5, oy + 5, 7, 3, OUTLINE)
+    c.rect(ox + 4, oy + 8, 8, 4, GOLD)
+    c.rect(ox + 6, oy + 6, 5, 2, GOLD_L)
+    c.px(ox + 6, oy + 10, GOLD_D)
+    c.px(ox + 10, oy + 9, GOLD_D)
+
+    # 4: food_mayo
+    ox, oy = 64, 64
+    c.rect(ox + 5, oy + 3, 6, 2, GOLD)
+    c.rect(ox + 4, oy + 5, 8, 9, OUTLINE)
+    c.rect(ox + 5, oy + 6, 6, 7, (248, 240, 192, 255))
+    c.rect(ox + 6, oy + 8, 4, 3, (224, 178, 78, 255))
+
+    # 5: food_mana_elixir
+    ox, oy = 80, 64
+    c.rect(ox + 6, oy + 2, 4, 3, WOOD_LIGHT)
+    c.rect(ox + 4, oy + 6, 8, 8, OUTLINE)
+    c.rect(ox + 5, oy + 7, 6, 6, (44, 116, 224, 255))
+    c.rect(ox + 6, oy + 8, 2, 3, (158, 224, 255, 255))
+    c.px(ox + 10, oy + 4, GOLD_L)
+
+    # 6: food_moonberry_pie
+    ox, oy = 96, 64
+    c.ellipse(ox + 8, oy + 10, 6.2, 4.2, OUTLINE)
+    c.ellipse(ox + 8, oy + 9, 5.4, 3.4, (218, 168, 78, 255))
+    c.ellipse(ox + 8, oy + 8, 4.2, 2.4, (132, 68, 188, 255))
+    c.hline(ox + 5, oy + 8, 6, (238, 192, 102, 255))
+    c.vline(ox + 8, oy + 6, 4, (238, 192, 102, 255))
+
+    # 7: food_slime_candy
+    ox, oy = 112, 64
+    c.rect(ox + 2, oy + 6, 3, 4, (98, 232, 162, 255))
+    c.rect(ox + 11, oy + 6, 3, 4, (98, 232, 162, 255))
+    c.ellipse(ox + 8, oy + 8, 4.2, 3.6, OUTLINE)
+    c.ellipse(ox + 8, oy + 8, 3.2, 2.6, (62, 212, 148, 255))
+    c.px(ox + 7, oy + 7, (220, 255, 240, 255))
+
+    c.save("sprites/item_icons.png")
+
+
 if __name__ == "__main__":
     gen_terrain()
     gen_crops_and_props()
@@ -1277,4 +1573,5 @@ if __name__ == "__main__":
     gen_animals_and_decor()
     gen_icons_and_splash()
     gen_mine_and_kitchen()
+    gen_item_icons()
     print("Generated all cozy pixel-art & 9-slice UI assets successfully.")

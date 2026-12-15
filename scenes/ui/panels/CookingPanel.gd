@@ -59,6 +59,7 @@ func rebuild() -> void:
 
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(ItemIconAtlas.create_icon_rect(out_id, 16))
 
 		var ing_parts: Array[String] = []
 		for ing in recipe.get("ingredients", []):
@@ -70,6 +71,7 @@ func rebuild() -> void:
 
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var buff_lbl: String = str(out_def.get("buff", {}).get("label", ""))
 		var stat_str: String = "⚡+%d%s" % [int(out_def.get("energy_restore", 0)), (" " + buff_lbl) if buff_lbl != "" else ""]
 		info.text = "%s (%s)\n%s" % [str(out_def.get("name", out_id)), stat_str, ", ".join(ing_parts)]

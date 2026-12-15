@@ -404,7 +404,8 @@ func fulfill_daily_order(order_index: int) -> bool:
 	if count_item(item_id) < req:
 		EventBus.toast_requested.emit("Butuh %dx %s!" % [req, str(order.get("item_name", item_id))])
 		return false
-	remove_item(item_id, req)
+	if not remove_item(item_id, req):
+		return false
 	var gold_reward: int = int(order.get("reward_gold", 50))
 	add_gold(gold_reward)
 	var npc_id: String = str(order.get("npc_id", "npc_aria"))

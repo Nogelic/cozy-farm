@@ -7,14 +7,16 @@ const FLOOR_HEIGHT: int = 12
 func generate_floor(floor_num: int) -> Dictionary:
 	var layout: Dictionary = {}
 	var rock_count: int = randi_range(12, 22)
+	var attempts: int = 0
+	var max_attempts: int = rock_count * 8
 
-	for i in range(rock_count):
+	while layout.size() < rock_count and attempts < max_attempts:
+		attempts += 1
 		var x: int = randi_range(1, FLOOR_WIDTH - 2)
 		var y: int = randi_range(1, FLOOR_HEIGHT - 2)
 		var k := "%d,%d" % [x, y]
-		if layout.has(k):
-			continue
-		layout[k] = _roll_node(floor_num)
+		if not layout.has(k):
+			layout[k] = _roll_node(floor_num)
 
 	return layout
 

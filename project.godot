@@ -25,6 +25,7 @@ InventoryManager="*res://autoload/InventoryManager.gd"
 SaveManager="*res://autoload/SaveManager.gd"
 FriendshipManager="*res://autoload/FriendshipManager.gd"
 AudioManager="*res://autoload/AudioManager.gd"
+ItemIconAtlas="*res://autoload/ItemIconAtlas.gd"
 
 [display]
 

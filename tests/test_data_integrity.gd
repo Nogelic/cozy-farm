@@ -74,9 +74,20 @@ func test_sprite_atlas_bounds_and_zero_point_lights() -> void:
 	]:
 		assert_true(sheet_rect.encloses(r), "Region %s must fit inside mine_and_kitchen.png" % str(r))
 
+	var tex_icons := load("res://assets/sprites/item_icons.png") as Texture2D
+	assert_not_null(tex_icons, "item_icons.png must load")
+	assert_eq(tex_icons.get_size(), Vector2(128, 80), "item_icons.png must be 128x80")
+
+	var tex_board := load("res://assets/sprites/landmark_notice_board.png") as Texture2D
+	assert_not_null(tex_board, "landmark_notice_board.png must load")
+	assert_eq(tex_board.get_size(), Vector2(24, 28), "landmark_notice_board.png must be 24x28")
+
 	var main := MAIN_SCENE.instantiate()
 	add_child_autofree(main)
 	await get_tree().process_frame
+	assert_not_null(main.get_node_or_null("NoticeBoard"), "Main.tscn must contain NoticeBoard landmark")
+	assert_true(main.get_node_or_null("NoticeBoard/NoticeBadge") is Sprite2D, "NoticeBoard/NoticeBadge must be Sprite2D")
+
 	var stack: Array[Node] = [main]
 	var pl_count: int = 0
 	while not stack.is_empty():
@@ -85,4 +96,31 @@ func test_sprite_atlas_bounds_and_zero_point_lights() -> void:
 			pl_count += 1
 		for ch in n.get_children():
 			stack.append(ch)
-	assert_eq(pl_count, 0, "Main.tscn + MineController must have 0 PointLight2D nodes")
+	assert_eq(pl_count, 0, "Main.tscn (including NoticeBoard & MineController) must have 0 PointLight2D nodes")
+
+	var standalone_mine := MINE_CTRL_SCRIPT.new()
+	add_child_autofree(standalone_mine)
+	var mine_stack: Array[Node] = [standalone_mine]
+	var mine_pl_count: int = 0
+	while not mine_stack.is_empty():
+		var mn: Node = mine_stack.pop_back()
+		if mn is PointLight2D:
+			mine_pl_count += 1
+		for ch in mn.get_children():
+			mine_stack.append(ch)
+	assert_eq(mine_pl_count, 0, "Standalone MineController must have 0 PointLight2D nodes")
+
+func test_all_item_icons_atlas_coverage_and_bounds() -> void:
+	assert_false(GameData.items.is_empty(), "items.json must not be empty")
+	var covered: int = 0
+	for raw_id in GameData.items.keys():
+		var item_id: String = str(raw_id)
+		var icon: AtlasTexture = ItemIconAtlas.get_icon(item_id)
+		assert_not_null(icon, "Item %s must resolve to a non-null AtlasTexture" % item_id)
+		assert_true(icon is AtlasTexture, "Item %s icon must be AtlasTexture" % item_id)
+		assert_not_null(icon.atlas, "Item %s AtlasTexture.atlas must be non-null" % item_id)
+		var bounds := Rect2(Vector2.ZERO, icon.atlas.get_size())
+		assert_true(bounds.encloses(icon.region), "Item %s region %s must fit inside %s" % [item_id, str(icon.region), str(bounds)])
+		assert_eq(icon.region.size, Vector2(16, 16), "Item %s icon region must be 16x16" % item_id)
+		covered += 1
+	assert_eq(covered, GameData.items.size(), "100% of items in items.json must have valid 16x16 AtlasTexture icons")

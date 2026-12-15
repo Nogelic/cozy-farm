@@ -175,7 +175,7 @@ func is_valid_decoration_tile(grid_pos: Vector2i) -> bool:
 	# Block player spawn, doors, pond, pasture/coop, shop, mine, festival stand, NPC spawns
 	if grid_pos == Vector2i(0, 0) or grid_pos == Vector2i(4, -3) or grid_pos == Vector2i(-4, -3):
 		return false
-	if grid_pos == Vector2i(7, 3) or grid_pos == Vector2i(-7, 3) or grid_pos == Vector2i(7, -3) or grid_pos == Vector2i(1, 4):
+	if grid_pos == Vector2i(7, 3) or grid_pos == Vector2i(9, 3) or grid_pos == Vector2i(-7, 3) or grid_pos == Vector2i(7, -3) or grid_pos == Vector2i(1, 4):
 		return false
 	if grid_pos == Vector2i(5, 3) or grid_pos == Vector2i(18, 6):
 		return false
@@ -659,17 +659,17 @@ func is_valid_farm_spawn_tile(grid_pos: Vector2i) -> bool:
 		return false
 	if grid_pos.x == 4 and grid_pos.y >= -3 and grid_pos.y <= 3:
 		return false
-	if grid_pos.y == 3 and grid_pos.x >= 4 and grid_pos.x <= 7:
+	if grid_pos.y == 3 and grid_pos.x >= 4 and grid_pos.x <= 9:
 		return false
 	if grid_pos.x == -6 and grid_pos.y >= -2 and grid_pos.y <= 3:
 		return false
 	if grid_pos.y == -5 and grid_pos.x >= -9 and grid_pos.x <= 9:
 		if grid_pos.x == -9 or grid_pos.x == 9 or (absi(grid_pos.x - 4) > 1 and absi(grid_pos.x + 4) > 1):
 			return false
-	# Landmarks & NPCs: Bed(4,-3), ShippingBin(-4,-3), ShopCounter(7,3), PondSpot(-7,3),
+	# Landmarks & NPCs: Bed(4,-3), ShippingBin(-4,-3), ShopCounter(7,3), NoticeBoard(9,3), PondSpot(-7,3),
 	# CoopSpot(-7,-3), FeedingTrough(-6,-3), MineSpot(7,-3), FestivalStand(1,4), NPCAria(5,3), NPCBima(18,6)
 	const BLOCKED_LANDMARKS: Array[Vector2i] = [
-		Vector2i(4, -3), Vector2i(-4, -3), Vector2i(7, 3), Vector2i(-7, 3),
+		Vector2i(4, -3), Vector2i(-4, -3), Vector2i(7, 3), Vector2i(9, 3), Vector2i(-7, 3),
 		Vector2i(-7, -3), Vector2i(-6, -3), Vector2i(7, -3), Vector2i(1, 4),
 		Vector2i(5, 3), Vector2i(18, 6)
 	]

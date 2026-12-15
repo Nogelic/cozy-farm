@@ -46,6 +46,7 @@ var _festival_panel: PanelContainer
 var _festival_list: VBoxContainer
 var _cooking_panel: PanelContainer
 var _house_modal: PanelContainer
+var _notice_board_panel: PanelContainer
 var _onboarding_banner: PanelContainer
 var _tutorial_card: PanelContainer
 var _tutorial_title_lbl: Label
@@ -179,6 +180,7 @@ func _setup_hud_extras() -> void:
 	_setup_elevator_panel()
 	_setup_cooking_panel()
 	_setup_house_modal()
+	_setup_notice_board_panel()
 	_setup_shipping_bin_panel()
 	_setup_sleep_recap_ui()
 	_setup_pause_panel()
@@ -483,11 +485,11 @@ func is_modal_open() -> bool:
 		var fsh_ui: Variant = fsh.get("_ui_root")
 		if fsh.get("is_active") == true or (fsh_ui is Control and (fsh_ui as Control).visible):
 			return true
-	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible) or (_festival_panel != null and _festival_panel.visible)
+	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_notice_board_panel != null and _notice_board_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 
 func get_interactive_controls() -> Array[Control]:
 	var ctrls: Array[Control] = []
-	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _cooking_panel, _house_modal, _recap_panel, _shipping_panel, _pause_panel, _festival_panel]:
+	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _cooking_panel, _house_modal, _notice_board_panel, _recap_panel, _shipping_panel, _pause_panel, _festival_panel]:
 		if c is Control:
 			ctrls.append(c as Control)
 	return ctrls
@@ -512,6 +514,8 @@ func _close_all_panels() -> void:
 		_cooking_panel.visible = false
 	if _house_modal:
 		_house_modal.visible = false
+	if _notice_board_panel:
+		_notice_board_panel.visible = false
 	if _shipping_panel:
 		_shipping_panel.visible = false
 	if _pause_panel:
@@ -562,7 +566,7 @@ func handle_back_request() -> bool:
 		_sync_pause_state()
 		return true
 
-	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_festival_panel != null and _festival_panel.visible)
+	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_notice_board_panel != null and _notice_board_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 	if has_hud_modal:
 		_close_all_panels()
 		_sync_pause_state()
@@ -767,6 +771,22 @@ func _setup_shipping_bin_panel() -> void:
 	_shipping_panel = load("res://scenes/ui/panels/ShippingBinPanel.gd").new()
 	_shipping_panel.closed.connect(_sync_pause_state)
 	add_child(_shipping_panel)
+
+func _setup_notice_board_panel() -> void:
+	_notice_board_panel = load("res://scenes/ui/panels/NoticeBoardPanel.gd").new()
+	_notice_board_panel.name = "NoticeBoardPanel"
+	_notice_board_panel.closed.connect(_sync_pause_state)
+	add_child(_notice_board_panel)
+
+func show_notice_board(tab_key: String = "") -> void:
+	if _notice_board_panel == null:
+		return
+	_close_all_panels()
+	if _notice_board_panel.has_method("open_board"):
+		_notice_board_panel.open_board(tab_key)
+	else:
+		_notice_board_panel.visible = true
+	_sync_pause_state()
 
 func show_shipping_bin(bin: Node) -> void:
 	_close_all_panels()
@@ -1067,11 +1087,12 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 		_daily_btn.position = Vector2(right_edge - 94.0, 134.0 + top_m)
 	if _tutorial_card and is_instance_valid(_tutorial_card):
 		_tutorial_card.position = Vector2(maxf(212.0 + left_m, right_edge - 328.0), 78.0 + top_m)
-	SafeAreaHelper.center_panel_in_viewport(_bag_panel, Vector2(300.0, 220.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_bag_panel, Vector2(340.0, 220.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_craft_panel, Vector2(340.0, 220.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_catalog_panel, Vector2(320.0, 220.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_save_panel, Vector2(360.0, 210.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_shipping_panel, Vector2(340.0, 240.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_notice_board_panel, Vector2(360.0, 230.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_recap_panel, Vector2(300.0, 200.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_festival_panel, Vector2(300.0, 210.0), m, vp_size)
 	if _onboarding_banner and is_instance_valid(_onboarding_banner):

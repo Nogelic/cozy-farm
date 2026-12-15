@@ -69,10 +69,10 @@ static func populate_world_layers(ground_layer: TileMapLayer, path_layer: TileMa
 		# Horizontal main path at y = -2 from x = -7 to x = 8
 		for gx in range(-7, 9):
 			path_layer.set_cell(Vector2i(gx, -2), 0, Vector2i(0, 1))
-		# Vertical path from Bed (4, -3) down to Shop/NPC (5..7, 3)
+		# Vertical path from Bed (4, -3) down to Shop/NoticeBoard/NPC (5..9, 3)
 		for gy in range(-3, 4):
 			path_layer.set_cell(Vector2i(4, gy), 0, Vector2i(0, 1))
-		for gx in range(4, 8):
+		for gx in range(4, 10):
 			path_layer.set_cell(Vector2i(gx, 3), 0, Vector2i(0, 1))
 		# Path to ShippingBin (-4, -3) and Coop (-7, -3)
 		path_layer.set_cell(Vector2i(-4, -3), 0, Vector2i(6, 1))
