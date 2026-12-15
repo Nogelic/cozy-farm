@@ -92,7 +92,7 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_USER="your_key_alias"
 export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="your_keystore_password"
 
 mkdir -p build
-godot --headless --export-release "Android" build/cozy-farm-android-v1.0.0-release.apk
+godot --headless --export-release "Android APK" build/cozy-farm-android-v1.0.0-release.apk
 apksigner verify --verbose --print-certs build/cozy-farm-android-v1.0.0-release.apk
 ```
 

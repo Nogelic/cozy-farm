@@ -7,3 +7,5 @@ export_credentials.cfg
 *.keystore
 *.jks
 .DS_Store
+__pycache__/
+*.pyc
