@@ -90,14 +90,22 @@ func get_today_festival() -> String:
 	return str(FESTIVALS.get(key, ""))
 
 func get_season_festivals(season: String = "") -> Array[String]:
-	var target: String = season if season != "" else get_season()
+	var target: String = (season if season != "" else get_season()).to_lower()
 	var prefix: String = target + "_"
-	var list: Array[String] = []
+	var entries: Array[Dictionary] = []
+	var has_harvest_day: bool = false
 	for k in FESTIVALS.keys():
 		if str(k).begins_with(prefix):
-			var d_str: String = str(k).substr(prefix.length())
-			list.append("Hari %s: %s" % [d_str, str(FESTIVALS[k])])
-	list.sort()
+			var d_num: int = int(str(k).substr(prefix.length()))
+			if d_num == DAYS_PER_SEASON:
+				has_harvest_day = true
+			entries.append({ "day": d_num, "label": "Hari %d: %s" % [d_num, str(FESTIVALS[k])] })
+	if not has_harvest_day:
+		entries.append({ "day": DAYS_PER_SEASON, "label": "Hari %d: Festival Panen %s" % [DAYS_PER_SEASON, target.capitalize()] })
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["day"]) < int(b["day"]))
+	var list: Array[String] = []
+	for e in entries:
+		list.append(str(e["label"]))
 	return list
 
 func format_time() -> String:

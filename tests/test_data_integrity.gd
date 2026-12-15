@@ -124,3 +124,19 @@ func test_all_item_icons_atlas_coverage_and_bounds() -> void:
 		assert_eq(icon.region.size, Vector2(16, 16), "Item %s icon region must be 16x16" % item_id)
 		covered += 1
 	assert_eq(covered, GameData.items.size(), "100% of items in items.json must have valid 16x16 AtlasTexture icons")
+
+func test_bgm_ogg_vorbis_migration_and_no_leftover_wavs() -> void:
+	for key in ["day", "night", "rain", "mine"]:
+		var expected_path := "res://assets/audio/bgm_%s.ogg" % key
+		assert_eq(str(AudioManager.BGM_PATHS.get(key, "")), expected_path, "AudioManager.BGM_PATHS[%s] must point to .ogg" % key)
+		assert_true(ResourceLoader.exists(expected_path), "%s must exist" % expected_path)
+		var stream := load(expected_path) as AudioStreamOggVorbis
+		assert_not_null(stream, "%s must load as AudioStreamOggVorbis" % expected_path)
+		assert_true(stream.loop, "%s import must enable loop=true" % expected_path)
+		var legacy_wav := "res://assets/audio/bgm_%s.wav" % key
+		assert_false(FileAccess.file_exists(legacy_wav), "Legacy uncompressed %s must be removed" % legacy_wav)
+		assert_false(FileAccess.file_exists(legacy_wav + ".import"), "Legacy %s.import must be removed" % legacy_wav)
+	for sfx_key in AudioManager.SFX_PATHS.keys():
+		var sfx_path: String = str(AudioManager.SFX_PATHS[sfx_key])
+		assert_true(sfx_path.ends_with(".wav"), "Tactile SFX %s must remain .wav" % sfx_key)
+		assert_true(ResourceLoader.exists(sfx_path), "SFX %s must exist" % sfx_path)

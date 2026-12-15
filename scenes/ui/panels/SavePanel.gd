@@ -4,6 +4,19 @@ signal closed
 signal loaded
 
 var _list: VBoxContainer
+var _mute_btn: Button
+
+func _enter_tree() -> void:
+	if not AudioManager.audio_settings_changed.is_connected(sync_mute_button):
+		AudioManager.audio_settings_changed.connect(sync_mute_button)
+
+func _exit_tree() -> void:
+	if AudioManager.audio_settings_changed.is_connected(sync_mute_button):
+		AudioManager.audio_settings_changed.disconnect(sync_mute_button)
+
+func sync_mute_button() -> void:
+	if _mute_btn != null:
+		_mute_btn.text = "Suara: Off" if AudioManager.muted else "Suara: On"
 
 func _ready() -> void:
 	visible = false
@@ -19,13 +32,11 @@ func _ready() -> void:
 	title.text = "Simpan / Muat Slot (1-3)"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	var mute_btn := Button.new()
-	mute_btn.text = "Suara: Off" if AudioManager.muted else "Suara: On"
-	mute_btn.pressed.connect(func():
-		AudioManager.set_muted(not AudioManager.muted)
-		mute_btn.text = "Suara: Off" if AudioManager.muted else "Suara: On"
-	)
-	header.add_child(mute_btn)
+	_mute_btn = Button.new()
+	_mute_btn.name = "MuteButton"
+	sync_mute_button()
+	_mute_btn.pressed.connect(AudioManager.toggle_mute_and_save)
+	header.add_child(_mute_btn)
 	var close_btn := Button.new()
 	close_btn.text = "Tutup"
 	close_btn.pressed.connect(func():
@@ -39,6 +50,7 @@ func _ready() -> void:
 	add_child(wrapper)
 
 func rebuild() -> void:
+	sync_mute_button()
 	for c in _list.get_children():
 		c.queue_free()
 	for slot in [1, 2, 3]:

@@ -54,6 +54,33 @@ var _tutorial_desc_lbl: Label
 var _tutorial_skip_btn: Button
 var _safe_margins: Dictionary = { "left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0 }
 
+func _enter_tree() -> void:
+	if not AudioManager.audio_settings_changed.is_connected(sync_audio_controls):
+		AudioManager.audio_settings_changed.connect(sync_audio_controls)
+
+func _exit_tree() -> void:
+	if AudioManager.audio_settings_changed.is_connected(sync_audio_controls):
+		AudioManager.audio_settings_changed.disconnect(sync_audio_controls)
+
+func sync_audio_controls() -> void:
+	if _mute_btn != null:
+		_mute_btn.text = "SFX: OFF" if AudioManager.muted else "SFX: ON"
+	if _save_panel != null and _save_panel.has_method("sync_mute_button"):
+		_save_panel.sync_mute_button()
+	if _pause_panel != null:
+		var bgm_btn := _pause_panel.find_child("BgmMuteButton", true, false) as Button
+		if bgm_btn != null:
+			bgm_btn.text = "BGM: OFF" if AudioManager.bgm_muted else "BGM: ON"
+		var sfx_btn := _pause_panel.find_child("SfxMuteButton", true, false) as Button
+		if sfx_btn != null:
+			sfx_btn.text = "SFX: OFF" if AudioManager.sfx_muted else "SFX: ON"
+		var bgm_sl := _pause_panel.find_child("BgmSlider", true, false) as HSlider
+		if bgm_sl != null:
+			bgm_sl.set_value_no_signal(AudioManager.bgm_volume)
+		var sfx_sl := _pause_panel.find_child("SfxSlider", true, false) as HSlider
+		if sfx_sl != null:
+			sfx_sl.set_value_no_signal(AudioManager.sfx_volume)
+
 func _ready() -> void:
 	_apply_style()
 	_setup_hud_extras()
@@ -125,15 +152,10 @@ func _make_compact_btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 
 func _setup_hud_extras() -> void:
 	_mute_btn = Button.new()
-	_mute_btn.text = "SFX: OFF" if AudioManager.muted else "SFX: ON"
 	_mute_btn.custom_minimum_size = Vector2(48, 24)
-	_mute_btn.pressed.connect(func():
-		AudioManager.set_muted(not AudioManager.muted)
-		AudioManager.save_audio_settings()
-		_mute_btn.text = "SFX: OFF" if AudioManager.muted else "SFX: ON"
-		if not AudioManager.muted:
-			AudioManager.play_sfx_named("ui_click"))
+	_mute_btn.pressed.connect(AudioManager.toggle_mute_and_save)
 	top_bar.add_child(_mute_btn)
+	sync_audio_controls()
 
 	_bag_btn = Button.new()
 	_bag_btn.text = "Tas"

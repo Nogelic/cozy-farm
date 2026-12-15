@@ -1,15 +1,17 @@
 extends Node
 
+signal audio_settings_changed()
+
 const MAX_SFX_PLAYERS := 8
 const TONE_MIX_RATE := 22050
 const BUS_BGM := "BGM"
 const BUS_SFX := "SFX"
 
 const BGM_PATHS := {
-	"day": "res://assets/audio/bgm_day.wav",
-	"night": "res://assets/audio/bgm_night.wav",
-	"rain": "res://assets/audio/bgm_rain.wav",
-	"mine": "res://assets/audio/bgm_mine.wav"
+	"day": "res://assets/audio/bgm_day.ogg",
+	"night": "res://assets/audio/bgm_night.ogg",
+	"rain": "res://assets/audio/bgm_rain.ogg",
+	"mine": "res://assets/audio/bgm_mine.ogg"
 }
 
 const SFX_PATHS := {
@@ -241,22 +243,34 @@ func play_sfx(stream: AudioStream, pitch_jitter: float = 0.05) -> void:
 func set_muted(value: bool) -> void:
 	muted = value
 	_apply_bus_volumes()
+	audio_settings_changed.emit()
+
+func toggle_mute_and_save() -> bool:
+	set_muted(not muted)
+	save_audio_settings()
+	if not muted:
+		play_sfx_named("ui_click")
+	return muted
 
 func set_bgm_muted(value: bool) -> void:
 	bgm_muted = value
 	_apply_bus_volumes()
+	audio_settings_changed.emit()
 
 func set_sfx_muted(value: bool) -> void:
 	sfx_muted = value
 	_apply_bus_volumes()
+	audio_settings_changed.emit()
 
 func set_bgm_volume(val: float) -> void:
 	bgm_volume = clampf(val, 0.0, 1.0)
 	_apply_bus_volumes()
+	audio_settings_changed.emit()
 
 func set_sfx_volume(val: float) -> void:
 	sfx_volume = clampf(val, 0.0, 1.0)
 	_apply_bus_volumes()
+	audio_settings_changed.emit()
 
 func save_audio_settings() -> void:
 	SaveManager.save_settings({
@@ -280,6 +294,7 @@ func load_audio_settings() -> void:
 	if cfg.has("smart_auto_tool"):
 		InventoryManager.smart_auto_tool = bool(cfg.get("smart_auto_tool", true))
 	_apply_bus_volumes()
+	audio_settings_changed.emit()
 
 func _get_or_bake_tone(freq: float, duration: float, volume: float) -> AudioStreamWAV:
 	var key := "%.2f_%.3f_%.3f" % [freq, duration, volume]

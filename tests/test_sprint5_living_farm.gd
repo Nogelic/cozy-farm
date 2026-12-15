@@ -64,6 +64,9 @@ func test_decorations_place_reclaim_invalid_guards_and_lantern_glow() -> void:
 	var ft_script := load("res://scenes/farm/FarmTileManager.gd")
 	var ft = ft_script.new()
 	add_child(ft)
+	ft.tiles.erase("8,8")
+	ft.tiles.erase("9,8")
+	ft.mark_dirty()
 	InventoryManager.add_item("deco_lantern", 2)
 	InventoryManager.add_item("deco_stone_path", 1)
 

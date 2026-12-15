@@ -118,27 +118,37 @@ func cast_forest_return() -> void:
 func cast_harvest_song() -> void:
 	if TimeManager.is_paused:
 		return
-	if not InventoryManager.consume_mana(15):
-		AudioManager.play_tone(220.0, 0.1)
-		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 15)" % [InventoryManager.mana, InventoryManager.max_mana])
+	var scene := _resolve_scene_root()
+	if not scene:
 		return
-	var scene := get_tree().current_scene
 	var player := scene.get_node_or_null("Player")
 	var farm_tiles := scene.get_node_or_null("FarmTileManager")
 	if not player or not farm_tiles:
 		return
 	var center: Vector2i = player.get_target_grid_pos()
-	var count: int = 0
+	var ready_tiles: Array[Dictionary] = []
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
 			var k := "%d,%d" % [center.x + dx, center.y + dy]
 			if farm_tiles.tiles.has(k):
-				var t: Dictionary = farm_tiles.tiles[k]
-				if typeof(t) == TYPE_DICTIONARY and t.get("ready", false) and t.get("crop_id", "") != "":
-					var gpos := Vector2i(center.x + dx, center.y + dy)
-					var got: int = farm_tiles._harvest_tile(t, gpos, true)
-					if got > 0:
-						count += 1
+				var t: Variant = farm_tiles.tiles[k]
+				if typeof(t) == TYPE_DICTIONARY and t.get("ready", false) and str(t.get("crop_id", "")) != "" and not t.get("withered", false):
+					ready_tiles.append({ "state": t, "pos": Vector2i(center.x + dx, center.y + dy) })
+	if ready_tiles.is_empty():
+		AudioManager.play_tone(220.0, 0.08)
+		EventBus.toast_requested.emit("Tidak ada tanaman siap panen!")
+		return
+	if not InventoryManager.consume_mana(15):
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 15)" % [InventoryManager.mana, InventoryManager.max_mana])
+		return
+	var count: int = 0
+	for entry in ready_tiles:
+		var t: Dictionary = entry["state"]
+		var gpos: Vector2i = entry["pos"]
+		var got: int = farm_tiles._harvest_tile(t, gpos, true)
+		if got > 0:
+			count += 1
 	if farm_tiles.has_method("mark_dirty"):
 		farm_tiles.mark_dirty()
 	else:
