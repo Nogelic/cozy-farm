@@ -8,11 +8,11 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | --- | --- |
 | Engine | Godot 4.3 (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT (`73/73` tests passing across 11 suites, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks) |
+| Automated Tests | GUT (`82/82` tests passing across 13 suites, `1,438` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks) |
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 21` / `targetSdk 34` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.1.1` (`versionCode 8`) |
+| Version | `1.2.0` (`versionCode 9`) |
 
 ---
 
@@ -80,6 +80,22 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 
 ---
 
+## Features (`v1.2.0` — "Icons, Notice Board & Ogg Audio")
+
+### Item Icons
+- Full 16×16 pixel-art item icon coverage (`75/75` items) via `ItemIconAtlas` across the Hotbar (with selected-item label, quantity, and star quality badges), Bag, Shop, Cooking, and Shipping Bin panels.
+
+### Town Notice Board
+- `NoticeBoard` landmark and `NoticeBoardPanel` UI for seasonal Daily Orders and idempotent Weekly Quest turn-ins.
+
+### Performance & Audio
+- Ogg Vorbis BGM compression (`~1.83 MB` smaller release APK vs `v1.1.1`), a `_deco_dirty` decoration rebuild cache, and a `MagicChants` harvest mana guard with unified audio mute sync.
+
+### Release Verification
+- Portable zero-secret release verification gate (`scripts/verify_release.sh`).
+
+---
+
 ## Directory Structure
 
 ```text
@@ -87,8 +103,8 @@ cozy-farm-android/
 ├── autoload/       # Singletons (EventBus, GameData, TimeManager, InventoryManager, SaveManager, FriendshipManager, AudioManager)
 ├── scenes/         # Farm, player, animals, NPCs, objects, mine, minigames, and UI scenes
 ├── data/           # JSON definitions (crops.json, items.json, npcs.json, recipes.json)
-├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized WAV audio
-└── tests/          # 11 GUT test suites (73 tests)
+├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized Ogg Vorbis/WAV audio
+└── tests/          # 13 GUT test suites (82 tests)
 ```
 
 ---
@@ -100,6 +116,21 @@ Import project resources once if `.godot/` is not yet generated, then run the fu
 ```bash
 godot --headless --import
 godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+```
+
+### Portable Release Verification
+
+`scripts/verify_release.sh` runs the full zero-secret release gate (addon/export hygiene, version check, resource import, GUT runs, and a verbose leak check) before signing:
+
+```bash
+# Full gate: hygiene + import + 3 consecutive GUT runs + verbose leak check
+./scripts/verify_release.sh --runs 3
+
+# Tests only, single run (fast feedback)
+./scripts/verify_release.sh --test-only --runs 1
+
+# Optional: source keystore env vars and export a signed APK after the gate passes
+./scripts/verify_release.sh --export build/cozy-farm-android-v1.2.0-release.apk --env-file /path/to/release.env
 ```
 
 ---
@@ -120,17 +151,17 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_USER="your_key_alias"
 export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="your_keystore_password"
 
 mkdir -p build
-godot --headless --export-release "Android APK" build/cozy-farm-android-v1.1.1-release.apk
-apksigner verify --verbose --print-certs build/cozy-farm-android-v1.1.1-release.apk
+godot --headless --export-release "Android APK" build/cozy-farm-android-v1.2.0-release.apk
+apksigner verify --verbose --print-certs build/cozy-farm-android-v1.2.0-release.apk
 ```
 
 ---
 
 ## Android Installation
 
-1. Download `cozy-farm-android-v1.1.1-release.apk` from the **GitHub Releases** page.
+1. Download `cozy-farm-android-v1.2.0-release.apk` from the **GitHub Releases** page.
 2. Enable **Install unknown apps** for your browser or file manager if prompted.
-3. **Upgrading from `v1.0.0`/`v1.1.0`:** `v1.1.1` is signed with the same release key and supports seamless in-place upgrades — install directly over the existing app and your saves are preserved.
+3. **Upgrading from `v1.0.0`/`v1.1.0`/`v1.1.1`:** `v1.2.0` is signed with the same release key and supports seamless in-place upgrades — install directly over the existing app and your saves are preserved.
 4. **Important (Upgrading from pre-`v1.0.0` debug builds):** If you previously installed a debug-signed build (`v0.4.0` or earlier), you **must uninstall the old debug APK first** before installing the release-signed APK due to Android signature mismatch rules.
 
 ---
