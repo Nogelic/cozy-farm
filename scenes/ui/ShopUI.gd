@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
+const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
 
 @onready var panel: PanelContainer = $Panel
 @onready var list_container: VBoxContainer = $Panel/VBox/Scroll/List
@@ -11,7 +12,14 @@ func _ready() -> void:
 	if panel:
 		CozyTheme.apply_to_control(panel)
 		panel.visible = false
+		_apply_safe_area()
 	EventBus.shop_requested.connect(_on_shop_requested)
+
+func _apply_safe_area() -> void:
+	if panel == null or not is_inside_tree() or get_viewport() == null:
+		return
+	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+	SafeAreaHelper.center_panel_in_viewport(panel, Vector2(380.0, 240.0), m, get_viewport().get_visible_rect().size)
 
 func _find_hud() -> Node:
 	if not is_inside_tree():
@@ -34,6 +42,7 @@ func _on_shop_requested(_shop_id: String) -> void:
 	if hud and hud.has_method("_close_all_panels"):
 		hud._close_all_panels()
 	_rebuild_list()
+	_apply_safe_area()
 	if panel:
 		panel.visible = true
 	TimeManager.is_paused = true
@@ -179,10 +188,12 @@ func _rebuild_list() -> void:
 		list_container.add_child(hay_row)
 
 		var max_animals: int = animal_mgr.get_max_animals() if animal_mgr.has_method("get_max_animals") else (8 if InventoryManager.get_meta("coop_lv2", false) else 6)
+		var max_chickens: int = animal_mgr.get_max_chickens() if animal_mgr.has_method("get_max_chickens") else (6 if InventoryManager.get_meta("coop_lv2", false) else 4)
+		var max_cows: int = animal_mgr.get_max_cows() if animal_mgr.has_method("get_max_cows") else (4 if InventoryManager.get_meta("coop_lv2", false) else 2)
 		var cur_count: int = animal_mgr.animals.size()
 		for a_def in [
-			{ "type": "chicken", "label": "Beli Ayam", "price": 120, "cap": 4 },
-			{ "type": "cow", "label": "Beli Sapi", "price": 250, "cap": 2 },
+			{ "type": "chicken", "label": "Beli Ayam", "price": 120, "cap": max_chickens },
+			{ "type": "cow", "label": "Beli Sapi", "price": 250, "cap": max_cows },
 			{ "type": "spirit_fox", "label": "Beli Spirit Fox", "price": 400, "cap": max_animals },
 			{ "type": "slime", "label": "Beli Slime", "price": 320, "cap": max_animals }
 		]:

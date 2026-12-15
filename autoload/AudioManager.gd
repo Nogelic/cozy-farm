@@ -80,7 +80,9 @@ func _ensure_audio_buses() -> void:
 			AudioServer.set_bus_send(idx, "Master")
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_PREDELETE:
+		_cleanup_audio_resources()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		on_app_paused()
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		on_app_resumed()
@@ -180,6 +182,8 @@ func play_bgm(stream: AudioStream, loop: bool = true) -> void:
 	_configure_loop(stream, loop)
 	if _crossfade_tween and _crossfade_tween.is_valid():
 		_crossfade_tween.kill()
+	if DisplayServer.get_name() == "headless":
+		return
 	if _bgm_player.playing and is_inside_tree():
 		_bgm_fade_player.stream = _bgm_player.stream
 		_bgm_fade_player.volume_db = _bgm_player.volume_db
@@ -211,6 +215,8 @@ func stop_bgm() -> void:
 
 func play_sfx(stream: AudioStream, pitch_jitter: float = 0.05) -> void:
 	if stream == null or muted or sfx_muted or _lifecycle_paused:
+		return
+	if DisplayServer.get_name() == "headless":
 		return
 	for p in _sfx_players:
 		if not p.playing:
@@ -324,3 +330,35 @@ func play_sfx_named(event_name: String) -> void:
 			play_tone(587.33, 0.14, 0.16)
 		_:
 			play_tone(440.0, 0.06, 0.15)
+
+func _exit_tree() -> void:
+	_cleanup_audio_resources()
+
+func _cleanup_audio_resources() -> void:
+	if _crossfade_tween and _crossfade_tween.is_valid():
+		_crossfade_tween.kill()
+	_crossfade_tween = null
+	if is_instance_valid(_bgm_player):
+		_bgm_player.stop()
+		_bgm_player.stream = null
+		if _bgm_player.get_parent() == self:
+			remove_child(_bgm_player)
+		_bgm_player.free()
+	_bgm_player = null
+	if is_instance_valid(_bgm_fade_player):
+		_bgm_fade_player.stop()
+		_bgm_fade_player.stream = null
+		if _bgm_fade_player.get_parent() == self:
+			remove_child(_bgm_fade_player)
+		_bgm_fade_player.free()
+	_bgm_fade_player = null
+	for p in _sfx_players:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+			if p.get_parent() == self:
+				remove_child(p)
+			p.free()
+	_sfx_players.clear()
+	_stream_cache.clear()
+	_tone_cache.clear()

@@ -161,6 +161,7 @@ func test_day1_e2e_farm_loop_sell_and_save_reload() -> void:
 
 	# 6. Plant second crop, save to slot 97, mutate runtime, reload & verify persistence
 	var plot2 := Vector2i(6, 5)
+	main.farm_tiles.tiles.erase("6,5")
 	InventoryManager.set_active_slot(0)
 	InteractionHandler.interact_grid_pos(main, plot2)
 	InventoryManager.set_active_slot(6)

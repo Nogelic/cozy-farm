@@ -348,21 +348,35 @@ static func _handle_coop(main: Node2D) -> void:
 			return
 		var names: Array[String] = []
 		var newly_cared: int = 0
+		var missing_hay: bool = false
+		var is_rainy: bool = TimeManager.weather_today in ["rain", "storm", "snow"]
+		var can_graze: bool = (not is_rainy) and main.animal_manager.pasture_open
 		for i in range(main.animal_manager.animals.size()):
 			var a: Dictionary = main.animal_manager.animals[i]
 			var was_cared: bool = a.get("petted_today", false) and a.get("fed_today", false)
 			main.animal_manager.pet_animal(i)
-			main.animal_manager.feed_animal(i)
-			if not was_cared:
+			if not bool(a.get("fed_today", false)):
+				if can_graze:
+					main.animal_manager.feed_animal(i)
+				elif main.animal_manager.trough_hay > 0:
+					main.animal_manager.trough_hay -= 1
+					main.animal_manager.feed_animal(i)
+				else:
+					missing_hay = true
+			if not was_cared and a.get("petted_today", false) and a.get("fed_today", false):
 				newly_cared += 1
 			if i < 4:
-				var hearts: int = int(a.get("friendship", 0)) / 200
+				var hearts: int = main.animal_manager.get_animal_hearts(i)
 				names.append("%s (♥%d)" % [a.get("name", "Hewan"), hearts])
+		if main.animal_manager.has_method("_update_trough_visual"):
+			main.animal_manager._update_trough_visual()
+		if missing_hay:
+			EventBus.toast_requested.emit("Tambahkan Hay di palung!")
 		AudioManager.play_tone(520.0, 0.08, 0.18)
 		var summary: String = ", ".join(names)
 		if main.animal_manager.animals.size() > 4:
 			summary += " +%d lainnya" % (main.animal_manager.animals.size() - 4)
-		var msg: String = "Semua %d hewan sudah diberi makan & disayang! Besok pagi ada hasil ternak." % main.animal_manager.animals.size() if newly_cared > 0 else "Semua %d hewan sudah dirawat hari ini." % main.animal_manager.animals.size()
+		var msg: String = "Hewan disayang! Tambahkan Hay di palung untuk memberi makan saat hujan/salju." if missing_hay else ("Semua %d hewan sudah diberi makan & disayang! Besok pagi ada hasil ternak." % main.animal_manager.animals.size() if newly_cared > 0 else "Semua %d hewan sudah dirawat hari ini." % main.animal_manager.animals.size())
 		EventBus.dialog_requested.emit("Kandang", [
 			msg,
 			summary

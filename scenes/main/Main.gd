@@ -6,8 +6,8 @@ const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 @onready var ground_layer: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
 @onready var path_layer: TileMapLayer = get_node_or_null("PathLayer") as TileMapLayer
 @onready var day_night_modulate: CanvasModulate = get_node_or_null("DayNightModulate") as CanvasModulate
-@onready var house_light: PointLight2D = get_node_or_null("Bed/HouseLight") as PointLight2D
-@onready var mine_light: PointLight2D = get_node_or_null("MineSpot/MineLight") as PointLight2D
+@onready var house_light: Sprite2D = get_node_or_null("Bed/HouseLight") as Sprite2D
+@onready var mine_light: Sprite2D = get_node_or_null("MineSpot/MineLight") as Sprite2D
 @onready var player: CharacterBody2D = $Player
 @onready var farm_tiles: Node2D = $FarmTileManager
 @onready var bed: Node2D = $Bed
@@ -233,9 +233,9 @@ func _update_day_night_lighting(minute_of_day: int) -> void:
 	if day_night_modulate != null:
 		day_night_modulate.color = target_col
 	if house_light != null:
-		house_light.energy = light_energy
+		house_light.modulate.a = light_energy
 	if mine_light != null:
-		mine_light.energy = light_energy
+		mine_light.modulate.a = light_energy
 	if _weather_particles != null and TimeManager.weather_today == "sunny":
 		if minute_of_day >= 1140:
 			_weather_particles.apply_weather("fireflies")

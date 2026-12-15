@@ -50,6 +50,8 @@ func _ready() -> void:
 		title_label.add_theme_color_override("font_outline_color", Color(0.20, 0.11, 0.05, 0.95))
 		title_label.add_theme_constant_override("outline_size", 3)
 	if subtitle_label:
+		var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "1.1.1"))
+		subtitle_label.text = "v%s — Kehidupan Kebun Tenang" % app_ver
 		subtitle_label.add_theme_font_size_override("font_size", 10)
 		subtitle_label.add_theme_color_override("font_color", Color(0.96, 0.90, 0.72))
 	if continue_hint_lbl:

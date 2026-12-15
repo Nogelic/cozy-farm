@@ -477,11 +477,11 @@ func is_modal_open() -> bool:
 		var fsh_ui: Variant = fsh.get("_ui_root")
 		if fsh.get("is_active") == true or (fsh_ui is Control and (fsh_ui as Control).visible):
 			return true
-	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible)
+	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 
 func get_interactive_controls() -> Array[Control]:
 	var ctrls: Array[Control] = []
-	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _recap_panel, _shipping_panel, _pause_panel]:
+	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _recap_panel, _shipping_panel, _pause_panel, _festival_panel]:
 		if c is Control:
 			ctrls.append(c as Control)
 	return ctrls
@@ -709,8 +709,12 @@ func show_festival_modal() -> void:
 	_close_all_panels()
 	if _festival_panel == null:
 		_festival_panel = PanelContainer.new()
+		_festival_panel.set_anchors_preset(Control.PRESET_CENTER)
 		_festival_panel.custom_minimum_size = Vector2(300, 210)
-		_festival_panel.position = Vector2(170, 56)
+		_festival_panel.offset_left = -150.0
+		_festival_panel.offset_top = -105.0
+		_festival_panel.offset_right = 150.0
+		_festival_panel.offset_bottom = 105.0
 		var cozy_theme: Theme = load("res://scenes/ui/CozyTheme.gd").get_theme()
 		_festival_panel.theme = cozy_theme
 		var vb := VBoxContainer.new()
@@ -732,6 +736,8 @@ func show_festival_modal() -> void:
 		vb.add_child(close_btn)
 		_festival_panel.add_child(vb)
 		add_child(_festival_panel)
+	if is_inside_tree() and get_viewport():
+		SafeAreaHelper.center_panel_in_viewport(_festival_panel, Vector2(300.0, 210.0), _safe_margins, get_viewport().get_visible_rect().size)
 	for c in _festival_list.get_children():
 		c.queue_free()
 	var season_key: String = "%s_%d" % [TimeManager.get_season(), TimeManager.year]
@@ -741,7 +747,8 @@ func show_festival_modal() -> void:
 		_festival_list.add_child(done_lbl)
 	else:
 		var shown_any: bool = false
-		for slot in InventoryManager.slots:
+		for slot_idx in range(InventoryManager.slots.size()):
+			var slot: Dictionary = InventoryManager.slots[slot_idx]
 			if slot.is_empty():
 				continue
 			var iid: String = str(slot.get("item_id", ""))
@@ -750,10 +757,12 @@ func show_festival_modal() -> void:
 			var cat: String = str(def.get("category", ""))
 			if cat in ["crop", "forage", "fish", "animal_product", "food"]:
 				shown_any = true
+				var q_tag: String = " ★★" if qual == 2 else (" ★" if qual == 1 else "")
 				var b := Button.new()
-				b.text = "Kirim %s (Nilai %dg)" % [str(def.get("name", iid)), int(def.get("sell_price", 0))]
+				b.text = "Kirim %s%s (Nilai %dg)" % [str(def.get("name", iid)), q_tag, int(def.get("sell_price", 0))]
+				var s_idx: int = slot_idx
 				b.pressed.connect(func():
-					var res: Dictionary = InventoryManager.submit_festival_entry(iid, qual)
+					var res: Dictionary = InventoryManager.submit_festival_entry(iid, qual, s_idx)
 					if res.get("ok", false):
 						_festival_panel.visible = false
 						_sync_pause_state()
@@ -969,7 +978,14 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 	if _daily_btn:
 		_daily_btn.position = Vector2(right_edge - 94.0, 134.0 + top_m)
 	if _tutorial_card and is_instance_valid(_tutorial_card):
-		_tutorial_card.position = Vector2(maxf(212.0 + left_m, right_edge - 328.0), 34.0 + top_m)
+		_tutorial_card.position = Vector2(maxf(212.0 + left_m, right_edge - 328.0), 78.0 + top_m)
+	SafeAreaHelper.center_panel_in_viewport(_bag_panel, Vector2(300.0, 220.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_craft_panel, Vector2(340.0, 220.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_catalog_panel, Vector2(320.0, 220.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_save_panel, Vector2(360.0, 210.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_shipping_panel, Vector2(340.0, 240.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_recap_panel, Vector2(300.0, 200.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_festival_panel, Vector2(300.0, 210.0), m, vp_size)
 	if _onboarding_banner and is_instance_valid(_onboarding_banner):
 		_onboarding_banner.offset_left = 100.0 + left_m
 		_onboarding_banner.offset_right = -100.0 - right_m
@@ -984,7 +1000,7 @@ func _setup_onboarding_banner() -> void:
 	_tutorial_card = PanelContainer.new()
 	_tutorial_card.name = "TutorialCard"
 	_tutorial_card.custom_minimum_size = Vector2(226, 38)
-	_tutorial_card.position = Vector2(312, 34)
+	_tutorial_card.position = Vector2(312, 78)
 	_tutorial_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var card_sb := StyleBoxFlat.new()
 	card_sb.bg_color = Color(0.14, 0.10, 0.07, 0.90)

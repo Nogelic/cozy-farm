@@ -6,8 +6,12 @@ var _list: VBoxContainer
 
 func _ready() -> void:
 	visible = false
-	position = Vector2(170, 70)
+	set_anchors_preset(Control.PRESET_CENTER)
 	custom_minimum_size = Vector2(300, 200)
+	offset_left = -150.0
+	offset_top = -100.0
+	offset_right = 150.0
+	offset_bottom = 100.0
 	var vbox := VBoxContainer.new()
 	_list = VBoxContainer.new()
 	vbox.add_child(_list)

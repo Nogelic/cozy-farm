@@ -6,7 +6,7 @@
     "marriageable": true,
     "birthday": { "season": "spring", "day": 12 },
     "gifts": {
-      "loved": ["crop_strawberry", "food_cake", "prod_golden_egg", "forage_wildflower"],
+      "loved": ["crop_strawberry", "food_moonberry_pie", "prod_golden_egg", "forage_wildflower"],
       "liked": ["crop_parsnip", "crop_melon", "prod_egg", "forage_berry"],
       "disliked": ["res_stone", "res_wood"]
     },

@@ -7,8 +7,12 @@ var _list: VBoxContainer
 
 func _ready() -> void:
 	visible = false
-	position = Vector2(130, 56)
+	set_anchors_preset(Control.PRESET_CENTER)
 	custom_minimum_size = Vector2(360, 210)
+	offset_left = -180.0
+	offset_top = -105.0
+	offset_right = 180.0
+	offset_bottom = 105.0
 	var wrapper := VBoxContainer.new()
 	var header := HBoxContainer.new()
 	var title := Label.new()

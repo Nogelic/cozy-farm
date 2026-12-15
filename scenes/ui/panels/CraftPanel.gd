@@ -7,8 +7,12 @@ var _craft_filter: String = "all"
 
 func _ready() -> void:
 	visible = false
-	position = Vector2(150, 54)
+	set_anchors_preset(Control.PRESET_CENTER)
 	custom_minimum_size = Vector2(340, 220)
+	offset_left = -170.0
+	offset_top = -110.0
+	offset_right = 170.0
+	offset_bottom = 110.0
 	var wrapper := VBoxContainer.new()
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Masak/Craft (X)"

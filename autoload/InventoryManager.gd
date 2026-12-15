@@ -275,17 +275,39 @@ func generate_daily_orders(seed_val: int = -1) -> void:
 	var season: String = TimeManager.get_season() if is_instance_valid(TimeManager) else "spring"
 	var day_num: int = TimeManager.day if is_instance_valid(TimeManager) else 1
 	var s: int = seed_val if seed_val >= 0 else (day_num * 31 + TimeManager.season_index * 7)
-	var pool: Array[Dictionary] = [
-		{ "item_id": "crop_parsnip", "required": 3, "reward_gold": 135, "npc_id": "aria" },
-		{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "bima" },
-		{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "bima" },
-		{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "aria" },
-		{ "item_id": "crop_strawberry", "required": 2, "reward_gold": 210, "npc_id": "aria" },
-	]
-	if season == "summer":
-		pool[0] = { "item_id": "crop_melon", "required": 2, "reward_gold": 260, "npc_id": "aria" }
-	elif season == "fall":
-		pool[0] = { "item_id": "crop_pumpkin", "required": 2, "reward_gold": 280, "npc_id": "bima" }
+	var pool: Array[Dictionary] = []
+	match season:
+		"summer":
+			pool = [
+				{ "item_id": "crop_melon", "required": 2, "reward_gold": 260, "npc_id": "npc_aria" },
+				{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "npc_bima" },
+				{ "item_id": "fish_tuna", "required": 2, "reward_gold": 190, "npc_id": "npc_bima" },
+				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_bima" },
+				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" }
+			]
+		"fall":
+			pool = [
+				{ "item_id": "crop_pumpkin", "required": 2, "reward_gold": 280, "npc_id": "npc_bima" },
+				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" },
+				{ "item_id": "fish_salmon", "required": 2, "reward_gold": 160, "npc_id": "npc_bima" },
+				{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "npc_bima" },
+				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_aria" }
+			]
+		"winter":
+			pool = [
+				{ "item_id": "crop_glowshroom", "required": 2, "reward_gold": 260, "npc_id": "npc_aria" },
+				{ "item_id": "fish_ice_perch", "required": 2, "reward_gold": 200, "npc_id": "npc_bima" },
+				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" },
+				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_bima" }
+			]
+		_:
+			pool = [
+				{ "item_id": "crop_parsnip", "required": 3, "reward_gold": 135, "npc_id": "npc_aria" },
+				{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "npc_bima" },
+				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_bima" },
+				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" },
+				{ "item_id": "crop_strawberry", "required": 2, "reward_gold": 210, "npc_id": "npc_aria" }
+			]
 	daily_orders.clear()
 	for i in range(2):
 		var pick: Dictionary = pool[(s + i * 2) % pool.size()].duplicate()
@@ -310,15 +332,20 @@ func fulfill_daily_order(order_index: int) -> bool:
 	remove_item(item_id, req)
 	var gold_reward: int = int(order.get("reward_gold", 50))
 	add_gold(gold_reward)
-	var npc_id: String = str(order.get("npc_id", "aria"))
+	var npc_id: String = str(order.get("npc_id", "npc_aria"))
+	if npc_id == "aria":
+		npc_id = "npc_aria"
+	elif npc_id == "bima":
+		npc_id = "npc_bima"
 	if is_instance_valid(FriendshipManager) and FriendshipManager.has_method("add_points"):
 		FriendshipManager.add_points(npc_id, 25)
 	order["completed"] = true
 	AudioManager.play_sfx_named("coin")
-	EventBus.toast_requested.emit("Pesanan selesai! +%dg & +❤️ %s" % [gold_reward, npc_id.capitalize()])
+	var npc_label: String = "Aria" if npc_id == "npc_aria" else ("Bima" if npc_id == "npc_bima" else npc_id.capitalize())
+	EventBus.toast_requested.emit("Pesanan selesai! +%dg & +❤️ %s" % [gold_reward, npc_label])
 	return true
 
-func submit_festival_entry(item_id: String, quality: int = 0) -> Dictionary:
+func submit_festival_entry(item_id: String, quality: int = 0, slot_index: int = -1) -> Dictionary:
 	var season_key: String = "%s_%d" % [TimeManager.get_season(), TimeManager.year]
 	if festival_entered_season == season_key:
 		return { "ok": false, "reason": "already_entered" }
@@ -326,7 +353,13 @@ func submit_festival_entry(item_id: String, quality: int = 0) -> Dictionary:
 	var cat: String = str(item_def.get("category", ""))
 	if not (cat in ["crop", "forage", "fish", "animal_product", "food"]):
 		return { "ok": false, "reason": "invalid_category" }
-	if not remove_item(item_id, 1):
+	var removed: bool = false
+	if slot_index >= 0 and slot_index < slots.size() and str(slots[slot_index].get("item_id", "")) == item_id:
+		quality = int(slots[slot_index].get("quality", quality))
+		removed = remove_item_at(slot_index, 1)
+	else:
+		removed = remove_item(item_id, 1)
+	if not removed:
 		return { "ok": false, "reason": "missing_item" }
 	var base_val: int = int(item_def.get("sell_price", 0))
 	var score: int = base_val + quality * 60 + (45 if item_id.begins_with("prod_golden_") else 0)
