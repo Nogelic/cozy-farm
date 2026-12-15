@@ -28,4 +28,7 @@ func _process_sleep(passed_out: bool) -> void:
 
 	EventBus.sleep_recap_ready.emit(recap["total"], recap["items"])
 	if passed_out:
-		EventBus.toast_requested.emit("Pingsan kemalaman! Biaya klinik dipotong & stamina 50%.")
+		if InventoryManager.house_level >= 3:
+			EventBus.toast_requested.emit("Pingsan kemalaman! Vila Lv3 memulihkan 100% stamina.")
+		else:
+			EventBus.toast_requested.emit("Pingsan kemalaman! Biaya klinik dipotong & stamina 50%.")

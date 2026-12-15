@@ -29,6 +29,11 @@ var _sfx_mute_btn: Button
 var _sfx_slider: HSlider
 var _auto_tool_btn: Button
 var _exit_modal: PanelContainer
+var _import_modal: PanelContainer
+var _import_code_input: LineEdit
+var _import_preview_lbl: Label
+var _import_confirm_btn: Button
+var _pending_import_slot: int = 1
 var _parchment_sb: StyleBoxTexture
 
 func _ready() -> void:
@@ -76,6 +81,7 @@ func _ready() -> void:
 	_build_confirm_delete_modal()
 	_build_settings_modal()
 	_build_exit_modal()
+	_build_import_modal()
 
 	refresh_continue_state()
 	_apply_safe_area()
@@ -153,7 +159,7 @@ func _start_new_farm(slot: int, farm_name: String) -> void:
 		get_tree().change_scene_to_file(MAIN_SCENE_PATH)
 
 func _close_all_modals() -> void:
-	for modal in [_slots_modal, _new_farm_modal, _confirm_delete_modal, _settings_modal, _exit_modal]:
+	for modal in [_slots_modal, _new_farm_modal, _confirm_delete_modal, _settings_modal, _exit_modal, _import_modal]:
 		if modal != null:
 			modal.visible = false
 
@@ -257,6 +263,31 @@ func rebuild_slot_cards() -> void:
 			)
 			row.add_child(play_btn)
 
+			var copy_btn := Button.new()
+			copy_btn.name = "CopyBackupSlot%dButton" % slot
+			copy_btn.text = "Salin Backup"
+			copy_btn.focus_mode = Control.FOCUS_NONE
+			copy_btn.custom_minimum_size = Vector2(78, 28)
+			copy_btn.pressed.connect(func():
+				AudioManager.play_sfx_named("ui_click")
+				var code: String = SaveManager.export_slot_code(slot)
+				if code != "":
+					DisplayServer.clipboard_set(code)
+					detail_lbl.text = "✓ Kode backup COZYFARM1 disalin ke clipboard!"
+			)
+			row.add_child(copy_btn)
+
+			var imp_btn := Button.new()
+			imp_btn.name = "ImportSlot%dButton" % slot
+			imp_btn.text = "Impor Kode"
+			imp_btn.focus_mode = Control.FOCUS_NONE
+			imp_btn.custom_minimum_size = Vector2(74, 28)
+			imp_btn.pressed.connect(func():
+				AudioManager.play_sfx_named("ui_click")
+				_open_import_modal(slot)
+			)
+			row.add_child(imp_btn)
+
 			var del_btn := Button.new()
 			del_btn.name = "DeleteSlot%dButton" % slot
 			del_btn.text = "Hapus"
@@ -284,6 +315,17 @@ func rebuild_slot_cards() -> void:
 				_open_new_farm_modal(slot)
 			)
 			row.add_child(new_btn)
+
+			var imp_empty_btn := Button.new()
+			imp_empty_btn.name = "ImportSlot%dButton" % slot
+			imp_empty_btn.text = "Impor Kode"
+			imp_empty_btn.focus_mode = Control.FOCUS_NONE
+			imp_empty_btn.custom_minimum_size = Vector2(74, 28)
+			imp_empty_btn.pressed.connect(func():
+				AudioManager.play_sfx_named("ui_click")
+				_open_import_modal(slot)
+			)
+			row.add_child(imp_empty_btn)
 
 			if bool(info.get("corrupted", false)):
 				var del_corrupt := Button.new()
@@ -523,7 +565,114 @@ func _open_exit_modal() -> void:
 	_close_all_modals()
 	_exit_modal.visible = true
 
+func _build_import_modal() -> void:
+	_import_modal = _make_modal_panel("ImportCodeModal", 360.0, 195.0)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	var hdr := Label.new()
+	hdr.text = "Impor Kode Backup (COZYFARM1)"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 12)
+	hdr.add_theme_color_override("font_color", Color(0.99, 0.96, 0.88))
+	vb.add_child(hdr)
+
+	var in_row := HBoxContainer.new()
+	in_row.add_theme_constant_override("separation", 6)
+	_import_code_input = LineEdit.new()
+	_import_code_input.name = "ImportCodeInput"
+	_import_code_input.placeholder_text = "Tempel kode COZYFARM1:..."
+	_import_code_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	in_row.add_child(_import_code_input)
+	var paste_btn := Button.new()
+	paste_btn.text = "Tempel"
+	paste_btn.focus_mode = Control.FOCUS_NONE
+	paste_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_import_code_input.text = DisplayServer.clipboard_get()
+		_preview_import_input()
+	)
+	in_row.add_child(paste_btn)
+	vb.add_child(in_row)
+
+	_import_preview_lbl = Label.new()
+	_import_preview_lbl.text = "Tempel kode lalu tekan Periksa Kode."
+	_import_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_import_preview_lbl.add_theme_font_size_override("font_size", 10)
+	_import_preview_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78))
+	vb.add_child(_import_preview_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var check_btn := Button.new()
+	check_btn.text = "Periksa Kode"
+	check_btn.focus_mode = Control.FOCUS_NONE
+	check_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_preview_import_input()
+	)
+	_import_confirm_btn = Button.new()
+	_import_confirm_btn.name = "ConfirmImportButton"
+	_import_confirm_btn.text = "Konfirmasi Impor"
+	_import_confirm_btn.focus_mode = Control.FOCUS_NONE
+	_import_confirm_btn.disabled = true
+	_import_confirm_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		var res: Dictionary = SaveManager.import_slot_code(_pending_import_slot, _import_code_input.text)
+		if bool(res.get("ok", false)):
+			_import_modal.visible = false
+			rebuild_slot_cards()
+			refresh_continue_state()
+			_slots_modal.visible = true
+		else:
+			_import_preview_lbl.text = str(res.get("error", "Impor gagal."))
+	)
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Batal"
+	cancel_btn.focus_mode = Control.FOCUS_NONE
+	cancel_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_import_modal.visible = false
+		_slots_modal.visible = true
+	)
+	btn_row.add_child(check_btn)
+	btn_row.add_child(_import_confirm_btn)
+	btn_row.add_child(cancel_btn)
+	vb.add_child(btn_row)
+	_import_modal.add_child(vb)
+
+func _open_import_modal(slot: int) -> void:
+	_pending_import_slot = slot
+	_close_all_modals()
+	_import_code_input.text = ""
+	_import_preview_lbl.text = "Impor ke Slot %d: tempel kode COZYFARM1 lalu tekan Periksa." % slot
+	_import_confirm_btn.disabled = true
+	_import_modal.visible = true
+	var sa = load("res://scenes/ui/SafeAreaHelper.gd")
+	sa.center_panel_in_viewport(_import_modal, Vector2(360, 195), sa.get_viewport_safe_margins(get_viewport()))
+
+func _preview_import_input() -> void:
+	var res: Dictionary = SaveManager.preview_import_code(_import_code_input.text)
+	if not bool(res.get("ok", false)):
+		_import_confirm_btn.disabled = true
+		_import_preview_lbl.text = str(res.get("error", "Kode tidak valid."))
+		return
+	var s: Dictionary = res["summary"]
+	_import_confirm_btn.disabled = false
+	_import_preview_lbl.text = "Slot %d ← %s\n%s Hari %d (Th %d) • %dg • Rumah Lv.%d" % [
+		_pending_import_slot,
+		str(s.get("farm_name", SaveManager.DEFAULT_FARM_NAME)),
+		_season_label(str(s.get("season", "spring"))),
+		int(s.get("day", 1)),
+		int(s.get("year", 1)),
+		int(s.get("gold", 0)),
+		int(s.get("house_level", 1))
+	]
+
 func handle_back_request() -> bool:
+	if _import_modal != null and _import_modal.visible:
+		_import_modal.visible = false
+		return true
 	if _new_farm_modal != null and _new_farm_modal.visible:
 		_new_farm_modal.visible = false
 		return true

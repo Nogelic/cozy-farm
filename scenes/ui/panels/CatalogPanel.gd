@@ -96,6 +96,22 @@ func rebuild() -> void:
 			t_lbl.text = "★ %s Y%d: %s (%s)" % [str(tr.get("season", "")).capitalize(), int(tr.get("year", 1)), str(tr.get("rank", "Bronze")), str(tr.get("item_name", ""))]
 			_list.add_child(t_lbl)
 
+	var rec_hdr := Label.new()
+	rec_hdr.text = "── Resep Masakan ──"
+	rec_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	_list.add_child(rec_hdr)
+	for rec in GameData.recipes:
+		if str(rec.get("type", "")) != "cooking":
+			continue
+		var rid: String = str(rec.get("id", ""))
+		var out_id: String = str(rec.get("output_item_id", ""))
+		var out_name: String = str(GameData.get_item(out_id).get("name", out_id))
+		var unlock_rule: String = str(rec.get("unlock", "starter"))
+		var unlocked: bool = InventoryManager.house_level >= 2 and InventoryManager.is_recipe_unlocked(rid, unlock_rule)
+		var r_lbl := Label.new()
+		r_lbl.text = "✓ %s" % out_name if unlocked else "🔒 %s (%s)" % [out_name, unlock_rule]
+		_list.add_child(r_lbl)
+
 	var total: int = GameData.items.size()
 	var found: int = InventoryManager.discovered_items.size()
 	var pct: int = int(floor((float(found) / maxf(1.0, float(total))) * 100.0))

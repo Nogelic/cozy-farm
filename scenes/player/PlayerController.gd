@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 		input_dir = to_target / dist
 
 	if input_dir.length() > 0.15:
-		var speed_mult: float = 1.25 if InventoryManager.get_meta("active_buff", {}).get("type", "") == "speed" else 1.0
+		var speed_mult: float = 1.20 if InventoryManager.has_active_buff("speed_boost") else 1.0
 		var max_speed: float = move_speed * speed_mult
 		var dir_norm: Vector2 = input_dir.normalized()
 		if _has_tap_target and dt > 0.0:

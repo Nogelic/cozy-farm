@@ -44,6 +44,8 @@ var _last_ready_count: int = -1
 var _pause_panel: PanelContainer
 var _festival_panel: PanelContainer
 var _festival_list: VBoxContainer
+var _cooking_panel: PanelContainer
+var _house_modal: PanelContainer
 var _onboarding_banner: PanelContainer
 var _tutorial_card: PanelContainer
 var _tutorial_title_lbl: Label
@@ -67,6 +69,8 @@ func _ready() -> void:
 	EventBus.mana_changed.connect(_on_mana_changed)
 	EventBus.inventory_updated.connect(_update_buff_badge)
 	EventBus.day_started.connect(func(_y, _s, _d, _w): _update_buff_badge())
+	if EventBus.has_signal("buff_changed"):
+		EventBus.buff_changed.connect(func(_b): _update_buff_badge())
 	EventBus.toast_requested.connect(_show_toast)
 	if EventBus.has_signal("tutorial_updated"):
 		EventBus.tutorial_updated.connect(func(_s, _c): refresh_tutorial())
@@ -173,6 +177,8 @@ func _setup_hud_extras() -> void:
 	_setup_tree_panel()
 	_setup_save_panel()
 	_setup_elevator_panel()
+	_setup_cooking_panel()
+	_setup_house_modal()
 	_setup_shipping_bin_panel()
 	_setup_sleep_recap_ui()
 	_setup_pause_panel()
@@ -477,11 +483,11 @@ func is_modal_open() -> bool:
 		var fsh_ui: Variant = fsh.get("_ui_root")
 		if fsh.get("is_active") == true or (fsh_ui is Control and (fsh_ui as Control).visible):
 			return true
-	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible) or (_festival_panel != null and _festival_panel.visible)
+	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 
 func get_interactive_controls() -> Array[Control]:
 	var ctrls: Array[Control] = []
-	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _recap_panel, _shipping_panel, _pause_panel, _festival_panel]:
+	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _cooking_panel, _house_modal, _recap_panel, _shipping_panel, _pause_panel, _festival_panel]:
 		if c is Control:
 			ctrls.append(c as Control)
 	return ctrls
@@ -502,6 +508,10 @@ func _close_all_panels() -> void:
 		_save_panel.visible = false
 	if _elevator_panel:
 		_elevator_panel.visible = false
+	if _cooking_panel:
+		_cooking_panel.visible = false
+	if _house_modal:
+		_house_modal.visible = false
 	if _shipping_panel:
 		_shipping_panel.visible = false
 	if _pause_panel:
@@ -552,7 +562,7 @@ func handle_back_request() -> bool:
 		_sync_pause_state()
 		return true
 
-	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_festival_panel != null and _festival_panel.visible)
+	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 	if has_hud_modal:
 		_close_all_panels()
 		_sync_pause_state()
@@ -689,6 +699,69 @@ func _setup_elevator_panel() -> void:
 	_elevator_panel = load("res://scenes/ui/panels/MineElevatorPanel.gd").new()
 	_elevator_panel.closed.connect(_sync_pause_state)
 	add_child(_elevator_panel)
+
+func _setup_cooking_panel() -> void:
+	_cooking_panel = load("res://scenes/ui/panels/CookingPanel.gd").new()
+	_cooking_panel.closed.connect(_sync_pause_state)
+	add_child(_cooking_panel)
+
+func show_cooking_panel() -> void:
+	if _cooking_panel == null:
+		return
+	_close_all_panels()
+	if _cooking_panel.has_method("open_kitchen"):
+		_cooking_panel.open_kitchen()
+	else:
+		_cooking_panel.visible = true
+	_sync_pause_state()
+
+func _setup_house_modal() -> void:
+	var cozy_theme = load("res://scenes/ui/CozyTheme.gd")
+	_house_modal = PanelContainer.new()
+	_house_modal.visible = false
+	_house_modal.custom_minimum_size = Vector2(230, 125)
+	cozy_theme.apply_to_control(_house_modal)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	var title := Label.new()
+	title.text = "Rumah Kebun"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	vb.add_child(title)
+	var cook_btn := Button.new()
+	cook_btn.text = "Masak di Dapur"
+	cook_btn.pressed.connect(func():
+		_house_modal.visible = false
+		show_cooking_panel()
+	)
+	vb.add_child(cook_btn)
+	var sleep_btn := Button.new()
+	sleep_btn.text = "Tidur"
+	sleep_btn.pressed.connect(func():
+		_house_modal.visible = false
+		_sync_pause_state()
+		EventBus.sleep_requested.emit()
+	)
+	vb.add_child(sleep_btn)
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Batal"
+	cancel_btn.pressed.connect(func():
+		_house_modal.visible = false
+		_sync_pause_state()
+	)
+	vb.add_child(cancel_btn)
+	_house_modal.add_child(vb)
+	add_child(_house_modal)
+
+func show_house_choice_modal() -> void:
+	if _house_modal == null:
+		EventBus.sleep_requested.emit()
+		return
+	_close_all_panels()
+	_house_modal.visible = true
+	var sa = load("res://scenes/ui/SafeAreaHelper.gd")
+	sa.center_panel_in_viewport(_house_modal, Vector2(230, 125), sa.get_viewport_safe_margins(get_viewport()))
+	_sync_pause_state()
 
 func _setup_shipping_bin_panel() -> void:
 	_shipping_panel = load("res://scenes/ui/panels/ShippingBinPanel.gd").new()
@@ -844,6 +917,21 @@ func _setup_pause_panel() -> void:
 		EventBus.toast_requested.emit("Game tersimpan!")
 	)
 	vbox.add_child(save_now_btn)
+
+	var copy_bak_btn := Button.new()
+	copy_bak_btn.name = "CopyBackupButton"
+	copy_bak_btn.text = "Salin Backup"
+	copy_bak_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_save_active_game()
+		var code: String = SaveManager.export_slot_code(SaveManager.active_slot)
+		if code != "":
+			DisplayServer.clipboard_set(code)
+			EventBus.toast_requested.emit("Kode backup COZYFARM1 disalin!")
+		else:
+			EventBus.toast_requested.emit("Gagal membuat kode backup.")
+	)
+	vbox.add_child(copy_bak_btn)
 
 	var bgm_row := HBoxContainer.new()
 	bgm_row.add_theme_constant_override("separation", 6)

@@ -10,6 +10,7 @@ var max_stamina: int = 270
 var mana: int = 100
 var max_mana: int = 100
 var water_charge: int = BASE_WATER_CAPACITY
+var house_level: int = 1
 var smart_auto_tool: bool = true
 var active_slot: int = 0
 var slots: Array[Dictionary] = [] # [{ "item_id": String, "qty": int }]
@@ -18,6 +19,7 @@ var almanac: Dictionary = {} # item_id -> total count harvested/caught/foraged
 var daily_orders: Array[Dictionary] = []
 var festival_trophies: Dictionary = {}
 var festival_entered_season: String = ""
+var unlocked_recipes: Array[String] = []
 
 func _ready() -> void:
 	slots.resize(MAX_SLOTS)
@@ -34,11 +36,27 @@ func _ready() -> void:
 	if EventBus.has_signal("day_started"):
 		EventBus.day_started.connect(_on_day_started)
 		EventBus.day_started.connect(func(_y, _s, _d, _w): generate_daily_orders())
+	if EventBus.has_signal("minute_changed"):
+		EventBus.minute_changed.connect(_on_minute_changed_buff)
 	generate_daily_orders()
 
 func _on_day_started(_year: int, _season: String, _day: int, _weather: String = "") -> void:
 	if has_meta("active_buff"):
 		remove_meta("active_buff")
+		if EventBus.has_signal("buff_changed"):
+			EventBus.buff_changed.emit({})
+
+func _on_minute_changed_buff(_year: int, _season: String, _day: int, minute: int) -> void:
+	if not has_meta("active_buff"):
+		return
+	var b: Variant = get_meta("active_buff", {})
+	if typeof(b) == TYPE_DICTIONARY:
+		var exp_min: int = int((b as Dictionary).get("expires_at_minute", 0))
+		if exp_min > 0 and minute >= exp_min:
+			remove_meta("active_buff")
+			if EventBus.has_signal("buff_changed"):
+				EventBus.buff_changed.emit({})
+			EventBus.toast_requested.emit("Efek buff makanan habis.")
 
 func reset_state() -> void:
 	gold = 500
@@ -47,6 +65,7 @@ func reset_state() -> void:
 	max_mana = 100
 	mana = 100
 	water_charge = BASE_WATER_CAPACITY
+	house_level = 1
 	active_slot = 0
 	slots.resize(MAX_SLOTS)
 	for i in range(MAX_SLOTS):
@@ -55,6 +74,7 @@ func reset_state() -> void:
 	almanac.clear()
 	festival_trophies.clear()
 	festival_entered_season = ""
+	unlocked_recipes.clear()
 	if is_instance_valid(SaveManager) and SaveManager.has_method("_reset_player_meta_for_load"):
 		SaveManager._reset_player_meta_for_load()
 	add_item("tool_hoe", 1)
@@ -71,6 +91,18 @@ func reset_state() -> void:
 	EventBus.stamina_changed.emit(stamina, max_stamina)
 	EventBus.mana_changed.emit(mana, max_mana)
 	EventBus.water_charge_changed.emit(get_watering_can_charge(), get_watering_can_max())
+	EventBus.house_upgraded.emit(house_level)
+
+func set_house_level(lvl: int) -> void:
+	house_level = clampi(lvl, 1, 3)
+	if house_level == 2:
+		max_stamina = maxi(max_stamina, 300)
+		stamina = max_stamina
+	elif house_level >= 3:
+		max_stamina = maxi(max_stamina, 350)
+		stamina = max_stamina
+	EventBus.stamina_changed.emit(stamina, max_stamina)
+	EventBus.house_upgraded.emit(house_level)
 
 func get_active_item() -> Dictionary:
 	if active_slot < 0 or active_slot >= slots.size():
@@ -196,17 +228,56 @@ func eat_item_at(slot_index: int) -> bool:
 	mana_gain = int(round(mana_gain * mult))
 	var buff: Dictionary = item_def.get("buff", {})
 	if buff.is_empty() and (energy <= 0 or stamina >= max_stamina) and (mana_gain <= 0 or mana >= max_mana):
-		EventBus.toast_requested.emit("Stamina & Mana sudah penuh!")
+		EventBus.toast_requested.emit("Stamina sudah penuh!")
 		return false
 	if remove_item_at(slot_index, 1):
 		if energy > 0:
 			restore_stamina(energy)
 		if mana_gain > 0:
 			restore_mana(mana_gain)
+		AudioManager.play_sfx_named("eat_food")
 		if not buff.is_empty():
-			set_meta("active_buff", buff.duplicate())
-			EventBus.toast_requested.emit("Buff aktif: %s!" % str(buff.get("label", buff.get("type", "Boost"))))
+			var new_buff: Dictionary = buff.duplicate(true)
+			var dur: int = int(new_buff.get("duration", 180))
+			new_buff["expires_at_minute"] = TimeManager.minute_of_day + dur
+			set_meta("active_buff", new_buff)
+			if EventBus.has_signal("buff_changed"):
+				EventBus.buff_changed.emit(new_buff)
+			EventBus.toast_requested.emit("Buff aktif: %s!" % str(new_buff.get("label", new_buff.get("type", "Boost"))))
 		return true
+	return false
+
+func has_active_buff(buff_type: String) -> bool:
+	var b: Variant = get_meta("active_buff", {})
+	if typeof(b) != TYPE_DICTIONARY or (b as Dictionary).is_empty():
+		return false
+	var t: String = str((b as Dictionary).get("type", ""))
+	if buff_type == "speed_boost" or buff_type == "speed":
+		return t == "speed_boost" or t == "speed"
+	if buff_type == "mine_luck" or buff_type == "mining":
+		return t == "mine_luck" or t == "mining"
+	return t == buff_type
+
+func get_effective_stamina_cost(base_cost: int) -> int:
+	if has_active_buff("energy_saver"):
+		return maxi(1, int(ceil(float(base_cost) * 0.5)))
+	return base_cost
+
+func unlock_recipe(recipe_id: String) -> bool:
+	if recipe_id == "" or recipe_id in unlocked_recipes:
+		return false
+	unlocked_recipes.append(recipe_id)
+	return true
+
+func is_recipe_unlocked(recipe_id: String, unlock_rule: String = "starter") -> bool:
+	if unlock_rule == "starter":
+		return true
+	if recipe_id in unlocked_recipes:
+		return true
+	if unlock_rule == "npc_aria":
+		return FriendshipManager.get_hearts("npc_aria") >= 2
+	if unlock_rule == "npc_bima":
+		return FriendshipManager.get_hearts("npc_bima") >= 2
 	return false
 
 func restore_full_stamina() -> void:
@@ -282,7 +353,8 @@ func generate_daily_orders(seed_val: int = -1) -> void:
 				{ "item_id": "crop_melon", "required": 2, "reward_gold": 260, "npc_id": "npc_aria" },
 				{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "npc_bima" },
 				{ "item_id": "fish_tuna", "required": 2, "reward_gold": 190, "npc_id": "npc_bima" },
-				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_bima" },
+				{ "item_id": "ore_iron", "required": 3, "reward_gold": 90, "npc_id": "npc_bima" },
+				{ "item_id": "gem_amethyst", "required": 1, "reward_gold": 120, "npc_id": "npc_aria" },
 				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" }
 			]
 		"fall":
@@ -290,22 +362,25 @@ func generate_daily_orders(seed_val: int = -1) -> void:
 				{ "item_id": "crop_pumpkin", "required": 2, "reward_gold": 280, "npc_id": "npc_bima" },
 				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" },
 				{ "item_id": "fish_salmon", "required": 2, "reward_gold": 160, "npc_id": "npc_bima" },
-				{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "npc_bima" },
+				{ "item_id": "ore_gold", "required": 2, "reward_gold": 140, "npc_id": "npc_bima" },
+				{ "item_id": "gem_ruby", "required": 1, "reward_gold": 200, "npc_id": "npc_aria" },
 				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_aria" }
 			]
 		"winter":
 			pool = [
 				{ "item_id": "crop_glowshroom", "required": 2, "reward_gold": 260, "npc_id": "npc_aria" },
 				{ "item_id": "fish_ice_perch", "required": 2, "reward_gold": 200, "npc_id": "npc_bima" },
-				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" },
+				{ "item_id": "gem_emerald", "required": 1, "reward_gold": 240, "npc_id": "npc_aria" },
+				{ "item_id": "ore_iron", "required": 3, "reward_gold": 90, "npc_id": "npc_bima" },
 				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_bima" }
 			]
 		_:
 			pool = [
 				{ "item_id": "crop_parsnip", "required": 3, "reward_gold": 135, "npc_id": "npc_aria" },
 				{ "item_id": "forage_berry", "required": 2, "reward_gold": 80, "npc_id": "npc_bima" },
+				{ "item_id": "ore_copper", "required": 3, "reward_gold": 60, "npc_id": "npc_bima" },
+				{ "item_id": "gem_quartz", "required": 1, "reward_gold": 75, "npc_id": "npc_aria" },
 				{ "item_id": "fish_carp", "required": 2, "reward_gold": 120, "npc_id": "npc_bima" },
-				{ "item_id": "forage_mushroom", "required": 2, "reward_gold": 95, "npc_id": "npc_aria" },
 				{ "item_id": "crop_strawberry", "required": 2, "reward_gold": 210, "npc_id": "npc_aria" }
 			]
 	daily_orders.clear()

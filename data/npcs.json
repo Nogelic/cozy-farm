@@ -6,7 +6,7 @@
     "marriageable": true,
     "birthday": { "season": "spring", "day": 12 },
     "gifts": {
-      "loved": ["crop_strawberry", "food_moonberry_pie", "prod_golden_egg", "forage_wildflower"],
+      "loved": ["crop_strawberry", "food_moonberry_pie", "food_golden_pudding", "prod_golden_egg", "forage_wildflower"],
       "liked": ["crop_parsnip", "crop_melon", "prod_egg", "forage_berry"],
       "disliked": ["res_stone", "res_wood"]
     },
@@ -35,7 +35,7 @@
     "marriageable": false,
     "birthday": { "season": "fall", "day": 8 },
     "gifts": {
-      "loved": ["ore_gold", "ore_iron", "prod_golden_milk", "forage_mushroom"],
+      "loved": ["ore_gold", "ore_iron", "food_golden_pudding", "prod_golden_milk", "forage_mushroom"],
       "liked": ["ore_copper", "fish_carp", "prod_milk"],
       "disliked": ["res_wood"]
     },

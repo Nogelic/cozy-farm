@@ -8,7 +8,8 @@ const BUS_SFX := "SFX"
 const BGM_PATHS := {
 	"day": "res://assets/audio/bgm_day.wav",
 	"night": "res://assets/audio/bgm_night.wav",
-	"rain": "res://assets/audio/bgm_rain.wav"
+	"rain": "res://assets/audio/bgm_rain.wav",
+	"mine": "res://assets/audio/bgm_mine.wav"
 }
 
 const SFX_PATHS := {
@@ -24,7 +25,11 @@ const SFX_PATHS := {
 	"animal_happy": "res://assets/audio/sfx_animal_happy.wav",
 	"gift_love": "res://assets/audio/sfx_gift_love.wav",
 	"deco_place": "res://assets/audio/sfx_deco_place.wav",
-	"festival_fanfare": "res://assets/audio/sfx_festival_fanfare.wav"
+	"festival_fanfare": "res://assets/audio/sfx_festival_fanfare.wav",
+	"cook_done": "res://assets/audio/sfx_cook_done.wav",
+	"eat_food": "res://assets/audio/sfx_eat_food.wav",
+	"mine_hit": "res://assets/audio/sfx_mine_hit.wav",
+	"gem_found": "res://assets/audio/sfx_gem_found.wav"
 }
 
 var _bgm_player: AudioStreamPlayer
@@ -44,6 +49,7 @@ var sfx_muted: bool = false
 var _current_bgm_key: String = ""
 var _crossfade_tween: Tween
 var _lifecycle_paused: bool = false
+var _in_mine: bool = false
 
 func _ready() -> void:
 	_ensure_audio_buses()
@@ -134,10 +140,16 @@ func _on_day_started(_year: int, _season: String, _day: int, _weather: String = 
 func _on_minute_changed(_year: int, _season: String, _day: int, _minute: int) -> void:
 	update_bgm_for_context()
 
+func set_mine_context(active: bool) -> void:
+	_in_mine = active
+	update_bgm_for_context()
+
 func update_bgm_for_context() -> void:
 	var weather: String = str(TimeManager.weather_today).to_lower()
 	var target_key: String = "day"
-	if weather == "rain" or weather == "storm":
+	if _in_mine:
+		target_key = "mine"
+	elif weather == "rain" or weather == "storm":
 		target_key = "rain"
 	elif TimeManager.minute_of_day >= 1080:
 		target_key = "night"

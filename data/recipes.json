@@ -27,6 +27,8 @@
   },
   {
     "id": "recipe_omelette",
+    "type": "cooking",
+    "unlock": "starter",
     "output_item_id": "food_omelette",
     "output_qty": 1,
     "ingredients": [
@@ -53,29 +55,13 @@
   },
   {
     "id": "recipe_grilled_fish",
+    "type": "cooking",
+    "unlock": "starter",
     "output_item_id": "food_grilled_fish",
     "output_qty": 1,
     "ingredients": [
       { "item_id": "fish_carp", "qty": 1 },
-      { "item_id": "res_wood", "qty": 2 }
-    ]
-  },
-  {
-    "id": "recipe_grilled_salmon",
-    "output_item_id": "food_grilled_fish",
-    "output_qty": 2,
-    "ingredients": [
-      { "item_id": "fish_salmon", "qty": 1 },
-      { "item_id": "res_wood", "qty": 2 }
-    ]
-  },
-  {
-    "id": "recipe_grilled_tuna",
-    "output_item_id": "food_grilled_fish",
-    "output_qty": 2,
-    "ingredients": [
-      { "item_id": "fish_tuna", "qty": 1 },
-      { "item_id": "res_wood", "qty": 2 }
+      { "item_id": "res_wood", "qty": 1 }
     ]
   },
   {
@@ -165,6 +151,97 @@
     "ingredients": [
       { "item_id": "prod_slime_jelly", "qty": 1 },
       { "item_id": "crop_strawberry", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_turnip_soup",
+    "type": "cooking",
+    "unlock": "starter",
+    "output_item_id": "food_turnip_soup",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "crop_parsnip", "qty": 1 },
+      { "item_id": "prod_milk", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_berry_jam_toast",
+    "type": "cooking",
+    "unlock": "starter",
+    "output_item_id": "food_berry_jam_toast",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "forage_berry", "qty": 1 },
+      { "item_id": "crop_strawberry", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_mushroom_skewer",
+    "type": "cooking",
+    "unlock": "npc_bima",
+    "output_item_id": "food_mushroom_skewer",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "forage_mushroom", "qty": 1 },
+      { "item_id": "res_wood", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_golden_pudding",
+    "type": "cooking",
+    "unlock": "npc_aria",
+    "output_item_id": "food_golden_pudding",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "prod_golden_milk", "qty": 1 },
+      { "item_id": "prod_golden_egg", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_veggie_stirfry",
+    "type": "cooking",
+    "unlock": "shop",
+    "shop_price": 120,
+    "output_item_id": "food_veggie_stirfry",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "crop_parsnip", "qty": 1 },
+      { "item_id": "crop_glowshroom", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_honey_herb_tea",
+    "type": "cooking",
+    "unlock": "npc_aria",
+    "output_item_id": "food_honey_herb_tea",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "forage_wildflower", "qty": 1 },
+      { "item_id": "forage_berry", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_miners_bento",
+    "type": "cooking",
+    "unlock": "npc_bima",
+    "output_item_id": "food_miners_bento",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "fish_salmon", "qty": 1 },
+      { "item_id": "prod_egg", "qty": 1 }
+    ]
+  },
+  {
+    "id": "recipe_hearty_stew",
+    "type": "cooking",
+    "unlock": "shop",
+    "shop_price": 200,
+    "output_item_id": "food_hearty_stew",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "crop_pumpkin", "qty": 1 },
+      { "item_id": "forage_mushroom", "qty": 1 },
+      { "item_id": "prod_milk", "qty": 1 }
     ]
   }
 ]

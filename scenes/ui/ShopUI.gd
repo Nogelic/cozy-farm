@@ -236,6 +236,83 @@ func _rebuild_list() -> void:
 		wisp_btn.pressed.connect(func(): _try_buy_upgrade("wisp_helper", 400))
 		list_container.add_child(wisp_btn)
 
+	var mat_header := Label.new()
+	mat_header.text = "── Bahan Bangunan ──"
+	mat_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mat_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	list_container.add_child(mat_header)
+	for mat_id in ["res_wood", "res_stone"]:
+		var m_def := GameData.get_item(mat_id)
+		var m_base: int = int(m_def.get("buy_price", 10))
+		var m_eff: int = _get_effective_price(m_base)
+		var m_row := HBoxContainer.new()
+		var m_btn := Button.new()
+		m_btn.text = "%s - %dg" % [m_def.get("name", mat_id), m_eff]
+		m_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		m_btn.pressed.connect(func(): _buy_item(mat_id, m_base, 1, true))
+		m_row.add_child(m_btn)
+		var m_btn5 := Button.new()
+		m_btn5.text = "x5 (%dg)" % (m_eff * 5)
+		m_btn5.pressed.connect(func(): _buy_item(mat_id, m_base, 5, true))
+		m_row.add_child(m_btn5)
+		list_container.add_child(m_row)
+
+	var house_header := Label.new()
+	house_header.text = "── Upgrade Rumah ──"
+	house_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	house_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	list_container.add_child(house_header)
+	if InventoryManager.house_level < 2:
+		var h2_btn := Button.new()
+		h2_btn.text = "Rumah Dapur Lv.2 (Stamina 300) - 1500g + 20 Kayu + 15 Batu"
+		h2_btn.pressed.connect(func():
+			_try_buy_multi_upgrade(1500, {"res_wood": 20, "res_stone": 15}, func():
+				InventoryManager.set_house_level(2)
+				EventBus.toast_requested.emit("Rumah Dapur Lv.2 selesai! Dapur terbuka & Stamina 300.")
+			))
+		list_container.add_child(h2_btn)
+	elif InventoryManager.house_level < 3:
+		var h3_btn := Button.new()
+		h3_btn.text = "Vila Kebun Lv.3 (Stamina 350, 100%% Pulih) - 4000g + 30 Kayu + 10 Besi + 5 Emas"
+		h3_btn.pressed.connect(func():
+			_try_buy_multi_upgrade(4000, {"res_wood": 30, "ore_iron": 10, "ore_gold": 5}, func():
+				InventoryManager.set_house_level(3)
+				EventBus.toast_requested.emit("Vila Kebun Lv.3 selesai! Stamina 350 & Pulih 100%.")
+			))
+		list_container.add_child(h3_btn)
+	else:
+		var hmax := Label.new()
+		hmax.text = "Vila Kebun Lv.3 (Maksimal)"
+		hmax.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		list_container.add_child(hmax)
+
+	var rec_header := Label.new()
+	rec_header.text = "── Resep Masakan ──"
+	rec_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rec_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	list_container.add_child(rec_header)
+	for rec in GameData.recipes:
+		if str(rec.get("unlock", "")) == "shop":
+			var rid: String = str(rec.get("id", ""))
+			var out_name: String = str(GameData.get_item(str(rec.get("output_item_id", ""))).get("name", rid))
+			var rprice: int = _get_effective_price(int(rec.get("shop_price", 150)))
+			var rbtn := Button.new()
+			if InventoryManager.is_recipe_unlocked(rid, "shop"):
+				rbtn.text = "✓ Resep %s (Sudah Dibuka)" % out_name
+				rbtn.disabled = true
+			else:
+				rbtn.text = "Buka Resep: %s - %dg" % [out_name, rprice]
+				rbtn.pressed.connect(func():
+					if InventoryManager.gold < rprice:
+						EventBus.toast_requested.emit("Emas tidak cukup!")
+						return
+					InventoryManager.add_gold(-rprice)
+					InventoryManager.unlock_recipe(rid)
+					AudioManager.play_sfx_named("quest_complete")
+					EventBus.toast_requested.emit("Resep %s terbuka!" % out_name)
+					_rebuild_list())
+			list_container.add_child(rbtn)
+
 func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callable(), req_item: String = "", req_qty: int = 0) -> void:
 	if InventoryManager.gold < cost:
 		AudioManager.play_tone(220.0, 0.1)
@@ -250,6 +327,26 @@ func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callab
 		InventoryManager.remove_item(req_item, req_qty)
 	InventoryManager.add_gold(-cost)
 	InventoryManager.set_meta(meta_key, true)
+	if on_success.is_valid():
+		on_success.call()
+	AudioManager.play_sfx_named("quest_complete")
+	_rebuild_list()
+
+func _try_buy_multi_upgrade(cost: int, reqs: Dictionary, on_success: Callable) -> void:
+	if InventoryManager.gold < cost:
+		AudioManager.play_tone(220.0, 0.1)
+		EventBus.toast_requested.emit("Emas tidak cukup!")
+		return
+	for item_id in reqs.keys():
+		var need: int = int(reqs[item_id])
+		if InventoryManager.count_item(str(item_id)) < need:
+			var item_name: String = GameData.get_item(str(item_id)).get("name", str(item_id))
+			AudioManager.play_tone(220.0, 0.1)
+			EventBus.toast_requested.emit("Butuh %dx %s!" % [need, item_name])
+			return
+	for item_id in reqs.keys():
+		InventoryManager.remove_item(str(item_id), int(reqs[item_id]))
+	InventoryManager.add_gold(-cost)
 	if on_success.is_valid():
 		on_success.call()
 	AudioManager.play_sfx_named("quest_complete")

@@ -1073,6 +1073,200 @@ def gen_icons_and_splash() -> None:
     _draw_scaled_grid(160, 90, 3, draw_boot_splash).save("icons/boot_splash.png")
 
 
+def gen_mine_and_kitchen() -> None:
+    """Generate unified 192x96 spritesheet for house upgrades (Lv2/Lv3), 10 cooking dishes, and mine tiles/gems."""
+    c = Canvas(192, 96)
+
+    # --- 1. Farmhouse Lv2 (0, 0, 48, 48): matching landmark_house.png footprint + cozy chimney & smoke ---
+    c.ellipse(24, 43, 20, 4, (20, 18, 16, 95))
+    # Stone foundation + parchment walls
+    c.rect(5, 20, 38, 22, OUTLINE)
+    c.rect(6, 21, 36, 20, PARCHMENT)
+    c.rect(6, 37, 36, 4, (124, 120, 114, 255))
+    c.rect(6, 21, 3, 16, WOOD_MID)
+    c.rect(39, 21, 3, 16, WOOD_MID)
+    # Brick chimney on right side + subtle smoke
+    c.rect(34, 4, 6, 14, OUTLINE)
+    c.rect(35, 5, 4, 12, (158, 72, 56, 255))
+    c.hline(34, 4, 6, (110, 48, 38, 255))
+    c.ellipse(37, 2, 2, 1.5, (235, 235, 240, 160))
+    c.ellipse(39, 0, 1.5, 1, (235, 235, 240, 110))
+    # Warm tiled roof
+    for ry in range(17):
+        inset = max(0, 14 - ry)
+        c.hline(3 + inset, 5 + ry, 42 - inset * 2, (176, 68, 52, 255) if ry % 3 != 0 else (138, 48, 38, 255))
+    c.hline(17, 5, 14, (218, 102, 78, 255))
+    # Door + porch step
+    c.rect(19, 28, 10, 13, WOOD_DARK)
+    c.rect(20, 29, 8, 12, WOOD_LIGHT)
+    c.px(26, 35, (245, 212, 88, 255))
+    # Glowing windows (left + right)
+    for wx in (10, 31):
+        c.rect(wx, 26, 6, 6, WOOD_DARK)
+        c.rect(wx + 1, 27, 4, 4, (255, 224, 120, 255))
+
+    # --- 2. Villa Lv3 (48, 0, 48, 48): wide roof + stone-trimmed villa + flower window boxes ---
+    ox = 48
+    c.ellipse(ox + 24, 43, 22, 4, (20, 18, 16, 95))
+    c.rect(ox + 3, 19, 42, 23, OUTLINE)
+    c.rect(ox + 4, 20, 40, 21, (248, 238, 216, 255))
+    c.rect(ox + 4, 37, 40, 4, (112, 114, 122, 255))
+    c.rect(ox + 4, 20, 3, 17, WOOD_DARK)
+    c.rect(ox + 41, 20, 3, 17, WOOD_DARK)
+    # Stone chimney + smoke
+    c.rect(ox + 35, 3, 6, 14, OUTLINE)
+    c.rect(ox + 36, 4, 4, 12, (132, 134, 142, 255))
+    c.ellipse(ox + 38, 1, 2, 1.5, (240, 240, 248, 165))
+    # Wide slate-blue/teal cozy villa roof with dormer accent
+    for ry in range(18):
+        inset = max(0, 13 - ry)
+        c.hline(ox + 1 + inset, 4 + ry, 46 - inset * 2, (74, 112, 146, 255) if ry % 3 != 0 else (56, 86, 116, 255))
+    c.hline(ox + 14, 4, 20, (114, 158, 194, 255))
+    # Double arched door
+    c.rect(ox + 18, 27, 12, 14, WOOD_DARK)
+    c.rect(ox + 19, 28, 10, 13, WOOD_HIGH)
+    c.vline(ox + 24, 28, 13, WOOD_DARK)
+    c.px(ox + 22, 34, (245, 212, 88, 255))
+    c.px(ox + 25, 34, (245, 212, 88, 255))
+    # Windows + flower boxes
+    for wx in (8, 33):
+        c.rect(ox + wx, 24, 7, 6, WOOD_DARK)
+        c.rect(ox + wx + 1, 25, 5, 4, (255, 228, 128, 255))
+        c.rect(ox + wx - 1, 30, 9, 3, WOOD_MID)
+        c.rect(ox + wx, 29, 7, 2, GRASS_BASE)
+        c.px(ox + wx + 1, 29, (242, 92, 112, 255))
+        c.px(ox + wx + 3, 29, (255, 218, 74, 255))
+        c.px(ox + wx + 5, 29, (242, 92, 112, 255))
+
+    # --- 3. Row 3 (y=48): 10 Cooking Dishes (16x16 each) ---
+    def draw_bowl(bx: int, by: int, rim: tuple, fill: tuple, topping: tuple) -> None:
+        c.ellipse(bx + 8, by + 11, 6, 3.5, OUTLINE)
+        c.ellipse(bx + 8, by + 10, 5.5, 3, rim)
+        c.ellipse(bx + 8, by + 8, 5, 2.5, fill)
+        c.px(bx + 6, by + 8, topping)
+        c.px(bx + 9, by + 7, topping)
+
+    # 0: Warm Turnip Soup
+    draw_bowl(0, 48, PARCHMENT, (244, 214, 142, 255), (120, 186, 82, 255))
+    # 1: Farm Omelette
+    c.ellipse(24, 57, 6, 3.5, OUTLINE)
+    c.ellipse(24, 56, 5.5, 3, PARCHMENT)
+    c.ellipse(24, 55, 4, 2, (248, 206, 68, 255))
+    c.px(23, 54, (214, 92, 62, 255))
+    # 2: Grilled Fish
+    c.ellipse(40, 57, 6, 3.5, OUTLINE)
+    c.ellipse(40, 56, 5.5, 3, PARCHMENT)
+    c.ellipse(40, 56, 4, 2, (196, 134, 72, 255))
+    c.px(36, 56, (168, 104, 48, 255))
+    c.px(42, 55, (74, 40, 16, 255))
+    # 3: Berry Jam Toast
+    c.rect(51, 51, 10, 10, OUTLINE)
+    c.rect(52, 52, 8, 8, (226, 176, 104, 255))
+    c.rect(53, 53, 6, 6, (198, 54, 88, 255))
+    c.px(55, 55, (248, 134, 158, 255))
+    # 4: Mushroom Skewer
+    for i in range(10):
+        c.px(67 + i, 59 - i // 2, WOOD_MID)
+    c.ellipse(70, 56, 2.5, 2, (186, 118, 72, 255))
+    c.ellipse(74, 54, 2.5, 2, (124, 182, 72, 255))
+    # 5: Golden Milk Pudding
+    draw_bowl(80, 48, (238, 232, 224, 255), (252, 220, 96, 255), (208, 118, 42, 255))
+    # 6: Veggie Stir-Fry
+    draw_bowl(96, 48, WOOD_MID, (118, 178, 68, 255), (236, 118, 54, 255))
+    # 7: Honey Herb Tea
+    c.rect(116, 53, 8, 8, OUTLINE)
+    c.rect(117, 54, 6, 6, PARCHMENT)
+    c.rect(118, 54, 4, 2, (218, 164, 52, 255))
+    c.rect(124, 55, 2, 4, OUTLINE)
+    c.px(119, 51, (230, 240, 235, 180))
+    # 8: Miner's Bento
+    c.rect(130, 51, 12, 10, OUTLINE)
+    c.rect(131, 52, 10, 8, WOOD_DARK)
+    c.rect(132, 53, 4, 6, (246, 244, 236, 255))
+    c.rect(137, 53, 3, 3, (214, 96, 62, 255))
+    c.rect(137, 57, 3, 2, (112, 176, 68, 255))
+    # 9: Hearty Stew
+    draw_bowl(144, 48, (96, 92, 100, 255), (168, 76, 48, 255), (242, 198, 92, 255))
+
+    # --- 4. Row 4 (y=64): Mine Tiles & Props (16x16 each) ---
+    # 0: Cavern floor (0, 64)
+    for y in range(16):
+        for x in range(16):
+            h = hash2(x, y, 301)
+            col = (56, 54, 66, 255) if h < 45 else ((72, 70, 84, 255) if h > 220 else (64, 62, 75, 255))
+            c.px(x, 64 + y, col)
+    # 1: Cavern wall (16, 64)
+    c.rect(16, 64, 16, 16, (44, 40, 52, 255))
+    c.rect(17, 65, 14, 10, (74, 70, 86, 255))
+    c.hline(16, 75, 16, (32, 28, 38, 255))
+    # 2: Regular rock (32, 64)
+    c.ellipse(40, 73, 6, 5, OUTLINE)
+    c.ellipse(40, 72, 5, 4, (132, 134, 144, 255))
+    c.ellipse(39, 71, 3, 2, (166, 168, 178, 255))
+    # 3: Copper ore vein (48, 64)
+    c.ellipse(56, 73, 6, 5, OUTLINE)
+    c.ellipse(56, 72, 5, 4, (118, 118, 128, 255))
+    for ox2, oy2 in [(53, 71), (57, 73), (58, 70)]:
+        c.rect(ox2, oy2, 2, 2, (214, 122, 58, 255))
+    # 4: Iron ore vein (64, 64)
+    c.ellipse(72, 73, 6, 5, OUTLINE)
+    c.ellipse(72, 72, 5, 4, (112, 114, 126, 255))
+    for ox2, oy2 in [(69, 71), (73, 73), (74, 70)]:
+        c.rect(ox2, oy2, 2, 2, (182, 206, 228, 255))
+    # 5: Gold ore vein (80, 64)
+    c.ellipse(88, 73, 6, 5, OUTLINE)
+    c.ellipse(88, 72, 5, 4, (110, 108, 120, 255))
+    for ox2, oy2 in [(85, 71), (89, 73), (90, 70)]:
+        c.rect(ox2, oy2, 2, 2, (248, 212, 74, 255))
+    # 6: Downward ladder (96, 64)
+    c.rect(98, 66, 12, 12, (22, 18, 28, 255))
+    c.vline(100, 66, 12, WOOD_LIGHT)
+    c.vline(107, 66, 12, WOOD_LIGHT)
+    for ry in (68, 72, 76):
+        c.hline(100, ry, 8, WOOD_HIGH)
+    # 7: Exit ladder (112, 64)
+    c.vline(116, 65, 14, WOOD_HIGH)
+    c.vline(123, 65, 14, WOOD_HIGH)
+    for ry in (67, 71, 75):
+        c.hline(116, ry, 8, PARCHMENT)
+    # 8: Elevator shaft marker (128, 64)
+    c.rect(130, 65, 12, 14, OUTLINE)
+    c.rect(131, 66, 10, 12, (88, 92, 106, 255))
+    c.rect(133, 68, 6, 8, (46, 50, 62, 255))
+    c.px(136, 67, (248, 208, 78, 255))
+    # 9: Wall torch sprite (144, 64)
+    c.rect(151, 71, 2, 7, WOOD_MID)
+    c.ellipse(152, 69, 2.5, 3, (255, 152, 42, 255))
+    c.ellipse(152, 69, 1.5, 2, (255, 234, 120, 255))
+
+    # --- 5. Row 5 (y=80): Gems, Ores & Coal (16x16 each) ---
+    def draw_gem(gx: int, gy: int, dark: tuple, mid: tuple, hi: tuple) -> None:
+        c.rect(gx + 5, gy + 3, 6, 10, OUTLINE)
+        c.rect(gx + 4, gy + 5, 8, 6, OUTLINE)
+        c.rect(gx + 5, gy + 5, 6, 6, mid)
+        c.hline(gx + 6, gy + 4, 4, hi)
+        c.hline(gx + 6, gy + 11, 4, dark)
+        c.px(gx + 6, gy + 6, (255, 255, 255, 220))
+
+    draw_gem(0, 80, (176, 186, 204, 255), (226, 234, 246, 255), (255, 255, 255, 255))   # Quartz
+    draw_gem(16, 80, (118, 64, 168, 255), (174, 108, 224, 255), (222, 178, 252, 255))  # Amethyst
+    draw_gem(32, 80, (156, 34, 52, 255), (224, 58, 82, 255), (255, 148, 162, 255))    # Ruby
+    draw_gem(48, 80, (36, 128, 72, 255), (68, 194, 114, 255), (158, 242, 184, 255))   # Emerald
+
+    def draw_ore(ox3: int, oy3: int, col: tuple, hi: tuple) -> None:
+        c.ellipse(ox3 + 8, oy3 + 8, 5, 4.5, OUTLINE)
+        c.ellipse(ox3 + 8, oy3 + 8, 4, 3.5, col)
+        c.px(ox3 + 6, oy3 + 6, hi)
+        c.px(ox3 + 7, oy3 + 6, hi)
+
+    draw_ore(64, 80, (206, 114, 54, 255), (242, 164, 102, 255))   # Copper Ore
+    draw_ore(80, 80, (156, 176, 198, 255), (214, 232, 248, 255))  # Iron Ore
+    draw_ore(96, 80, (238, 192, 54, 255), (255, 238, 138, 255))   # Gold Ore
+    draw_ore(112, 80, (44, 44, 52, 255), (92, 94, 108, 255))      # Coal
+
+    c.save("sprites/mine_and_kitchen.png")
+
+
 if __name__ == "__main__":
     gen_terrain()
     gen_crops_and_props()
@@ -1082,4 +1276,5 @@ if __name__ == "__main__":
     gen_ui_9slice()
     gen_animals_and_decor()
     gen_icons_and_splash()
+    gen_mine_and_kitchen()
     print("Generated all cozy pixel-art & 9-slice UI assets successfully.")

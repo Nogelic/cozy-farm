@@ -3,9 +3,11 @@ extends RefCounted
 const INTERACT_RANGE: float = 28.0
 
 static func get_context_action_label(main: Node2D) -> String:
+	if main.has_method("is_in_mine") and main.is_in_mine():
+		return "Tambang"
 	var p: Vector2 = main.player.global_position
 	if main.bed and p.distance_to(main.bed.global_position) <= INTERACT_RANGE:
-		return "Tidur"
+		return "Rumah" if InventoryManager.house_level >= 2 else "Tidur"
 	if (main.npc_aria and p.distance_to(main.npc_aria.global_position) <= INTERACT_RANGE) or (main.npc_bima and p.distance_to(main.npc_bima.global_position) <= INTERACT_RANGE):
 		return "Bicara"
 	if main.shop_counter and p.distance_to(main.shop_counter.global_position) <= INTERACT_RANGE:
@@ -58,15 +60,29 @@ static func get_context_action_label(main: Node2D) -> String:
 			return "Tanam"
 		if state.get("ready", false):
 			return "Panen"
+		var active_def: Dictionary = GameData.get_item(active_id)
+		if active_def.get("edible", false) and str(active_def.get("category", "")) == "food":
+			return "Makan"
 	return "Pakai"
 
 static func handle_action_pressed(main: Node2D) -> void:
 	if TimeManager.is_paused:
 		return
+	if main.has_method("is_in_mine") and main.is_in_mine():
+		var facing: Vector2 = main.player.facing_dir if "facing_dir" in main.player else Vector2.DOWN
+		var target_world: Vector2 = main.player.global_position + facing * 16.0
+		var res: String = main.mine_controller.interact_at_world(target_world, main.player, main.get_mine_return_pos())
+		if res == "descend":
+			main.current_mine_floor = main.mine_controller.current_floor
+			main.max_mine_floor = maxi(main.max_mine_floor, main.mine_controller.deepest_floor)
+		return
 	var p: Vector2 = main.player.global_position
 
 	if main.bed and p.distance_to(main.bed.global_position) <= INTERACT_RANGE:
-		EventBus.sleep_requested.emit()
+		if InventoryManager.house_level >= 2 and main.get("hud") != null and main.hud.has_method("show_house_choice_modal"):
+			main.hud.show_house_choice_modal()
+		else:
+			EventBus.sleep_requested.emit()
 		return
 
 	if main.npc_aria and p.distance_to(main.npc_aria.global_position) <= INTERACT_RANGE:
@@ -106,6 +122,15 @@ static func handle_action_pressed(main: Node2D) -> void:
 		else:
 			_ship_active_item_to_bin(item_id)
 		return
+
+	var item_def: Dictionary = GameData.get_item(item_id)
+	if item_def.get("edible", false) and str(item_def.get("category", "")) == "food":
+		var gpos_check: Vector2i = main.player.get_target_grid_pos()
+		var ft_check: Variant = main.get("farm_tiles")
+		var st_check: Dictionary = ft_check.tiles.get("%d,%d" % [gpos_check.x, gpos_check.y], {}) if (ft_check != null and ft_check.get("tiles") != null) else {}
+		if not st_check.get("ready", false):
+			InventoryManager.eat_item_at(InventoryManager.active_slot)
+			return
 
 	var grid_pos: Vector2i = main.player.get_target_grid_pos()
 	interact_grid_pos(main, grid_pos)
@@ -153,6 +178,21 @@ static func _find_tapped_landmark(main: Node2D, world_pos: Vector2) -> Node2D:
 static func handle_tile_tap(main: Node2D, world_pos: Vector2) -> String:
 	if TimeManager.is_paused or main == null or main.player == null:
 		return "ignored"
+	if main.has_method("is_in_mine") and main.is_in_mine():
+		var dist_mine: float = main.player.global_position.distance_to(world_pos)
+		if dist_mine <= INTERACT_RANGE * 1.4:
+			var res: String = main.mine_controller.interact_at_world(world_pos, main.player, main.get_mine_return_pos())
+			if res == "descend":
+				main.current_mine_floor = main.mine_controller.current_floor
+				main.max_mine_floor = maxi(main.max_mine_floor, main.mine_controller.deepest_floor)
+		elif main.player.has_method("move_to_world"):
+			main.player.move_to_world(world_pos, INTERACT_RANGE * 0.85, world_pos, func():
+				var res2: String = main.mine_controller.interact_at_world(world_pos, main.player, main.get_mine_return_pos())
+				if res2 == "descend":
+					main.current_mine_floor = main.mine_controller.current_floor
+					main.max_mine_floor = maxi(main.max_mine_floor, main.mine_controller.deepest_floor)
+			)
+		return "mine"
 	var am: Variant = main.get("animal_manager")
 	if am != null and am.has_method("find_tapped_animal_index"):
 		var a_idx: int = am.find_tapped_animal_index(world_pos, 16.0)
@@ -383,6 +423,11 @@ static func _handle_coop(main: Node2D) -> void:
 		])
 
 static func _handle_mine(main: Node2D) -> void:
+	if main.get("hud") != null and main.hud.has_method("show_mine_elevator") and main.has_method("enter_mine"):
+		main.hud.show_mine_elevator(main.max_mine_floor, main.current_mine_floor, func(target_floor: int):
+			main.enter_mine(target_floor)
+		)
+		return
 	var pick_lv2: bool = InventoryManager.get_meta("pickaxe_lv2", false)
 	var pick_lv3: bool = InventoryManager.get_meta("pickaxe_lv3", false)
 	var using_pickaxe: bool = InventoryManager.get_active_item().get("item_id", "") == "tool_pickaxe"
