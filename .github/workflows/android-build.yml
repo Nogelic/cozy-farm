@@ -83,3 +83,4 @@ jobs:
         with:
           name: cozy-farm-android-apk
           path: build/cozy-farm-android.apk
+          retention-days: 1
