@@ -260,10 +260,14 @@ func hit_node_at(gpos: Vector2i) -> String:
 	var dmg: int = get_pickaxe_damage()
 	var new_hp: int = int(node_data.get("hp", 1)) - dmg
 	AudioManager.play_sfx_named("mine_hit")
+	var rock_world: Vector2 = global_position + Vector2(float(gpos.x * TILE_SIZE + 8), float(gpos.y * TILE_SIZE + 8))
 	if new_hp > 0:
 		InventoryManager.consume_stamina(cost)
 		node_data["hp"] = new_hp
 		nodes[k] = node_data
+		_flash_mine_node(k)
+		_spawn_rock_burst(rock_world, Color(0.75, 0.72, 0.68), 4)
+		_trigger_main_shake(2.0, 0.10)
 		return "damaged"
 	# Node will break — Full-Bag Guard BEFORE removing node!
 	var drop: Dictionary = _roll_drop_for_node(str(node_data.get("type", "rock")), current_floor)
@@ -281,7 +285,11 @@ func hit_node_at(gpos: Vector2i) -> String:
 		if is_instance_valid(spr):
 			spr.queue_free()
 		_node_sprites.erase(k)
-	if bool(drop.get("is_gem", false)):
+	var is_gem: bool = bool(drop.get("is_gem", false))
+	_spawn_rock_burst(rock_world, Color(0.45, 0.88, 1.0) if is_gem else Color(0.68, 0.65, 0.60), 6)
+	_trigger_main_shake(2.8, 0.12)
+	AudioManager.play_haptic(22)
+	if is_gem:
 		AudioManager.play_sfx_named("gem_found")
 	var item_name: String = str(GameData.get_item(drop_id).get("name", drop_id))
 	EventBus.toast_requested.emit("+%dx %s" % [drop_qty, item_name])
@@ -297,3 +305,39 @@ func hit_node_at(gpos: Vector2i) -> String:
 			_props_layer.add_child(_ladder_sprite)
 			EventBus.toast_requested.emit("Tangga turun ke Lantai %d terbuka!" % (current_floor + 1))
 	return "broken"
+
+func _flash_mine_node(k: String) -> void:
+	if not is_inside_tree() or not _node_sprites.has(k):
+		return
+	var spr: Sprite2D = _node_sprites[k] as Sprite2D
+	if spr == null or not is_instance_valid(spr) or not spr.is_inside_tree():
+		return
+	spr.modulate = Color(2.2, 2.2, 2.2, 1.0)
+	var tw: Tween = spr.create_tween()
+	tw.tween_property(spr, "modulate", Color.WHITE, 0.08)
+
+func _spawn_rock_burst(world_pos: Vector2, color: Color, count: int = 5) -> void:
+	if not is_inside_tree() or _props_layer == null or not is_instance_valid(_props_layer):
+		return
+	var local_origin: Vector2 = _props_layer.to_local(world_pos)
+	for i in range(count):
+		var chip := ColorRect.new()
+		chip.size = Vector2(3, 3)
+		chip.color = color
+		chip.position = local_origin - Vector2(1.5, 1.5)
+		chip.z_index = 12
+		_props_layer.add_child(chip)
+		var angle: float = randf_range(0.0, TAU)
+		var dist: float = randf_range(5.0, 12.0)
+		var tw: Tween = chip.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(chip, "position", chip.position + Vector2(cos(angle), sin(angle)) * dist, 0.22)
+		tw.tween_property(chip, "modulate:a", 0.0, 0.22)
+		tw.chain().tween_callback(chip.queue_free)
+
+func _trigger_main_shake(intensity: float, duration: float) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var scene: Node = get_tree().current_scene
+	if scene != null and scene.has_method("trigger_camera_shake"):
+		scene.trigger_camera_shake(intensity, duration)

@@ -16,13 +16,21 @@ func _resolve_scene_root() -> Node:
 		return get_tree().current_scene
 	return null
 
+func _find_world_node(scene: Node, node_name: String) -> Node:
+	if scene == null:
+		return null
+	var n: Node = scene.get_node_or_null("YSortRoot/" + node_name)
+	if n != null:
+		return n
+	return scene.get_node_or_null(node_name)
+
 func cast_rain_chant() -> void:
 	if TimeManager.is_paused:
 		return
 	var scene := _resolve_scene_root()
 	if not scene:
 		return
-	var player := scene.get_node_or_null("Player")
+	var player := _find_world_node(scene, "Player")
 	var farm_tiles := scene.get_node_or_null("FarmTileManager")
 	if not player or not farm_tiles:
 		return
@@ -60,7 +68,7 @@ func cast_bloom_song() -> void:
 	var scene := _resolve_scene_root()
 	if not scene:
 		return
-	var player := scene.get_node_or_null("Player")
+	var player := _find_world_node(scene, "Player")
 	var farm_tiles := scene.get_node_or_null("FarmTileManager")
 	if not player or not farm_tiles:
 		return
@@ -102,11 +110,11 @@ func cast_forest_return() -> void:
 		AudioManager.play_tone(220.0, 0.1)
 		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 15)" % [InventoryManager.mana, InventoryManager.max_mana])
 		return
-	var scene := get_tree().current_scene
-	var player := scene.get_node_or_null("Player")
+	var scene := _resolve_scene_root()
+	var player := _find_world_node(scene, "Player")
 	if not player:
 		return
-	var bed_spot := scene.get_node_or_null("Bed")
+	var bed_spot := _find_world_node(scene, "Bed")
 	if bed_spot:
 		player.global_position = bed_spot.global_position + Vector2(0, 20)
 	else:
@@ -121,7 +129,7 @@ func cast_harvest_song() -> void:
 	var scene := _resolve_scene_root()
 	if not scene:
 		return
-	var player := scene.get_node_or_null("Player")
+	var player := _find_world_node(scene, "Player")
 	var farm_tiles := scene.get_node_or_null("FarmTileManager")
 	if not player or not farm_tiles:
 		return

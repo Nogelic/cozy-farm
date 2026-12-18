@@ -25,7 +25,7 @@ func test_colliders_world_bounds_and_zero_point_lights() -> void:
 			stack.append(ch)
 	assert_eq(point_lights.size(), 0, "Main.tscn must contain 0 PointLight2D nodes")
 
-	for path in ["Bed/BedBody", "ShippingBin/BinBody", "ShopCounter/ShopBody", "PondSpot/PondBody", "CoopSpot/CoopBody", "FestivalStand/StandBody", "MineSpot/MineBody", "WorldBounds"]:
+	for path in ["YSortRoot/Bed/BedBody", "YSortRoot/ShippingBin/BinBody", "YSortRoot/ShopCounter/ShopBody", "PondSpot/PondBody", "YSortRoot/CoopSpot/CoopBody", "YSortRoot/FestivalStand/StandBody", "YSortRoot/MineSpot/MineBody", "WorldBounds"]:
 		var body: StaticBody2D = main.get_node_or_null(path) as StaticBody2D
 		assert_not_null(body, "Missing StaticBody2D collider at %s" % path)
 

@@ -47,6 +47,7 @@ var sfx_volume_db: float = -1.4
 var muted: bool = false
 var bgm_muted: bool = false
 var sfx_muted: bool = false
+var haptics_enabled: bool = true
 
 var _current_bgm_key: String = ""
 var _crossfade_tween: Tween
@@ -252,6 +253,25 @@ func toggle_mute_and_save() -> bool:
 		play_sfx_named("ui_click")
 	return muted
 
+func set_haptics_enabled(value: bool) -> void:
+	haptics_enabled = value
+	audio_settings_changed.emit()
+
+func toggle_haptics_and_save() -> bool:
+	set_haptics_enabled(not haptics_enabled)
+	save_audio_settings()
+	play_sfx_named("ui_click")
+	if haptics_enabled:
+		play_haptic(16)
+	return haptics_enabled
+
+func play_haptic(duration_ms: int = 18) -> void:
+	if not haptics_enabled or _lifecycle_paused:
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.vibrate_handheld(clampi(duration_ms, 10, 40))
+
 func set_bgm_muted(value: bool) -> void:
 	bgm_muted = value
 	_apply_bus_volumes()
@@ -279,6 +299,7 @@ func save_audio_settings() -> void:
 		"bgm_muted": bgm_muted,
 		"sfx_muted": sfx_muted,
 		"muted": muted,
+		"haptics_enabled": haptics_enabled,
 		"smart_auto_tool": InventoryManager.smart_auto_tool
 	})
 
@@ -291,6 +312,7 @@ func load_audio_settings() -> void:
 	bgm_muted = bool(cfg.get("bgm_muted", false))
 	sfx_muted = bool(cfg.get("sfx_muted", false))
 	muted = bool(cfg.get("muted", false))
+	haptics_enabled = bool(cfg.get("haptics_enabled", true))
 	if cfg.has("smart_auto_tool"):
 		InventoryManager.smart_auto_tool = bool(cfg.get("smart_auto_tool", true))
 	_apply_bus_volumes()
@@ -327,7 +349,11 @@ func play_sfx_named(event_name: String) -> void:
 	if SFX_PATHS.has(event_name):
 		var st: AudioStream = _load_cached_stream(str(SFX_PATHS[event_name]))
 		if st != null:
-			var jitter: float = 0.06 if event_name in ["till", "water", "harvest", "footstep", "plant"] else 0.0
+			var jitter: float = 0.0
+			if event_name == "footstep":
+				jitter = 0.08
+			elif event_name in ["till", "water", "harvest", "plant", "mine_hit", "coin", "animal_happy", "ui_click", "deco_place"]:
+				jitter = 0.06
 			play_sfx(st, jitter)
 			return
 	match event_name:
@@ -344,7 +370,7 @@ func play_sfx_named(event_name: String) -> void:
 		"footstep":
 			play_tone(140.0, 0.04, 0.06, 0.08)
 		"coin":
-			play_tone(880.0, 0.09, 0.20)
+			play_tone(880.0, 0.09, 0.20, 0.06)
 		"quest_complete":
 			play_tone(980.0, 0.16, 0.24)
 		"bonus":
@@ -352,7 +378,7 @@ func play_sfx_named(event_name: String) -> void:
 		"upgrade":
 			play_tone(880.0, 0.15, 0.22)
 		"ui_click":
-			play_tone(620.0, 0.04, 0.12)
+			play_tone(620.0, 0.04, 0.12, 0.05)
 		"morning":
 			play_tone(587.33, 0.14, 0.16)
 		_:

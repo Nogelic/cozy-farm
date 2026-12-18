@@ -5,6 +5,7 @@ signal loaded
 
 var _list: VBoxContainer
 var _mute_btn: Button
+var _haptic_btn: Button
 
 func _enter_tree() -> void:
 	if not AudioManager.audio_settings_changed.is_connected(sync_mute_button):
@@ -17,6 +18,8 @@ func _exit_tree() -> void:
 func sync_mute_button() -> void:
 	if _mute_btn != null:
 		_mute_btn.text = "Suara: Off" if AudioManager.muted else "Suara: On"
+	if _haptic_btn != null:
+		_haptic_btn.text = "Getar: On" if AudioManager.haptics_enabled else "Getar: Off"
 
 func _ready() -> void:
 	visible = false
@@ -34,9 +37,13 @@ func _ready() -> void:
 	header.add_child(title)
 	_mute_btn = Button.new()
 	_mute_btn.name = "MuteButton"
-	sync_mute_button()
 	_mute_btn.pressed.connect(AudioManager.toggle_mute_and_save)
 	header.add_child(_mute_btn)
+	_haptic_btn = Button.new()
+	_haptic_btn.name = "HapticButton"
+	_haptic_btn.pressed.connect(AudioManager.toggle_haptics_and_save)
+	header.add_child(_haptic_btn)
+	sync_mute_button()
 	var close_btn := Button.new()
 	close_btn.text = "Tutup"
 	close_btn.pressed.connect(func():

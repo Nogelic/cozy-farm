@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scenes/ui/TitleScreen.gd" id="1_title_gd"]
 [ext_resource type="Texture2D" path="res://assets/icons/icon_adaptive_bg_432.png" id="2_bg"]
@@ -6,6 +6,10 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/tree.png" id="4_tree"]
 [ext_resource type="Texture2D" path="res://assets/sprites/animals_and_decor.png" id="5_animals"]
 [ext_resource type="Texture2D" path="res://assets/sprites/particle_firefly.png" id="6_firefly"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cow"]
+atlas = ExtResource("5_animals")
+region = Rect2(48, 0, 16, 16)
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
@@ -94,13 +98,24 @@ texture = ExtResource("5_animals")
 region_enabled = true
 region_rect = Rect2(0, 0, 16, 16)
 
-[node name="VistaCow" type="Sprite2D" parent="VistaLayer"]
+[node name="VistaCow" type="TextureRect" parent="VistaLayer"]
 texture_filter = 1
-position = Vector2(512, 284)
-scale = Vector2(2, 2)
-texture = ExtResource("5_animals")
-region_enabled = true
-region_rect = Rect2(48, 0, 16, 16)
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -144.0
+offset_top = -92.0
+offset_right = -112.0
+offset_bottom = -60.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_cow")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="FireflyParticles" type="CPUParticles2D" parent="VistaLayer"]
 position = Vector2(320, 180)

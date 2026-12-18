@@ -318,7 +318,6 @@ func use_water_charge(amount: int = 1) -> bool:
 		return false
 	water_charge = maxi(0, water_charge - amount)
 	EventBus.water_charge_changed.emit(water_charge, get_watering_can_max())
-	EventBus.inventory_updated.emit()
 	return true
 
 func refill_watering_can() -> void:

@@ -32,12 +32,20 @@ static func build_character_frames(sheet_path: String, has_tool_row: bool = fals
 		for col in range(4):
 			var tool_name: String = "tool_" + dirs[col]
 			sf.add_animation(tool_name)
-			sf.set_animation_speed(tool_name, 10.0)
+			sf.set_animation_speed(tool_name, 14.0)
 			sf.set_animation_loop(tool_name, false)
-			var at := AtlasTexture.new()
-			at.atlas = tex
-			at.region = Rect2(col * 16, 96, 16, 24)
-			sf.add_frame(tool_name, at)
+			var windup := AtlasTexture.new()
+			windup.atlas = tex
+			windup.region = Rect2(16, col * 24, 16, 24)
+			sf.add_frame(tool_name, windup)
+			var impact := AtlasTexture.new()
+			impact.atlas = tex
+			impact.region = Rect2(col * 16, 96, 16, 24)
+			sf.add_frame(tool_name, impact)
+			var follow := AtlasTexture.new()
+			follow.atlas = tex
+			follow.region = Rect2(48, col * 24, 16, 24)
+			sf.add_frame(tool_name, follow)
 	return sf
 
 static func dir_suffix(v: Vector2) -> String:

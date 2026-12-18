@@ -2,17 +2,23 @@ extends PanelContainer
 
 signal closed
 
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
+const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+const FILTER_CATEGORIES: Array[String] = ["Semua", "Tanaman", "Ikan", "Tambang", "Resep"]
+
 var _list: VBoxContainer
+var _active_filter: String = "Semua"
 
 func _ready() -> void:
 	visible = false
-	set_anchors_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(320, 220)
-	offset_left = -160.0
-	offset_top = -110.0
-	offset_right = 160.0
-	offset_bottom = 110.0
+	CozyTheme.apply_to_control(self)
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(vp)
+	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(640.0, 360.0)
+	SafeAreaHelper.center_panel_in_viewport(self, Vector2(320.0, 220.0), m, vp_size)
+
 	var wrapper := VBoxContainer.new()
+	wrapper.add_theme_constant_override("separation", 4)
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Koleksi (X)"
 	close_btn.pressed.connect(func():
@@ -21,11 +27,33 @@ func _ready() -> void:
 	)
 	wrapper.add_child(close_btn)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(300, 185)
+	scroll.custom_minimum_size = Vector2(300, 175)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	wrapper.add_child(scroll)
 	add_child(wrapper)
+
+func set_category_filter(filter_name: String) -> void:
+	if filter_name in FILTER_CATEGORIES:
+		_active_filter = filter_name
+		rebuild()
+
+static func matches_filter(item_def: Dictionary, filter_name: String) -> bool:
+	var cat: String = str(item_def.get("category", ""))
+	match filter_name:
+		"Tanaman":
+			return cat in ["crop", "seed", "forage"]
+		"Ikan":
+			return cat == "fish"
+		"Tambang":
+			return cat in ["mineral", "resource"]
+		"Resep":
+			return cat == "food"
+		_:
+			return true
 
 const MILESTONES: Array[Dictionary] = [
 	{ "pct": 25, "reward": 100, "meta": "catalog_claimed_25" },
@@ -36,6 +64,7 @@ const MILESTONES: Array[Dictionary] = [
 
 func rebuild() -> void:
 	for c in _list.get_children():
+		_list.remove_child(c)
 		c.queue_free()
 	var orders_hdr := Label.new()
 	orders_hdr.text = "── Pesanan Harian ──"
@@ -140,13 +169,60 @@ func rebuild() -> void:
 			m_btn.text = "Milestone %d%% (+%dg) [Terkunci]" % [m_pct, m_reward]
 			m_btn.disabled = true
 		_list.add_child(m_btn)
+	var filter_row := HBoxContainer.new()
+	filter_row.name = "FilterRow"
+	filter_row.add_theme_constant_override("separation", 3)
+	for cat_name in FILTER_CATEGORIES:
+		var fbtn := Button.new()
+		fbtn.text = cat_name
+		fbtn.add_theme_font_size_override("font_size", 8)
+		if cat_name == _active_filter:
+			fbtn.modulate = Color(1.15, 1.05, 0.72)
+		var chosen: String = cat_name
+		fbtn.pressed.connect(func(): set_category_filter(chosen))
+		filter_row.add_child(fbtn)
+	_list.add_child(filter_row)
+
+	var grid := GridContainer.new()
+	grid.name = "AlmanacGrid"
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	_list.add_child(grid)
+
+	var cell_sb := StyleBoxFlat.new()
+	cell_sb.bg_color = Color(0.95, 0.90, 0.78, 0.92)
+	cell_sb.border_color = Color(0.58, 0.42, 0.24, 0.8)
+	cell_sb.set_border_width_all(1)
+	cell_sb.set_corner_radius_all(3)
+	cell_sb.set_content_margin_all(3)
+
 	for item_id in GameData.items.keys():
 		var item_def: Dictionary = GameData.items[item_id]
+		if not matches_filter(item_def, _active_filter):
+			continue
 		var known: bool = InventoryManager.discovered_items.has(item_id)
 		var cnt: int = InventoryManager.get_almanac_count(item_id)
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(92, 34)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_stylebox_override("panel", cell_sb)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		var icon: TextureRect = ItemIconAtlas.create_icon_rect(item_id, 16)
+		if not known:
+			icon.modulate = Color(0.18, 0.15, 0.14, 0.75)
+		row.add_child(icon)
 		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 8)
 		if known:
-			lbl.text = ("[✓] %s (%dx)" % [item_def.get("name", item_id), cnt]) if cnt > 0 else ("[✓] %s" % item_def.get("name", item_id))
+			var iname: String = str(item_def.get("name", item_id))
+			lbl.text = ("%s (%dx)" % [iname, cnt]) if cnt > 0 else iname
 		else:
-			lbl.text = "[ ] ???"
-		_list.add_child(lbl)
+			lbl.text = "???"
+		row.add_child(lbl)
+		cell.add_child(row)
+		grid.add_child(cell)

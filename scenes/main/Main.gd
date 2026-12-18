@@ -2,29 +2,35 @@ extends Node2D
 
 const InteractionHandler = preload("res://scenes/main/InteractionHandler.gd")
 const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
+const FarmPathfinder = preload("res://scenes/farm/FarmPathfinder.gd")
 
 @onready var ground_layer: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
 @onready var path_layer: TileMapLayer = get_node_or_null("PathLayer") as TileMapLayer
 @onready var day_night_modulate: CanvasModulate = get_node_or_null("DayNightModulate") as CanvasModulate
-@onready var house_light: Sprite2D = get_node_or_null("Bed/HouseLight") as Sprite2D
-@onready var mine_light: Sprite2D = get_node_or_null("MineSpot/MineLight") as Sprite2D
-@onready var player: CharacterBody2D = $Player
+@onready var ysort_root: Node2D = get_node_or_null("YSortRoot") as Node2D
+@onready var house_light: Sprite2D = get_node_or_null("YSortRoot/Bed/HouseLight") as Sprite2D
+@onready var mine_light: Sprite2D = get_node_or_null("YSortRoot/MineSpot/MineLight") as Sprite2D
+@onready var player: CharacterBody2D = $YSortRoot/Player
 @onready var farm_tiles: Node2D = $FarmTileManager
-@onready var bed: Node2D = $Bed
-@onready var shipping_bin: Node2D = $ShippingBin
-@onready var shop_counter: Node2D = $ShopCounter
-@onready var notice_board: Node2D = get_node_or_null("NoticeBoard") as Node2D
-@onready var npc_aria: CharacterBody2D = $NPCAria
+@onready var bed: Node2D = $YSortRoot/Bed
+@onready var shipping_bin: Node2D = $YSortRoot/ShippingBin
+@onready var shop_counter: Node2D = $YSortRoot/ShopCounter
+@onready var notice_board: Node2D = get_node_or_null("YSortRoot/NoticeBoard") as Node2D
+@onready var npc_aria: CharacterBody2D = $YSortRoot/NPCAria
 @onready var pond_spot: Node2D = $PondSpot
-@onready var coop_spot: Node2D = $CoopSpot
-@onready var mine_spot: Node2D = $MineSpot
-@onready var festival_stand: Node2D = get_node_or_null("FestivalStand") as Node2D
+@onready var coop_spot: Node2D = $YSortRoot/CoopSpot
+@onready var mine_spot: Node2D = $YSortRoot/MineSpot
+@onready var festival_stand: Node2D = get_node_or_null("YSortRoot/FestivalStand") as Node2D
 @onready var festival_decor: Node2D = get_node_or_null("FestivalDecor") as Node2D
 @onready var fishing_logic: Node = $FishingMinigame/Logic
 @onready var animal_manager: Node = $AnimalManager
 @onready var mine_generator: Node = $MineGenerator
 
 var _weather_particles: CPUParticles2D
+var _fade_layer: CanvasLayer
+var _fade_rect: ColorRect
+var _fade_tween: Tween
+var pathfinder: FarmPathfinder = FarmPathfinder.new()
 var npc_bima: CharacterBody2D
 var mine_controller: Node2D
 var _mine_return_pos: Vector2 = Vector2.ZERO
@@ -55,8 +61,11 @@ func _ready() -> void:
 	if EventBus.has_signal("house_upgraded"):
 		EventBus.house_upgraded.connect(_on_house_upgraded)
 	_setup_weather_particles()
+	_setup_fade_overlay()
 	WorldTilemapBuilder.populate_world_layers(ground_layer, path_layer)
+	apply_seasonal_palette(TimeManager.get_season())
 	_update_weather_particles(TimeManager.weather_today)
+	apply_seasonal_palette(TimeManager.get_season())
 	_update_day_night_lighting(TimeManager.minute_of_day)
 	_spawn_npc_bima()
 	mine_controller = preload("res://scenes/mine/MineController.gd").new()
@@ -71,7 +80,12 @@ func _ready() -> void:
 	if fishing_logic:
 		fishing_logic.fish_caught.connect(func(fid):
 			AudioManager.play_tone(660.0, 0.12)
-			EventBus.dialog_requested.emit("Memancing", ["Dapat ikan: %s!" % fid]))
+			AudioManager.play_haptic(20)
+			var item_def: Dictionary = GameData.get_item(fid)
+			var fish_name: String = str(item_def.get("name", fid))
+			var q: int = fishing_logic.last_catch_quality if "last_catch_quality" in fishing_logic else 0
+			var star_suffix: String = " ★★" if q >= 2 else (" ★" if q == 1 else "")
+			EventBus.dialog_requested.emit("Memancing", ["Dapat ikan: %s%s!" % [fish_name, star_suffix]]))
 		fishing_logic.fish_escaped.connect(func():
 			AudioManager.play_tone(220.0, 0.15)
 			EventBus.dialog_requested.emit("Memancing", ["Yah, ikannya lepas!"]))
@@ -86,6 +100,7 @@ func _ready() -> void:
 		hud.refresh_tutorial()
 	_on_house_upgraded(InventoryManager.house_level)
 	update_notice_board_badge()
+	_wire_pathfinder()
 
 func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
@@ -135,12 +150,28 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 	_cached_mine_floor = -1
 	_cached_floor_layout.clear()
 	_update_weather_particles(TimeManager.weather_today)
+	apply_seasonal_palette(TimeManager.get_season())
 	if hud and hud.has_method("refresh_quest_toast"):
 		hud.refresh_quest_toast()
 	if hud and hud.has_method("refresh_tutorial"):
 		hud.refresh_tutorial()
 	_on_house_upgraded(InventoryManager.house_level)
 	update_notice_board_badge()
+	_wire_pathfinder()
+
+func _wire_pathfinder() -> void:
+	if pathfinder == null:
+		pathfinder = FarmPathfinder.new()
+	if farm_tiles != null and farm_tiles.has_method("set_pathfinder"):
+		farm_tiles.set_pathfinder(pathfinder)
+	else:
+		pathfinder.rebuild(farm_tiles)
+	if player != null and player.has_method("set_pathfinder"):
+		player.set_pathfinder(pathfinder)
+	if npc_aria != null and npc_aria.has_method("set_pathfinder"):
+		npc_aria.set_pathfinder(pathfinder)
+	if npc_bima != null and npc_bima.has_method("set_pathfinder"):
+		npc_bima.set_pathfinder(pathfinder)
 
 func is_in_mine() -> bool:
 	return mine_controller != null and mine_controller.active
@@ -158,12 +189,18 @@ func enter_mine(floor_num: int) -> void:
 	_mine_return_pos = get_mine_return_pos() if not is_in_mine() else _mine_return_pos
 	current_mine_floor = clampi(floor_num, 1, 15)
 	max_mine_floor = maxi(max_mine_floor, current_mine_floor)
-	mine_controller.enter_mine(current_mine_floor, player)
-	max_mine_floor = maxi(max_mine_floor, mine_controller.deepest_floor)
+	play_fade_transition(func():
+		if is_instance_valid(mine_controller):
+			mine_controller.enter_mine(current_mine_floor, player)
+			max_mine_floor = maxi(max_mine_floor, mine_controller.deepest_floor)
+	)
 
 func exit_mine() -> void:
 	if mine_controller != null and mine_controller.active:
-		mine_controller.exit_mine(player, get_mine_return_pos())
+		play_fade_transition(func():
+			if is_instance_valid(mine_controller):
+				mine_controller.exit_mine(player, get_mine_return_pos())
+		)
 
 func _on_passed_out_in_mine() -> void:
 	if is_in_mine():
@@ -264,6 +301,58 @@ func _setup_weather_particles() -> void:
 	else:
 		add_child(_weather_particles)
 
+func _setup_fade_overlay() -> void:
+	_fade_layer = CanvasLayer.new()
+	_fade_layer.name = "FadeOverlayLayer"
+	_fade_layer.layer = 120
+	add_child(_fade_layer)
+	_fade_rect = ColorRect.new()
+	_fade_rect.name = "FadeRect"
+	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade_rect.color = Color(0.05, 0.04, 0.07, 0.0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_layer.add_child(_fade_rect)
+
+func apply_seasonal_palette(season: String = TimeManager.get_season()) -> void:
+	WorldTilemapBuilder.apply_seasonal_palette(ground_layer, path_layer, season)
+
+func _is_headless_env() -> bool:
+	return DisplayServer.get_name() == "headless"
+
+func play_fade_transition(mid_callback: Callable = Callable(), duration: float = 0.19) -> void:
+	if _fade_rect == null or not is_inside_tree() or _is_headless_env():
+		if mid_callback.is_valid():
+			mid_callback.call()
+		if _fade_rect != null:
+			_fade_rect.color.a = 0.0
+			_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_fade_rect, "color:a", 1.0, duration)
+	if mid_callback.is_valid():
+		_fade_tween.tween_callback(mid_callback)
+	_fade_tween.tween_property(_fade_rect, "color:a", 0.0, duration)
+	_fade_tween.tween_callback(func():
+		if is_instance_valid(_fade_rect):
+			_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	)
+
+func _play_morning_fade_in(duration: float = 0.22) -> void:
+	if _fade_rect == null or not is_inside_tree() or _is_headless_env():
+		if _fade_rect != null:
+			_fade_rect.color.a = 0.0
+			_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_rect.color.a = 0.85
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_fade_rect, "color:a", 0.0, duration)
+
 func _update_weather_particles(weather: String) -> void:
 	if _weather_particles:
 		_weather_particles.apply_weather(weather)
@@ -309,9 +398,11 @@ func _update_day_night_lighting(minute_of_day: int) -> void:
 		else:
 			_weather_particles.apply_weather("sunny")
 
-func _on_day_started(_year: int, _season: String, _day: int, weather: String) -> void:
+func _on_day_started(_year: int, season: String, _day: int, weather: String) -> void:
 	_midnight_warned = false
 	_low_stamina_warned = false
+	apply_seasonal_palette(season)
+	_play_morning_fade_in()
 	_update_weather_particles(weather)
 	if InventoryManager.get_meta("wisp_helper", false) and farm_tiles:
 		var watered_by_wisp: int = 0
@@ -362,6 +453,10 @@ func update_notice_board_badge() -> void:
 	if badge != null:
 		badge.visible = has_pending_notice_board_tasks()
 
+func trigger_camera_shake(intensity: float = 2.5, duration: float = 0.12) -> void:
+	if player != null and player.has_method("trigger_camera_shake"):
+		player.trigger_camera_shake(intensity, duration)
+
 func _spawn_npc_bima() -> void:
 	var npc_scene := load("res://scenes/npc/NPCBase.tscn") as PackedScene
 	if npc_scene:
@@ -369,4 +464,7 @@ func _spawn_npc_bima() -> void:
 		npc_bima.name = "NPCBima"
 		npc_bima.npc_id = "npc_bima"
 		npc_bima.position = Vector2(288, 96)
-		add_child(npc_bima)
+		if ysort_root != null:
+			ysort_root.add_child(npc_bima)
+		else:
+			add_child(npc_bima)

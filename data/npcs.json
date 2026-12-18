@@ -25,6 +25,12 @@
       ],
       "festival": [
         { "minute": 360, "location": "loc_town", "x": 0, "y": 4 }
+      ],
+      "rain": [
+        { "minute": 360, "location": "loc_town", "x": 5, "y": 3 },
+        { "minute": 660, "location": "loc_town", "x": 4, "y": -2 },
+        { "minute": 1020, "location": "loc_town", "x": 7, "y": 4 },
+        { "minute": 1260, "location": "loc_town", "x": 5, "y": 3 }
       ]
     }
   },
@@ -54,6 +60,12 @@
       ],
       "festival": [
         { "minute": 360, "location": "loc_town", "x": 2, "y": 4 }
+      ],
+      "rain": [
+        { "minute": 360, "location": "loc_town", "x": 18, "y": 6 },
+        { "minute": 660, "location": "loc_town", "x": 7, "y": -2 },
+        { "minute": 1080, "location": "loc_town", "x": 8, "y": 3 },
+        { "minute": 1260, "location": "loc_town", "x": 18, "y": 6 }
       ]
     }
   }

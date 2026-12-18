@@ -86,3 +86,35 @@ static func populate_world_layers(ground_layer: TileMapLayer, path_layer: TileMa
 				path_layer.set_cell(Vector2i(gx, -5), 0, Vector2i(1, 4))
 		path_layer.set_cell(Vector2i(-9, -5), 0, Vector2i(0, 4))
 		path_layer.set_cell(Vector2i(9, -5), 0, Vector2i(0, 4))
+
+static func get_seasonal_ground_modulate(season: String) -> Color:
+	match season.to_lower():
+		"spring":
+			return Color(1.0, 1.0, 1.0, 1.0)
+		"summer":
+			return Color(1.04, 0.99, 0.86, 1.0)
+		"fall":
+			return Color(1.10, 0.84, 0.56, 1.0)
+		"winter":
+			return Color(0.86, 0.94, 1.08, 1.0)
+		_:
+			return Color(1.0, 1.0, 1.0, 1.0)
+
+static func get_seasonal_path_modulate(season: String) -> Color:
+	match season.to_lower():
+		"spring":
+			return Color(1.0, 1.0, 1.0, 1.0)
+		"summer":
+			return Color(1.03, 0.98, 0.90, 1.0)
+		"fall":
+			return Color(1.05, 0.90, 0.72, 1.0)
+		"winter":
+			return Color(0.88, 0.93, 1.02, 1.0)
+		_:
+			return Color(1.0, 1.0, 1.0, 1.0)
+
+static func apply_seasonal_palette(ground_layer: TileMapLayer, path_layer: TileMapLayer, season: String) -> void:
+	if ground_layer != null:
+		ground_layer.modulate = get_seasonal_ground_modulate(season)
+	if path_layer != null:
+		path_layer.modulate = get_seasonal_path_modulate(season)

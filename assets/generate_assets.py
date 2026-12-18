@@ -740,8 +740,8 @@ def gen_ui_9slice() -> None:
 
 
 def gen_animals_and_decor() -> None:
-    # 8 cols x 4 rows of 16x16 = 128x64
-    c = Canvas(128, 64)
+    # 8 cols x 6 rows of 16x16 = 128x96
+    c = Canvas(128, 96)
     CREAM = (248, 240, 224, 255)
     CREAM_SHADE = (224, 210, 186, 255)
     COMB = (214, 68, 56, 255)
@@ -909,6 +909,84 @@ def gen_animals_and_decor() -> None:
         c.rect(ox + 5, oy + 4, 6, 4, t_col)
         c.rect(ox + 7, oy + 9, 2, 3, GOLD)
         c.rect(ox + 5, oy + 12, 6, 2, WOOD_DARK)
+
+    # Row 4 (y=64): Spirit Fox(0..2), Slime(3..5), Mood Hungry(6), Mood Pet(7)
+    FOX_OUTLINE = (32, 68, 92, 255)
+    FOX_BODY = (232, 250, 255, 255)
+    FOX_CYAN = (104, 224, 248, 255)
+    FOX_GLOW = (176, 244, 255, 255)
+    for s in range(3):
+        ox, oy = s * 16, 64
+        # Tail (fluffy, wagging by step)
+        ty = oy + (7 if s == 1 else 8)
+        c.ellipse(ox + 3, ty, 2.5, 2.2, FOX_OUTLINE)
+        c.ellipse(ox + 3, ty, 1.8, 1.5, FOX_CYAN)
+        c.px(ox + 2, ty - 1, FOX_GLOW)
+        # Body
+        c.ellipse(ox + 8, oy + 10, 4.2, 2.8, FOX_OUTLINE)
+        c.ellipse(ox + 8, oy + 10, 3.2, 2.0, FOX_BODY)
+        c.hline(ox + 6, oy + 11, 4, FOX_CYAN)
+        # Head + pointed ears
+        c.ellipse(ox + 11, oy + 6, 3.0, 2.6, FOX_OUTLINE)
+        c.ellipse(ox + 11, oy + 6, 2.2, 1.8, FOX_BODY)
+        c.vline(ox + 9, oy + 2, 3, FOX_OUTLINE)
+        c.px(ox + 9, oy + 3, FOX_CYAN)
+        c.vline(ox + 12, oy + 2, 3, FOX_OUTLINE)
+        c.px(ox + 12, oy + 3, FOX_CYAN)
+        c.px(ox + 12, oy + 6, FOX_OUTLINE)  # eye
+        c.px(ox + 14, oy + 7, FOX_CYAN)     # snout tip
+        # Legs
+        lx1 = ox + (6 if s == 0 else (5 if s == 1 else 7))
+        lx2 = ox + (10 if s == 0 else (11 if s == 1 else 9))
+        c.vline(lx1, oy + 13, 2, FOX_CYAN)
+        c.vline(lx2, oy + 13, 2, FOX_CYAN)
+
+    # Slime(3..5, y=64): 3 squash-and-stretch bounce frames
+    SLIME_OUT = (28, 86, 44, 255)
+    SLIME_BODY = (88, 214, 112, 255)
+    SLIME_SHADE = (54, 168, 78, 255)
+    SLIME_HI = (188, 252, 198, 255)
+    slime_shapes = [
+        (8, 11, 5.5, 3.2),  # Frame 0: squashed wide
+        (8, 10, 4.6, 4.0),  # Frame 1: normal round
+        (8, 8, 3.8, 5.0),   # Frame 2: stretched tall bounce
+    ]
+    for s, (cx, cy, rx, ry) in enumerate(slime_shapes):
+        ox, oy = (3 + s) * 16, 64
+        c.ellipse(ox + cx, oy + cy, rx, ry, SLIME_OUT)
+        c.ellipse(ox + cx, oy + cy, rx - 1.0, ry - 0.9, SLIME_BODY)
+        c.hline(ox + cx - 2, oy + cy + int(ry) - 2, 5, SLIME_SHADE)
+        c.px(ox + cx - 2, oy + cy - int(ry * 0.4), SLIME_HI)
+        c.px(ox + cx - 1, oy + cy - int(ry * 0.4) - 1, SLIME_HI)
+        c.px(ox + cx - 2, oy + cy, SLIME_OUT)
+        c.px(ox + cx + 2, oy + cy, SLIME_OUT)
+
+    def draw_mood_bubble(ox: int, oy: int) -> None:
+        c.rect(ox + 2, oy + 2, 12, 10, OUTLINE)
+        c.rect(ox + 3, oy + 3, 10, 8, (252, 246, 232, 255))
+        c.rect(ox + 6, oy + 12, 4, 2, OUTLINE)
+        c.rect(ox + 7, oy + 11, 2, 2, (252, 246, 232, 255))
+
+    # Mood Hungry (6,4): bubble + golden hay
+    draw_mood_bubble(6 * 16, 64)
+    ox, oy = 6 * 16, 64
+    c.rect(ox + 5, oy + 5, 6, 4, HAY)
+    c.hline(ox + 5, oy + 7, 6, HAY_DARK)
+
+    # Mood Needs Petting (7,4): bubble + pink heart
+    draw_mood_bubble(7 * 16, 64)
+    ox, oy = 7 * 16, 64
+    c.px(ox + 6, oy + 5, HEART)
+    c.px(ox + 9, oy + 5, HEART)
+    c.rect(ox + 5, oy + 6, 6, 2, HEART)
+    c.rect(ox + 6, oy + 8, 4, 1, HEART)
+    c.rect(ox + 7, oy + 9, 2, 1, HEART)
+
+    # Row 5 (y=80): Mood Produce Ready (0,5): bubble + golden sparkle
+    draw_mood_bubble(0, 80)
+    c.vline(8, 80 + 4, 6, GOLD)
+    c.hline(5, 80 + 7, 6, GOLD)
+    c.rect(7, 80 + 6, 2, 2, GOLD_LIGHT)
 
     c.save("sprites/animals_and_decor.png")
 

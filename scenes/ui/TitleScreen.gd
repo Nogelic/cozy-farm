@@ -150,14 +150,30 @@ func _on_continue_pressed() -> void:
 func _start_loaded_slot(slot: int) -> void:
 	SaveManager.prepare_load_slot(slot)
 	TimeManager.is_paused = false
-	if is_inside_tree() and get_tree():
-		get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+	_transition_to_main()
 
 func _start_new_farm(slot: int, farm_name: String) -> void:
 	SaveManager.prepare_new_farm(slot, farm_name)
 	TimeManager.is_paused = false
-	if is_inside_tree() and get_tree():
+	_transition_to_main()
+
+func _transition_to_main() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	if DisplayServer.get_name() == "headless":
 		get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+		return
+	var fade := ColorRect.new()
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.color = Color(0.05, 0.04, 0.07, 0.0)
+	fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(fade)
+	var tw: Tween = create_tween()
+	tw.tween_property(fade, "color:a", 1.0, 0.18)
+	tw.tween_callback(func():
+		if is_inside_tree() and get_tree() != null:
+			get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+	)
 
 func _close_all_modals() -> void:
 	for modal in [_slots_modal, _new_farm_modal, _confirm_delete_modal, _settings_modal, _exit_modal, _import_modal]:
@@ -698,12 +714,18 @@ func _preview_import_input() -> void:
 func handle_back_request() -> bool:
 	if _import_modal != null and _import_modal.visible:
 		_import_modal.visible = false
+		if _slots_modal != null:
+			_slots_modal.visible = true
 		return true
 	if _new_farm_modal != null and _new_farm_modal.visible:
 		_new_farm_modal.visible = false
+		if _slots_modal != null:
+			_slots_modal.visible = true
 		return true
 	if _confirm_delete_modal != null and _confirm_delete_modal.visible:
 		_confirm_delete_modal.visible = false
+		if _slots_modal != null:
+			_slots_modal.visible = true
 		return true
 	if _slots_modal != null and _slots_modal.visible:
 		_slots_modal.visible = false

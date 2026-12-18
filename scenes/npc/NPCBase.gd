@@ -8,6 +8,10 @@ const CharacterSpriteHelper = preload("res://scenes/main/CharacterSpriteHelper.g
 var npc_def: Dictionary = {}
 var target_pos: Vector2 = Vector2.ZERO
 var has_target: bool = false
+var _waypoints: PackedVector2Array = PackedVector2Array()
+var _waypoint_idx: int = 0
+var _pathfinder: RefCounted = null
+var _last_sched_dest: Vector2 = Vector2.INF
 var _facing: Vector2 = Vector2.DOWN
 @onready var sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 @onready var interact_bubble: Sprite2D = get_node_or_null("InteractBubble") as Sprite2D
@@ -39,23 +43,36 @@ func _ready() -> void:
 
 var _player_ref: Node2D = null
 
+func set_pathfinder(pf: RefCounted) -> void:
+	_pathfinder = pf
+
 func _physics_process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	if interact_bubble != null and is_inside_tree() and get_tree() and get_tree().current_scene:
 		if _player_ref == null or not is_instance_valid(_player_ref):
-			_player_ref = get_tree().current_scene.get_node_or_null("Player") as Node2D
+			_player_ref = get_tree().current_scene.get_node_or_null("YSortRoot/Player") as Node2D
+			if _player_ref == null:
+				_player_ref = get_tree().current_scene.get_node_or_null("Player") as Node2D
 		interact_bubble.visible = _player_ref != null and _player_ref.global_position.distance_to(global_position) <= 42.0
 	if TimeManager.is_paused or not has_target:
 		velocity = Vector2.ZERO
 		if sprite != null:
 			sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(_facing))
 		return
-	var diff: Vector2 = target_pos - global_position
-	if diff.length() <= 4.0:
-		velocity = Vector2.ZERO
-		has_target = false
-		if sprite != null:
-			sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(_facing))
+	var active_wp: Vector2 = _waypoints[_waypoint_idx] if _waypoint_idx < _waypoints.size() else target_pos
+	var diff: Vector2 = active_wp - global_position
+	var is_last_wp: bool = _waypoint_idx >= _waypoints.size() - 1
+	var stop_dist: float = 4.0 if is_last_wp else 6.0
+	if diff.length() <= stop_dist:
+		if not is_last_wp:
+			_waypoint_idx += 1
+		else:
+			velocity = Vector2.ZERO
+			has_target = false
+			_waypoints = PackedVector2Array()
+			_waypoint_idx = 0
+			if sprite != null:
+				sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(_facing))
 	else:
 		_facing = diff.normalized()
 		velocity = _facing * move_speed * (dt / maxf(0.001, delta))
@@ -79,10 +96,35 @@ func apply_schedule_for_minute(minute: int) -> void:
 		elif schedules.has("rainy"):
 			sched_key = "rainy"
 	var sched: Array = schedules.get(sched_key, [])
+	if sched.is_empty():
+		return
+	var chosen: Dictionary = {}
+	var chosen_min: int = -1
 	for entry in sched:
-		if int(entry.get("minute", -1)) == minute:
-			target_pos = Vector2(float(entry.get("x", 0)) * 16.0, float(entry.get("y", 0)) * 16.0)
-			has_target = true
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var em: int = int(entry.get("minute", -1))
+		if em <= minute and em >= chosen_min:
+			chosen_min = em
+			chosen = entry
+	if chosen.is_empty():
+		chosen = sched[0] if typeof(sched[0]) == TYPE_DICTIONARY else {}
+	if chosen.is_empty():
+		return
+	var dest := Vector2(float(chosen.get("x", 0)) * 16.0, float(chosen.get("y", 0)) * 16.0)
+	if dest.is_equal_approx(_last_sched_dest) and (has_target or global_position.distance_to(dest) <= 6.0):
+		return
+	_last_sched_dest = dest
+	target_pos = dest
+	_waypoint_idx = 0
+	if _pathfinder != null and _pathfinder.has_method("get_world_path"):
+		_waypoints = _pathfinder.get_world_path(global_position, dest)
+		if _waypoints.is_empty():
+			_waypoints = PackedVector2Array([dest])
+		target_pos = _waypoints[_waypoints.size() - 1]
+	else:
+		_waypoints = PackedVector2Array([dest])
+	has_target = global_position.distance_to(target_pos) > 4.0
 
 func _spawn_heart_popup() -> void:
 	var tex_path: String = "res://assets/sprites/animals_and_decor.png"
@@ -166,19 +208,68 @@ func interact() -> void:
 			EventBus.toast_requested.emit("Hadiah Festival: +25g!")
 		contest_msg = "Kunjungi Stan Festival di alun-alun untuk mendaftarkan hasil panenmu!"
 	var hearts: int = FriendshipManager.get_hearts(npc_id)
-	var greeting: String = "Halo! Semoga panenmu hari ini melimpah, ya!"
-	if fest != "":
-		greeting = "Selamat %s! Senang sekali merayakan hari ini bersamamu." % fest
-	elif hearts >= 8:
-		greeting = "Kamu sudah seperti keluarga di desa ini. Terima kasih selalu menjaga ladang & warga!"
-	elif hearts >= 5:
-		greeting = "Aku selalu menantikan obrolan kita! Rahasia kecil: ikan legendaris muncul saat hujan dengan pancing Lv2."
-	elif TimeManager.weather_today in ["rain", "storm"]:
-		greeting = "Hujan turun deras hari ini, cocok untuk memancing atau menambang!"
-	elif hearts >= 2:
-		greeting = "Senang melihatmu lagi, sahabat! Ini sedikit tips: masak hasil panenmu untuk stamina ekstra!"
+	var greeting: String = _pick_character_dialogue(hearts, fest)
 	var dialog_lines: Array[String] = [greeting]
 	if contest_msg != "":
 		dialog_lines.append(contest_msg)
 	dialog_lines.append("(%s — %d Hati)" % [npc_name, hearts])
 	EventBus.dialog_requested.emit(npc_id, dialog_lines)
+
+func _pick_character_dialogue(hearts: int, fest: String) -> String:
+	var season: String = TimeManager.get_season().to_lower()
+	var weather: String = str(TimeManager.weather_today).to_lower()
+	if fest != "":
+		if npc_id == "npc_bima":
+			return "Haha! Selamat %s! Tempaan terbaik pun tak bisa menandingi meriahnya alun-alun hari ini!" % fest
+		return "Selamat %s! Pohon-pohon pun ikut berbisik gembira merayakan hari ini bersamamu." % fest
+
+	var pool: Array[String] = []
+	if npc_id == "npc_bima":
+		if weather in ["rain", "storm"]:
+			pool.append("Hujan deras di luar, cocok sekali menyalakan tungku dan menempa bijih di tambang!")
+			pool.append("Air hujan mendinginkan paronku terlalu cepat. Ayo berteduh atau turun ke tambang!")
+		else:
+			match season:
+				"spring":
+					pool.append("Musim semi tiba! Tanah mulai lunak, saatnya menggali batu pertama!")
+				"summer":
+					pool.append("Panas musim panas tak ada apa-apanya dibanding bara tungku pandai besiku!")
+				"fall":
+					pool.append("Angin gugur terasa sejuk—pas untuk mengangkut bijih emas dari lantai dalam.")
+				"winter":
+					pool.append("Salju membekukan permukaan, tapi di dasar tambang selalu hangat oleh api lentera!")
+		if hearts >= 8:
+			pool.append("Kau sudah kuanggap saudara seperjuangan, kawan! Palu dan beliungku selalu siap membantumu.")
+		elif hearts >= 5:
+			pool.append("Rahasia penambang: lantai dalam menyimpan kristal langka—tingkatkan beliungmu sebelum turun jauh!")
+		elif hearts >= 2:
+			pool.append("Kerja bagus di ladang! Kalau butuh logam kuat, bawakan saja bijih besi atau emas ke bengkel.")
+		else:
+			pool.append("Yo! Aku Bima. Kalau beliungmu tumpul atau butuh bijih tambang, kita bisa ngobrol!")
+	else:
+		if weather in ["rain", "storm"]:
+			pool.append("Dengarlah rintik hujan membasahi daun—hari ini benih-benihmu tak perlu disiram manual.")
+			pool.append("Saat hujan turun, roh air di kolam sering memanggil ikan legendaris untuk pancing Lv2.")
+		else:
+			match season:
+				"spring":
+					pool.append("Musim semi selalu membangunkan tunas baru. Rawatlah lobak dan stroberi dengan penuh kasih.")
+				"summer":
+					pool.append("Cahaya musim panas membuat melon tumbuh manis sekali! Jangan lupa siram setiap pagi.")
+				"fall":
+					pool.append("Daun-daun gugur menyuburkan tanah ladangmu. Labu dan moonberry sangat menyukai musim ini.")
+				"winter":
+					pool.append("Meski salju turun, akar-akar purba tetap bernapas tenang di bawah tanah hingga semi tiba.")
+		if hearts >= 8:
+			pool.append("Hutan dan ladangmu kini bernyanyi dalam harmoni yang sama. Terima kasih selalu menjaga alam desa ini.")
+		elif hearts >= 5:
+			pool.append("Bisikan angin memberitahuku: memasak hasil panen segar bisa memulihkan stamina lebih banyak.")
+		elif hearts >= 2:
+			pool.append("Senang melihatmu lagi! Biji bunga liar dan buah hutan selalu membuatku bersemangat.")
+		else:
+			pool.append("Salam hangat dari penjaga benih! Semoga tunas di ladangmu tumbuh subur hari ini.")
+
+	if pool.is_empty():
+		return "Halo! Semoga harimu menyenangkan."
+	var idx: int = absi(TimeManager.day + hearts + int(TimeManager.minute_of_day / 60)) % pool.size()
+	return pool[idx]
