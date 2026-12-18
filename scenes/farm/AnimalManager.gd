@@ -89,12 +89,14 @@ func pet_animal(index: int) -> bool:
 		animals[index]["friendship"] = mini(1000, int(animals[index].get("friendship", 0)) + 50)
 		if index < _entities.size() and is_instance_valid(_entities[index]) and _entities[index].has_method("show_heart_popup"):
 			_entities[index].show_heart_popup()
+		update_mood_bubbles()
 		return true
 	return false
 
 func feed_animal(index: int) -> void:
 	if index >= 0 and index < animals.size():
 		animals[index]["fed_today"] = true
+		update_mood_bubbles()
 
 func sync_entities() -> void:
 	if not is_inside_tree():
@@ -118,6 +120,22 @@ func sync_entities() -> void:
 		spawn_parent.add_child(ent)
 		ent.setup(i, a_type, PASTURE_BOUNDS)
 		_entities.append(ent)
+	update_mood_bubbles()
+
+func update_mood_bubbles() -> void:
+	for i in range(mini(animals.size(), _entities.size())):
+		var ent: Node2D = _entities[i]
+		if not is_instance_valid(ent) or not ent.has_method("set_mood"):
+			continue
+		var a: Dictionary = animals[i]
+		var mood: String = ""
+		if bool(a.get("produce_ready", false)):
+			mood = "produce"
+		elif not bool(a.get("fed_today", false)):
+			mood = "hungry"
+		elif not bool(a.get("petted_today", false)):
+			mood = "pet"
+		ent.set_mood(mood)
 	_update_trough_visual()
 
 func _update_trough_visual() -> void:
@@ -193,7 +211,7 @@ func _on_day_started(_year: int, _season: String, _day: int, weather: String) ->
 				EventBus.toast_requested.emit("Tas penuh! Hasil ternak dikirim ke kotak jual.")
 		a["fed_today"] = false
 		a["petted_today"] = false
-	_update_trough_visual()
+	update_mood_bubbles()
 	if fox_mana_bonus > 0:
 		InventoryManager.restore_mana(fox_mana_bonus)
 		EventBus.toast_requested.emit("Spirit Fox memberi +%d Mana pagi!" % fox_mana_bonus)

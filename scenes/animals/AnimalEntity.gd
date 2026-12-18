@@ -9,12 +9,14 @@ var move_speed: float = 14.0
 
 var _sprite: Sprite2D
 var _shadow: Sprite2D
+var _mood_bubble: Sprite2D
 var _sheet_tex: Texture2D
 var _state: String = "idle"
 var _state_timer: float = 2.0
 var _wander_dir: Vector2 = Vector2.ZERO
 var _anim_accum: float = 0.0
 var _anim_frame: int = 0
+var current_mood: String = ""
 
 func _ready() -> void:
 	_sheet_tex = load(SHEET_PATH) as Texture2D
@@ -28,9 +30,21 @@ func _ready() -> void:
 
 	_sprite = Sprite2D.new()
 	_sprite.texture = _sheet_tex
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.region_enabled = true
 	_sprite.position = Vector2(0, -4)
 	add_child(_sprite)
+
+	_mood_bubble = Sprite2D.new()
+	_mood_bubble.name = "MoodBubble"
+	_mood_bubble.texture = _sheet_tex
+	_mood_bubble.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mood_bubble.region_enabled = true
+	_mood_bubble.region_rect = Rect2(112, 64, 16, 16)
+	_mood_bubble.position = Vector2(0, -17)
+	_mood_bubble.z_index = 15
+	_mood_bubble.visible = false
+	add_child(_mood_bubble)
 
 	_state_timer = randf_range(1.5, 4.0)
 	_update_frame()
@@ -79,18 +93,48 @@ func _process(delta: float) -> void:
 			_anim_accum = 0.0
 			_anim_frame = (_anim_frame + 1) % 3
 			_update_frame()
+	elif animal_type == "slime":
+		_anim_accum += dt
+		if _anim_accum >= 0.28:
+			_anim_accum = 0.0
+			_anim_frame = (_anim_frame + 1) % 3
+			_update_frame()
+
+static func get_sprite_region(a_type: String, frame: int) -> Rect2:
+	var f: int = clampi(frame, 0, 2)
+	match a_type:
+		"spirit_fox":
+			return Rect2(f * 16, 64, 16, 16)
+		"slime":
+			return Rect2((3 + f) * 16, 64, 16, 16)
+		"cow":
+			return Rect2((3 + f) * 16, 0, 16, 16)
+		_:
+			return Rect2(f * 16, 0, 16, 16)
 
 func _update_frame() -> void:
 	if _sprite == null:
 		return
-	if animal_type == "slime":
-		_sprite.region_rect = Rect2(0, 16, 16, 16)
-		_sprite.modulate = Color(0.42, 0.95, 0.55)
+	var f: int = _anim_frame if (_state == "wander" or animal_type == "slime") else 0
+	_sprite.region_rect = get_sprite_region(animal_type, f)
+	_sprite.modulate = Color.WHITE
+
+func set_mood(mood: String) -> void:
+	current_mood = mood
+	if _mood_bubble == null:
 		return
-	var base_col: int = 3 if animal_type == "cow" else 0
-	var col: int = base_col + (_anim_frame if _state == "wander" else 0)
-	_sprite.region_rect = Rect2(col * 16, 0, 16, 16)
-	_sprite.modulate = Color(0.55, 0.92, 1.0) if animal_type == "spirit_fox" else Color.WHITE
+	match mood:
+		"hungry":
+			_mood_bubble.region_rect = Rect2(96, 64, 16, 16)
+			_mood_bubble.visible = true
+		"pet", "needs_petting":
+			_mood_bubble.region_rect = Rect2(112, 64, 16, 16)
+			_mood_bubble.visible = true
+		"produce", "ready":
+			_mood_bubble.region_rect = Rect2(0, 80, 16, 16)
+			_mood_bubble.visible = true
+		_:
+			_mood_bubble.visible = false
 
 func show_heart_popup() -> void:
 	if _sheet_tex == null or not is_inside_tree():
