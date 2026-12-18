@@ -106,13 +106,16 @@ func sync_entities() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	_entities.clear()
+	var spawn_parent: Node = parent_node.get_node_or_null("YSortRoot")
+	if spawn_parent == null:
+		spawn_parent = parent_node
 	for i in range(animals.size()):
 		var a_type: String = str(animals[i].get("type", "chicken"))
 		if not (a_type in ["chicken", "cow", "spirit_fox", "slime"]):
 			continue
 		var ent := AnimalEntityScript.new()
 		ent.name = "AnimalEntity_%d" % i
-		parent_node.add_child(ent)
+		spawn_parent.add_child(ent)
 		ent.setup(i, a_type, PASTURE_BOUNDS)
 		_entities.append(ent)
 	_update_trough_visual()
@@ -123,7 +126,9 @@ func _update_trough_visual() -> void:
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return
-	var coop: Node2D = parent_node.get_node_or_null("CoopSpot") as Node2D
+	var coop: Node2D = parent_node.get_node_or_null("YSortRoot/CoopSpot") as Node2D
+	if coop == null:
+		coop = parent_node.get_node_or_null("CoopSpot") as Node2D
 	if coop == null:
 		return
 	var trough: Sprite2D = coop.get_node_or_null("FeedingTrough") as Sprite2D

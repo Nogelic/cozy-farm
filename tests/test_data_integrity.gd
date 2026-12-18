@@ -85,8 +85,9 @@ func test_sprite_atlas_bounds_and_zero_point_lights() -> void:
 	var main := MAIN_SCENE.instantiate()
 	add_child_autofree(main)
 	await get_tree().process_frame
-	assert_not_null(main.get_node_or_null("NoticeBoard"), "Main.tscn must contain NoticeBoard landmark")
-	assert_true(main.get_node_or_null("NoticeBoard/NoticeBadge") is Sprite2D, "NoticeBoard/NoticeBadge must be Sprite2D")
+	var nb: Node = main.find_child("NoticeBoard", true, false)
+	assert_not_null(nb, "Main.tscn must contain NoticeBoard landmark")
+	assert_true(nb.get_node_or_null("NoticeBadge") is Sprite2D, "NoticeBoard/NoticeBadge must be Sprite2D")
 
 	var stack: Array[Node] = [main]
 	var pl_count: int = 0

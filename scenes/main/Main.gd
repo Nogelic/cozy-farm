@@ -2,29 +2,32 @@ extends Node2D
 
 const InteractionHandler = preload("res://scenes/main/InteractionHandler.gd")
 const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
+const FarmPathfinder = preload("res://scenes/farm/FarmPathfinder.gd")
 
 @onready var ground_layer: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
 @onready var path_layer: TileMapLayer = get_node_or_null("PathLayer") as TileMapLayer
 @onready var day_night_modulate: CanvasModulate = get_node_or_null("DayNightModulate") as CanvasModulate
-@onready var house_light: Sprite2D = get_node_or_null("Bed/HouseLight") as Sprite2D
-@onready var mine_light: Sprite2D = get_node_or_null("MineSpot/MineLight") as Sprite2D
-@onready var player: CharacterBody2D = $Player
+@onready var ysort_root: Node2D = get_node_or_null("YSortRoot") as Node2D
+@onready var house_light: Sprite2D = get_node_or_null("YSortRoot/Bed/HouseLight") as Sprite2D
+@onready var mine_light: Sprite2D = get_node_or_null("YSortRoot/MineSpot/MineLight") as Sprite2D
+@onready var player: CharacterBody2D = $YSortRoot/Player
 @onready var farm_tiles: Node2D = $FarmTileManager
-@onready var bed: Node2D = $Bed
-@onready var shipping_bin: Node2D = $ShippingBin
-@onready var shop_counter: Node2D = $ShopCounter
-@onready var notice_board: Node2D = get_node_or_null("NoticeBoard") as Node2D
-@onready var npc_aria: CharacterBody2D = $NPCAria
+@onready var bed: Node2D = $YSortRoot/Bed
+@onready var shipping_bin: Node2D = $YSortRoot/ShippingBin
+@onready var shop_counter: Node2D = $YSortRoot/ShopCounter
+@onready var notice_board: Node2D = get_node_or_null("YSortRoot/NoticeBoard") as Node2D
+@onready var npc_aria: CharacterBody2D = $YSortRoot/NPCAria
 @onready var pond_spot: Node2D = $PondSpot
-@onready var coop_spot: Node2D = $CoopSpot
-@onready var mine_spot: Node2D = $MineSpot
-@onready var festival_stand: Node2D = get_node_or_null("FestivalStand") as Node2D
+@onready var coop_spot: Node2D = $YSortRoot/CoopSpot
+@onready var mine_spot: Node2D = $YSortRoot/MineSpot
+@onready var festival_stand: Node2D = get_node_or_null("YSortRoot/FestivalStand") as Node2D
 @onready var festival_decor: Node2D = get_node_or_null("FestivalDecor") as Node2D
 @onready var fishing_logic: Node = $FishingMinigame/Logic
 @onready var animal_manager: Node = $AnimalManager
 @onready var mine_generator: Node = $MineGenerator
 
 var _weather_particles: CPUParticles2D
+var pathfinder: FarmPathfinder = FarmPathfinder.new()
 var npc_bima: CharacterBody2D
 var mine_controller: Node2D
 var _mine_return_pos: Vector2 = Vector2.ZERO
@@ -71,6 +74,7 @@ func _ready() -> void:
 	if fishing_logic:
 		fishing_logic.fish_caught.connect(func(fid):
 			AudioManager.play_tone(660.0, 0.12)
+			AudioManager.play_haptic(20)
 			EventBus.dialog_requested.emit("Memancing", ["Dapat ikan: %s!" % fid]))
 		fishing_logic.fish_escaped.connect(func():
 			AudioManager.play_tone(220.0, 0.15)
@@ -86,6 +90,7 @@ func _ready() -> void:
 		hud.refresh_tutorial()
 	_on_house_upgraded(InventoryManager.house_level)
 	update_notice_board_badge()
+	_wire_pathfinder()
 
 func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
@@ -141,6 +146,21 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 		hud.refresh_tutorial()
 	_on_house_upgraded(InventoryManager.house_level)
 	update_notice_board_badge()
+	_wire_pathfinder()
+
+func _wire_pathfinder() -> void:
+	if pathfinder == null:
+		pathfinder = FarmPathfinder.new()
+	if farm_tiles != null and farm_tiles.has_method("set_pathfinder"):
+		farm_tiles.set_pathfinder(pathfinder)
+	else:
+		pathfinder.rebuild(farm_tiles)
+	if player != null and player.has_method("set_pathfinder"):
+		player.set_pathfinder(pathfinder)
+	if npc_aria != null and npc_aria.has_method("set_pathfinder"):
+		npc_aria.set_pathfinder(pathfinder)
+	if npc_bima != null and npc_bima.has_method("set_pathfinder"):
+		npc_bima.set_pathfinder(pathfinder)
 
 func is_in_mine() -> bool:
 	return mine_controller != null and mine_controller.active
@@ -362,6 +382,10 @@ func update_notice_board_badge() -> void:
 	if badge != null:
 		badge.visible = has_pending_notice_board_tasks()
 
+func trigger_camera_shake(intensity: float = 2.5, duration: float = 0.12) -> void:
+	if player != null and player.has_method("trigger_camera_shake"):
+		player.trigger_camera_shake(intensity, duration)
+
 func _spawn_npc_bima() -> void:
 	var npc_scene := load("res://scenes/npc/NPCBase.tscn") as PackedScene
 	if npc_scene:
@@ -369,4 +393,7 @@ func _spawn_npc_bima() -> void:
 		npc_bima.name = "NPCBima"
 		npc_bima.npc_id = "npc_bima"
 		npc_bima.position = Vector2(288, 96)
-		add_child(npc_bima)
+		if ysort_root != null:
+			ysort_root.add_child(npc_bima)
+		else:
+			add_child(npc_bima)

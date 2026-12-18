@@ -73,30 +73,33 @@ z_index = -9
 [node name="FarmTileManager" type="Node2D" parent="."]
 script = ExtResource("6_farm")
 
-[node name="Bed" type="Node2D" parent="."]
+[node name="YSortRoot" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Bed" type="Node2D" parent="YSortRoot"]
 position = Vector2(64, -48)
 script = ExtResource("7_bed")
 shipping_bin_path = NodePath("../ShippingBin")
-farm_tile_manager_path = NodePath("../FarmTileManager")
+farm_tile_manager_path = NodePath("../../FarmTileManager")
 
-[node name="BedVisual" type="Sprite2D" parent="Bed"]
+[node name="BedVisual" type="Sprite2D" parent="YSortRoot/Bed"]
 position = Vector2(0, -14)
 texture = ExtResource("15_house")
 
-[node name="HouseLight" type="Sprite2D" parent="Bed"]
+[node name="HouseLight" type="Sprite2D" parent="YSortRoot/Bed"]
 material = SubResource("CanvasItemMaterial_glow")
 position = Vector2(10, -8)
 scale = Vector2(1.4, 1.4)
 modulate = Color(1, 0.8, 0.45, 0)
 texture = ExtResource("21_glow")
 
-[node name="BedBody" type="StaticBody2D" parent="Bed"]
+[node name="BedBody" type="StaticBody2D" parent="YSortRoot/Bed"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Bed/BedBody"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="YSortRoot/Bed/BedBody"]
 position = Vector2(0, -8)
 shape = SubResource("RectShape_bed")
 
-[node name="BedLabel" type="Label" parent="Bed"]
+[node name="BedLabel" type="Label" parent="YSortRoot/Bed"]
 offset_left = -20.0
 offset_top = -42.0
 offset_right = 20.0
@@ -105,21 +108,21 @@ theme_override_font_sizes/font_size = 9
 text = "KASUR"
 horizontal_alignment = 1
 
-[node name="ShippingBin" type="Node2D" parent="."]
+[node name="ShippingBin" type="Node2D" parent="YSortRoot"]
 position = Vector2(-64, -48)
 script = ExtResource("8_bin")
 
-[node name="BinVisual" type="Sprite2D" parent="ShippingBin"]
+[node name="BinVisual" type="Sprite2D" parent="YSortRoot/ShippingBin"]
 position = Vector2(0, -6)
 texture = ExtResource("16_bin")
 
-[node name="BinBody" type="StaticBody2D" parent="ShippingBin"]
+[node name="BinBody" type="StaticBody2D" parent="YSortRoot/ShippingBin"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ShippingBin/BinBody"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="YSortRoot/ShippingBin/BinBody"]
 position = Vector2(0, -4)
 shape = SubResource("RectShape_bin")
 
-[node name="BinLabel" type="Label" parent="ShippingBin"]
+[node name="BinLabel" type="Label" parent="YSortRoot/ShippingBin"]
 offset_left = -20.0
 offset_top = -24.0
 offset_right = 20.0
@@ -128,25 +131,25 @@ theme_override_font_sizes/font_size = 9
 text = "JUAL"
 horizontal_alignment = 1
 
-[node name="Player" parent="." instance=ExtResource("2_player")]
+[node name="Player" parent="YSortRoot" instance=ExtResource("2_player")]
 
-[node name="NPCAria" parent="." instance=ExtResource("9_npc")]
+[node name="NPCAria" parent="YSortRoot" instance=ExtResource("9_npc")]
 position = Vector2(80, 48)
 
-[node name="ShopCounter" type="Node2D" parent="."]
+[node name="ShopCounter" type="Node2D" parent="YSortRoot"]
 position = Vector2(112, 48)
 
-[node name="ShopVisual" type="Sprite2D" parent="ShopCounter"]
+[node name="ShopVisual" type="Sprite2D" parent="YSortRoot/ShopCounter"]
 position = Vector2(0, -10)
 texture = ExtResource("17_shop")
 
-[node name="ShopBody" type="StaticBody2D" parent="ShopCounter"]
+[node name="ShopBody" type="StaticBody2D" parent="YSortRoot/ShopCounter"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ShopCounter/ShopBody"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="YSortRoot/ShopCounter/ShopBody"]
 position = Vector2(0, -6)
 shape = SubResource("RectShape_shop")
 
-[node name="ShopLabel" type="Label" parent="ShopCounter"]
+[node name="ShopLabel" type="Label" parent="YSortRoot/ShopCounter"]
 offset_left = -20.0
 offset_top = -30.0
 offset_right = 20.0
@@ -155,26 +158,26 @@ theme_override_font_sizes/font_size = 9
 text = "TOKO"
 horizontal_alignment = 1
 
-[node name="NoticeBoard" type="Node2D" parent="."]
+[node name="NoticeBoard" type="Node2D" parent="YSortRoot"]
 position = Vector2(144, 48)
 
-[node name="NoticeVisual" type="Sprite2D" parent="NoticeBoard"]
+[node name="NoticeVisual" type="Sprite2D" parent="YSortRoot/NoticeBoard"]
 position = Vector2(0, -10)
 texture = ExtResource("23_notice")
 
-[node name="NoticeBadge" type="Sprite2D" parent="NoticeBoard"]
+[node name="NoticeBadge" type="Sprite2D" parent="YSortRoot/NoticeBoard"]
 position = Vector2(0, -37)
 texture = ExtResource("24_item_icons")
 region_enabled = true
 region_rect = Rect2(112, 0, 16, 16)
 
-[node name="NoticeBody" type="StaticBody2D" parent="NoticeBoard"]
+[node name="NoticeBody" type="StaticBody2D" parent="YSortRoot/NoticeBoard"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="NoticeBoard/NoticeBody"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="YSortRoot/NoticeBoard/NoticeBody"]
 position = Vector2(0, -5)
 shape = SubResource("RectShape_notice")
 
-[node name="NoticeLabel" type="Label" parent="NoticeBoard"]
+[node name="NoticeLabel" type="Label" parent="YSortRoot/NoticeBoard"]
 offset_left = -22.0
 offset_top = -31.0
 offset_right = 22.0
@@ -224,20 +227,20 @@ theme_override_font_sizes/font_size = 9
 text = "MANCING"
 horizontal_alignment = 1
 
-[node name="CoopSpot" type="Node2D" parent="."]
+[node name="CoopSpot" type="Node2D" parent="YSortRoot"]
 position = Vector2(-112, -48)
 
-[node name="CoopVisual" type="Sprite2D" parent="CoopSpot"]
+[node name="CoopVisual" type="Sprite2D" parent="YSortRoot/CoopSpot"]
 position = Vector2(0, -12)
 texture = ExtResource("19_coop")
 
-[node name="CoopBody" type="StaticBody2D" parent="CoopSpot"]
+[node name="CoopBody" type="StaticBody2D" parent="YSortRoot/CoopSpot"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="CoopSpot/CoopBody"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="YSortRoot/CoopSpot/CoopBody"]
 position = Vector2(0, -8)
 shape = SubResource("RectShape_coop")
 
-[node name="CoopLabel" type="Label" parent="CoopSpot"]
+[node name="CoopLabel" type="Label" parent="YSortRoot/CoopSpot"]
 offset_left = -22.0
 offset_top = -34.0
 offset_right = 22.0
@@ -246,28 +249,28 @@ theme_override_font_sizes/font_size = 9
 text = "KANDANG"
 horizontal_alignment = 1
 
-[node name="FeedingTrough" type="Sprite2D" parent="CoopSpot"]
+[node name="FeedingTrough" type="Sprite2D" parent="YSortRoot/CoopSpot"]
 position = Vector2(22, -2)
 texture = ExtResource("22_animdecor")
 region_enabled = true
 region_rect = Rect2(80, 16, 16, 16)
 
-[node name="FestivalStand" type="Node2D" parent="."]
+[node name="FestivalStand" type="Node2D" parent="YSortRoot"]
 position = Vector2(16, 64)
 
-[node name="StandVisual" type="Sprite2D" parent="FestivalStand"]
+[node name="StandVisual" type="Sprite2D" parent="YSortRoot/FestivalStand"]
 position = Vector2(0, -6)
 texture = ExtResource("22_animdecor")
 region_enabled = true
 region_rect = Rect2(80, 32, 16, 16)
 
-[node name="StandBody" type="StaticBody2D" parent="FestivalStand"]
+[node name="StandBody" type="StaticBody2D" parent="YSortRoot/FestivalStand"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="FestivalStand/StandBody"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="YSortRoot/FestivalStand/StandBody"]
 position = Vector2(0, -4)
 shape = SubResource("RectShape_stand")
 
-[node name="StandLabel" type="Label" parent="FestivalStand"]
+[node name="StandLabel" type="Label" parent="YSortRoot/FestivalStand"]
 offset_left = -28.0
 offset_top = -26.0
 offset_right = 28.0
@@ -303,27 +306,27 @@ texture = ExtResource("22_animdecor")
 region_enabled = true
 region_rect = Rect2(48, 48, 16, 16)
 
-[node name="MineSpot" type="Node2D" parent="."]
+[node name="MineSpot" type="Node2D" parent="YSortRoot"]
 position = Vector2(112, -48)
 
-[node name="MineVisual" type="Sprite2D" parent="MineSpot"]
+[node name="MineVisual" type="Sprite2D" parent="YSortRoot/MineSpot"]
 position = Vector2(0, -10)
 texture = ExtResource("20_mine")
 
-[node name="MineLight" type="Sprite2D" parent="MineSpot"]
+[node name="MineLight" type="Sprite2D" parent="YSortRoot/MineSpot"]
 material = SubResource("CanvasItemMaterial_glow")
 position = Vector2(-6, -6)
 scale = Vector2(1.2, 1.2)
 modulate = Color(1, 0.82, 0.45, 0)
 texture = ExtResource("21_glow")
 
-[node name="MineBody" type="StaticBody2D" parent="MineSpot"]
+[node name="MineBody" type="StaticBody2D" parent="YSortRoot/MineSpot"]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="MineSpot/MineBody"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="YSortRoot/MineSpot/MineBody"]
 position = Vector2(0, -6)
 shape = SubResource("RectShape_mine")
 
-[node name="MineLabel" type="Label" parent="MineSpot"]
+[node name="MineLabel" type="Label" parent="YSortRoot/MineSpot"]
 offset_left = -22.0
 offset_top = -30.0
 offset_right = 22.0
@@ -350,4 +353,4 @@ shape = SubResource("RectShape_wall_v")
 position = Vector2(416, 0)
 shape = SubResource("RectShape_wall_v")
 
-[connection signal="joystick_moved" from="TouchControls" to="Player" method="set_joystick_input"]
+[connection signal="joystick_moved" from="TouchControls" to="YSortRoot/Player" method="set_joystick_input"]

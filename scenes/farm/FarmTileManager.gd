@@ -27,6 +27,55 @@ var _particle_tex: Texture2D = null
 var _anim_decor_tex: Texture2D = null
 var _glow_tex: Texture2D = null
 
+var _ysort_root: Node2D = null
+var _pathfinder: RefCounted = null
+static var _shared_lantern_mat: CanvasItemMaterial = null
+
+static func _get_shared_lantern_material() -> CanvasItemMaterial:
+	if _shared_lantern_mat == null:
+		_shared_lantern_mat = CanvasItemMaterial.new()
+		_shared_lantern_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return _shared_lantern_mat
+
+static func get_lv2_area_offsets(facing: Vector2) -> Array[Vector2i]:
+	if absf(facing.x) > absf(facing.y):
+		return [Vector2i(0, -1), Vector2i.ZERO, Vector2i(0, 1)]
+	return [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+
+func set_pathfinder(pf: RefCounted) -> void:
+	_pathfinder = pf
+	if _pathfinder != null and _pathfinder.has_method("rebuild"):
+		_pathfinder.rebuild(self)
+
+func _get_prop_parent() -> Node2D:
+	if is_instance_valid(_ysort_root):
+		return _ysort_root
+	var p: Node = get_parent()
+	if p != null:
+		var ys := p.get_node_or_null("YSortRoot") as Node2D
+		if ys != null:
+			_ysort_root = ys
+			return _ysort_root
+	return self
+
+func _get_player_node() -> Node2D:
+	var candidates: Array[Node] = []
+	if get_parent() != null:
+		candidates.append(get_parent())
+	if is_inside_tree() and get_tree() != null and get_tree().current_scene != null:
+		candidates.append(get_tree().current_scene)
+	for scene in candidates:
+		var p: Variant = scene.get("player")
+		if p is Node2D and is_instance_valid(p):
+			return p as Node2D
+		var p_node: Node2D = scene.get_node_or_null("YSortRoot/Player") as Node2D
+		if p_node != null:
+			return p_node
+		var p_direct: Node2D = scene.get_node_or_null("Player") as Node2D
+		if p_direct != null:
+			return p_direct
+	return null
+
 func _ready() -> void:
 	y_sort_enabled = true
 	_ensure_visual_layers()
@@ -119,11 +168,14 @@ func _sync_tile_visuals() -> void:
 		if crop_id != "" or forage_id != "" or is_tree or is_sprinkler or is_scarecrow:
 			active_cells[cell] = true
 			var sp: Sprite2D = _prop_sprites.get(cell, null) as Sprite2D
+			var prop_parent: Node2D = _get_prop_parent()
 			if sp == null or not is_instance_valid(sp):
 				sp = Sprite2D.new()
 				sp.centered = true
-				add_child(sp)
+				prop_parent.add_child(sp)
 				_prop_sprites[cell] = sp
+			elif sp.get_parent() != prop_parent:
+				sp.reparent(prop_parent)
 			sp.position = Vector2(cell.x * TILE_SIZE + TILE_SIZE * 0.5, cell.y * TILE_SIZE + TILE_SIZE * 0.5)
 			if is_tree and _tree_tex != null:
 				sp.texture = _tree_tex
@@ -171,6 +223,8 @@ func _sync_tile_visuals() -> void:
 				old_sp.queue_free()
 			_prop_sprites.erase(cell_key)
 	_sync_decoration_visuals()
+	if _pathfinder != null and _pathfinder.has_method("rebuild"):
+		_pathfinder.rebuild(self)
 
 func set_decorations_data(data: Dictionary) -> void:
 	decorations = {}
@@ -318,12 +372,11 @@ func _sync_decoration_visuals() -> void:
 			glow.scale = Vector2(0.85, 0.85)
 			glow.position = Vector2(0, -3)
 			glow.z_index = 2
-			var mat := CanvasItemMaterial.new()
-			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-			glow.material = mat
+			glow.material = _get_shared_lantern_material()
 			holder.add_child(glow)
 			_lantern_glows.append(glow)
-		add_child(holder)
+		var deco_parent: Node2D = self if deco_id == "deco_stone_path" else _get_prop_parent()
+		deco_parent.add_child(holder)
 		_deco_sprites[str(k)] = holder
 	var cur_min: int = TimeManager.minute_of_day if is_instance_valid(TimeManager) else 360
 	update_lantern_glow(cur_min)
@@ -366,7 +419,9 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	if item_id == "tool_hoe":
 		var offsets: Array[Vector2i] = [Vector2i.ZERO]
 		if InventoryManager.get_meta("hoe_lv2", false):
-			offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+			var pl: Node2D = _get_player_node()
+			var facing: Vector2 = pl.get("facing_dir") if (pl != null and "facing_dir" in pl) else Vector2.DOWN
+			offsets = get_lv2_area_offsets(facing)
 		var can_till: bool = false
 		for off in offsets:
 			var p: Vector2i = grid_pos + off
@@ -393,7 +448,9 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	elif item_id == "tool_watering_can":
 		var offsets: Array[Vector2i] = [Vector2i.ZERO]
 		if InventoryManager.get_meta("watering_lv2", false):
-			offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+			var pl_w: Node2D = _get_player_node()
+			var facing_w: Vector2 = pl_w.get("facing_dir") if (pl_w != null and "facing_dir" in pl_w) else Vector2.DOWN
+			offsets = get_lv2_area_offsets(facing_w)
 		var needs_water: bool = false
 		for off in offsets:
 			var pk: String = _key(grid_pos + off)
@@ -439,6 +496,9 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			tiles.erase(k)
 			AudioManager.play_sfx_named("till")
 			_spawn_vfx(grid_pos, Color(0.45, 0.28, 0.14))
+			_spawn_vfx(grid_pos, Color(0.32, 0.70, 0.28))
+			if is_inside_tree() and get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.has_method("trigger_camera_shake"):
+				get_tree().current_scene.trigger_camera_shake(2.5, 0.12)
 			EventBus.toast_requested.emit("+%d Kayu!" % wood_qty)
 		elif state.get("sprinkler", false):
 			if not InventoryManager.add_item("craft_sprinkler", 1):
@@ -552,6 +612,7 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 			InventoryManager.record_almanac(harvest_id, qty)
 		if not silent:
 			AudioManager.play_sfx_named("harvest")
+			AudioManager.play_haptic(16)
 		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
 		var crop_name: String = str(GameData.get_item(harvest_id).get("name", ""))
 		var regrow: int = int(crop_def.get("regrow_days", 0))
@@ -582,8 +643,7 @@ func harvest_all_ready() -> Dictionary:
 	var items_collected: int = 0
 	var bag_full: bool = false
 	var fx_origin: Vector2i = target_grid_pos
-	var scene: Node = get_tree().current_scene if is_inside_tree() and get_tree() != null else null
-	var player: Node2D = scene.get_node_or_null("Player") as Node2D if scene != null else null
+	var player: Node2D = _get_player_node()
 	if player != null:
 		var local_pos: Vector2 = to_local(player.global_position)
 		fx_origin = Vector2i(floori(local_pos.x / float(TILE_SIZE)), floori(local_pos.y / float(TILE_SIZE)))

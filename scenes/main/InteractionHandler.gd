@@ -36,7 +36,8 @@ static func get_context_action_label(main: Node2D) -> String:
 		if active_id == "tool_hoe":
 			var hoe_offsets: Array[Vector2i] = [Vector2i.ZERO]
 			if InventoryManager.get_meta("hoe_lv2", false):
-				hoe_offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+				var f_hoe: Vector2 = main.player.facing_dir if "facing_dir" in main.player else Vector2.DOWN
+				hoe_offsets = ft.get_lv2_area_offsets(f_hoe) if ft.has_method("get_lv2_area_offsets") else [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
 			for off in hoe_offsets:
 				var ok_k: String = "%d,%d" % [gpos.x + off.x, gpos.y + off.y]
 				if ft.tiles.get(ok_k, {}).is_empty():
@@ -44,7 +45,8 @@ static func get_context_action_label(main: Node2D) -> String:
 		if active_id == "tool_watering_can":
 			var w_offsets: Array[Vector2i] = [Vector2i.ZERO]
 			if InventoryManager.get_meta("watering_lv2", false):
-				w_offsets = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+				var f_wat: Vector2 = main.player.facing_dir if "facing_dir" in main.player else Vector2.DOWN
+				w_offsets = ft.get_lv2_area_offsets(f_wat) if ft.has_method("get_lv2_area_offsets") else [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
 			for off in w_offsets:
 				var wk: String = "%d,%d" % [gpos.x + off.x, gpos.y + off.y]
 				var wst: Dictionary = ft.tiles.get(wk, {})

@@ -32,10 +32,11 @@ func test_ysort_tilemaps_and_animated_sprites() -> void:
 	add_child(main)
 	await get_tree().process_frame
 
-	assert_true(main.y_sort_enabled, "Main must have y_sort_enabled = true")
+	var ysort := main.get_node_or_null("YSortRoot") as Node2D
+	assert_not_null(ysort, "YSortRoot must exist")
+	assert_true(ysort.y_sort_enabled, "YSortRoot must have y_sort_enabled = true")
 	var ft := main.get_node_or_null("FarmTileManager") as Node2D
 	assert_not_null(ft, "FarmTileManager must exist")
-	assert_true(ft.y_sort_enabled, "FarmTileManager must have y_sort_enabled = true")
 
 	var ground := main.get_node_or_null("GroundLayer") as TileMapLayer
 	var path := main.get_node_or_null("PathLayer") as TileMapLayer
@@ -47,14 +48,14 @@ func test_ysort_tilemaps_and_animated_sprites() -> void:
 	assert_not_null(path.tile_set, "PathLayer must have valid TileSet")
 	assert_not_null(soil.tile_set, "SoilLayer must have valid TileSet")
 
-	var player := main.get_node_or_null("Player")
+	var player := main.find_child("Player", true, false)
 	var p_anim := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	assert_not_null(p_anim, "Player must use AnimatedSprite2D")
 	assert_not_null(p_anim.sprite_frames, "Player AnimatedSprite2D must have SpriteFrames")
 	assert_true(p_anim.sprite_frames.has_animation("walk_down"), "Player must have walk_down animation")
 	assert_true(p_anim.sprite_frames.has_animation("tool_down"), "Player must have tool_down animation")
 
-	var aria := main.get_node_or_null("NPCAria")
+	var aria := main.find_child("NPCAria", true, false)
 	var a_anim := aria.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	assert_not_null(a_anim, "NPCAria must use AnimatedSprite2D")
 	assert_not_null(a_anim.sprite_frames, "NPCAria must have SpriteFrames")
@@ -67,7 +68,7 @@ func test_day_night_weather_and_cozy_theme() -> void:
 	await get_tree().process_frame
 
 	assert_not_null(main.get_node_or_null("DayNightModulate") as CanvasModulate, "DayNightModulate CanvasModulate must exist")
-	var wp := main.get_node("Player").get_node_or_null("WeatherParticles") as CPUParticles2D
+	var wp := main.player.get_node_or_null("WeatherParticles") as CPUParticles2D
 	assert_not_null(wp, "WeatherParticles must exist on Player")
 	wp.apply_weather("rain")
 	assert_not_null(wp.texture, "Rain WeatherParticles must have non-null texture")

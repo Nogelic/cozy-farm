@@ -145,7 +145,7 @@ func test_notice_board_collider_exclusion_modal_and_orders() -> void:
 	await get_tree().process_frame
 
 	# 1. Collider & farm tile exclusion
-	var nb: Node2D = main.get_node_or_null("NoticeBoard") as Node2D
+	var nb: Node2D = main.find_child("NoticeBoard", true, false) as Node2D
 	assert_not_null(nb, "Main.tscn must have NoticeBoard")
 	var nb_body: StaticBody2D = nb.get_node_or_null("NoticeBody") as StaticBody2D
 	assert_not_null(nb_body, "NoticeBoard must have StaticBody2D collider at NoticeBoard/NoticeBody")
@@ -250,7 +250,7 @@ func test_weekly_quest_strict_idempotency_across_board_and_npc() -> void:
 	assert_false(FriendshipManager.try_complete_weekly_quest("npc_bima", true), "NoticeBoard must NOT double-claim Bima weekly quest")
 
 	# Badge '!' visibility check: pending when daily orders still open -> hidden only when all daily orders AND weekly quests are done
-	var badge := main.get_node("NoticeBoard/NoticeBadge") as Sprite2D
+	var badge := main.notice_board.get_node("NoticeBadge") as Sprite2D
 	assert_true(badge.visible, "NoticeBadge must stay visible while daily orders are uncompleted")
 	for o in InventoryManager.daily_orders:
 		o["completed"] = true
