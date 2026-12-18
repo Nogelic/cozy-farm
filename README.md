@@ -8,11 +8,11 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | --- | --- |
 | Engine | Godot 4.3 (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT (`86/86` tests passing across 14 suites, `1,504` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks) |
+| Automated Tests | GUT (`95/95` tests passing across 16 suites, `1,580` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 21` / `targetSdk 34` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.2.1` (`versionCode 10`) |
+| Version | `1.3.0` (`versionCode 11`) |
 
 ---
 
@@ -112,6 +112,25 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 
 ---
 
+## Features (`v1.3.0` — "Anti-Stiffness & Living World")
+
+### World Depth & Fluid Controls
+- Shared `YSortRoot` for actors, landmarks, and props, with smooth `move_toward` acceleration/deceleration.
+- 3-frame directional tool swing plus a directional 1×3 Lv2 sweep, and `AStarGrid2D` (`FarmPathfinder`) tap-to-walk & NPC steering.
+
+### Tactile Juice & Audio
+- White hit-flash with rock/crop bursts, damped micro camera shake, SFX pitch variation, and toggleable persistent Android haptics (`SavePanel`).
+
+### Living World & Visuals
+- Themed pixel-art `FishingMinigame` with tier speeds, star quality (`★`/`★★`), and localized catch toasts.
+- Dedicated 3-frame `spirit_fox`, animated squash-and-stretch `slime`, and animal mood bubbles (`hungry`/`pet`/`produce`).
+- Distinct Aria/Bima seasonal/weather/heart dialogue plus mid-interval & rainy-day schedules; 4-season terrain palettes and smooth scene fade transitions.
+
+### Visual Almanac & Mobile Polish
+- 3-column icon `CatalogPanel` with category filters & silhouettes, plus `TitleScreen` `20:9` framing and back-stack polish.
+
+---
+
 ## Directory Structure
 
 ```text
@@ -120,7 +139,7 @@ cozy-farm-android/
 ├── scenes/         # Farm, player, animals, NPCs, objects, mine, minigames, and UI scenes
 ├── data/           # JSON definitions (crops.json, items.json, npcs.json, recipes.json)
 ├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized Ogg Vorbis/WAV audio
-└── tests/          # 14 GUT test suites (86 tests)
+└── tests/          # 16 GUT test suites (95 tests)
 ```
 
 ---
