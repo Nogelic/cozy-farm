@@ -120,7 +120,7 @@ func test_bag_shop_cooking_and_shipping_panels_prepend_nearest_icons() -> void:
 	cook.open_kitchen()
 	var cook_icons: Array[TextureRect] = []
 	_collect_texture_rects(cook, cook_icons)
-	assert_eq(cook_icons.size(), 10, "CookingPanel must render 16x16 TextureRect icons for all 10 dishes")
+	assert_eq(cook_icons.size(), 18, "CookingPanel must render 16x16 TextureRect icons for all 18 cooking dishes")
 	for tr in cook_icons:
 		assert_eq(tr.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 		assert_not_null(tr.texture)

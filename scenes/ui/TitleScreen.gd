@@ -32,6 +32,7 @@ var _exit_modal: PanelContainer
 var _import_modal: PanelContainer
 var _import_code_input: LineEdit
 var _import_preview_lbl: Label
+var _import_warning_lbl: Label
 var _import_confirm_btn: Button
 var _pending_import_slot: int = 1
 var _parchment_sb: StyleBoxTexture
@@ -601,6 +602,14 @@ func _build_import_modal() -> void:
 	_import_preview_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78))
 	vb.add_child(_import_preview_lbl)
 
+	_import_warning_lbl = Label.new()
+	_import_warning_lbl.name = "ImportOverwriteWarning"
+	_import_warning_lbl.visible = false
+	_import_warning_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_import_warning_lbl.add_theme_font_size_override("font_size", 10)
+	_import_warning_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	vb.add_child(_import_warning_lbl)
+
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -646,19 +655,36 @@ func _open_import_modal(slot: int) -> void:
 	_close_all_modals()
 	_import_code_input.text = ""
 	_import_preview_lbl.text = "Impor ke Slot %d: tempel kode COZYFARM1 lalu tekan Periksa." % slot
+	_import_warning_lbl.visible = false
+	_import_warning_lbl.text = ""
+	_import_confirm_btn.text = "Konfirmasi Impor"
 	_import_confirm_btn.disabled = true
 	_import_modal.visible = true
 	var sa = load("res://scenes/ui/SafeAreaHelper.gd")
-	sa.center_panel_in_viewport(_import_modal, Vector2(360, 195), sa.get_viewport_safe_margins(get_viewport()))
+	sa.center_panel_in_viewport(_import_modal, Vector2(360, 225), sa.get_viewport_safe_margins(get_viewport()))
 
 func _preview_import_input() -> void:
 	var res: Dictionary = SaveManager.preview_import_code(_import_code_input.text)
 	if not bool(res.get("ok", false)):
 		_import_confirm_btn.disabled = true
+		_import_confirm_btn.text = "Konfirmasi Impor"
+		_import_warning_lbl.visible = false
 		_import_preview_lbl.text = str(res.get("error", "Kode tidak valid."))
 		return
 	var s: Dictionary = res["summary"]
 	_import_confirm_btn.disabled = false
+	var existing: Dictionary = SaveManager.get_slot_summary(_pending_import_slot)
+	if bool(existing.get("exists", false)):
+		_import_warning_lbl.text = "⚠️ Slot %d berisi kebun '%s' — save lama akan ditimpa!" % [
+			_pending_import_slot,
+			str(existing.get("farm_name", SaveManager.DEFAULT_FARM_NAME))
+		]
+		_import_warning_lbl.visible = true
+		_import_confirm_btn.text = "Timpa & Impor"
+	else:
+		_import_warning_lbl.visible = false
+		_import_warning_lbl.text = ""
+		_import_confirm_btn.text = "Konfirmasi Impor"
 	_import_preview_lbl.text = "Slot %d ← %s\n%s Hari %d (Th %d) • %dg • Rumah Lv.%d" % [
 		_pending_import_slot,
 		str(s.get("farm_name", SaveManager.DEFAULT_FARM_NAME)),

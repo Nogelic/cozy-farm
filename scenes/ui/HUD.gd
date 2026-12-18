@@ -164,7 +164,7 @@ func _setup_hud_extras() -> void:
 	top_bar.add_child(_bag_btn)
 
 	_craft_btn = Button.new()
-	_craft_btn.text = "Masak"
+	_craft_btn.text = "Craft"
 	_craft_btn.custom_minimum_size = Vector2(42, 24)
 	_craft_btn.pressed.connect(_toggle_craft)
 	top_bar.add_child(_craft_btn)

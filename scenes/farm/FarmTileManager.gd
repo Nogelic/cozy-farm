@@ -129,27 +129,41 @@ func _sync_tile_visuals() -> void:
 				sp.texture = _tree_tex
 				sp.region_enabled = false
 				sp.offset = Vector2(0, -10)
-			elif crop_id != "" and _crops_tex != null:
-				sp.texture = _crops_tex
-				sp.region_enabled = true
-				sp.region_rect = FarmTileRenderer.get_crop_region(crop_id, state)
-				sp.offset = Vector2(0, -2)
-			elif is_sprinkler and _crops_tex != null:
-				sp.texture = _crops_tex
-				sp.region_enabled = true
-				sp.region_rect = Rect2(0, 96, 16, 16)
-				sp.offset = Vector2.ZERO
-			elif is_scarecrow and _crops_tex != null:
-				sp.texture = _crops_tex
-				sp.region_enabled = true
-				sp.region_rect = Rect2(16, 96, 16, 16)
-				sp.offset = Vector2(0, -2)
-			elif forage_id != "" and _crops_tex != null:
-				sp.texture = _crops_tex
-				sp.region_enabled = true
-				var fx_x: int = 0 if forage_id == "forage_berry" else (16 if forage_id == "forage_mushroom" else 32)
-				sp.region_rect = Rect2(fx_x, 112, 16, 16)
-				sp.offset = Vector2(0, -2)
+				if sp.get_node_or_null("TreeCollider") == null:
+					var tree_body := StaticBody2D.new()
+					tree_body.name = "TreeCollider"
+					tree_body.position = Vector2(0, 2)
+					var tree_cs := CollisionShape2D.new()
+					var tree_rect := RectangleShape2D.new()
+					tree_rect.size = Vector2(12, 10)
+					tree_cs.shape = tree_rect
+					tree_body.add_child(tree_cs)
+					sp.add_child(tree_body)
+			else:
+				var old_tc: Node = sp.get_node_or_null("TreeCollider")
+				if old_tc != null:
+					old_tc.queue_free()
+				if crop_id != "" and _crops_tex != null:
+					sp.texture = _crops_tex
+					sp.region_enabled = true
+					sp.region_rect = FarmTileRenderer.get_crop_region(crop_id, state)
+					sp.offset = Vector2(0, -2)
+				elif is_sprinkler and _crops_tex != null:
+					sp.texture = _crops_tex
+					sp.region_enabled = true
+					sp.region_rect = Rect2(0, 96, 16, 16)
+					sp.offset = Vector2.ZERO
+				elif is_scarecrow and _crops_tex != null:
+					sp.texture = _crops_tex
+					sp.region_enabled = true
+					sp.region_rect = Rect2(16, 96, 16, 16)
+					sp.offset = Vector2(0, -2)
+				elif forage_id != "" and _crops_tex != null:
+					sp.texture = _crops_tex
+					sp.region_enabled = true
+					var fx_x: int = 0 if forage_id == "forage_berry" else (16 if forage_id == "forage_mushroom" else 32)
+					sp.region_rect = Rect2(fx_x, 112, 16, 16)
+					sp.offset = Vector2(0, -2)
 	for cell_key in _prop_sprites.keys():
 		if not active_cells.has(cell_key):
 			var old_sp: Sprite2D = _prop_sprites[cell_key] as Sprite2D
@@ -167,6 +181,24 @@ func set_decorations_data(data: Dictionary) -> void:
 	_deco_dirty = true
 	mark_dirty()
 
+func _is_blocked_landmark_or_zone(grid_pos: Vector2i) -> bool:
+	if grid_pos == Vector2i.ZERO:
+		return true
+	# Pond basin (-10..-6, 2..5)
+	if grid_pos.x >= -10 and grid_pos.x <= -6 and grid_pos.y >= 2 and grid_pos.y <= 5:
+		return true
+	# Coop / pasture zone (-10..-4, -5..-2)
+	if grid_pos.x >= -10 and grid_pos.x <= -4 and grid_pos.y >= -5 and grid_pos.y <= -2:
+		return true
+	# Landmarks & NPCs: Bed(4,-3), ShippingBin(-4,-3), ShopCounter(7,3), NoticeBoard(9,3), PondSpot(-7,3),
+	# CoopSpot(-7,-3), FeedingTrough(-6,-3), MineSpot(7,-3), FestivalStand(1,4), NPCAria(5,3), NPCBima(18,6)
+	const BLOCKED_LANDMARKS: Array[Vector2i] = [
+		Vector2i(4, -3), Vector2i(-4, -3), Vector2i(7, 3), Vector2i(9, 3), Vector2i(-7, 3),
+		Vector2i(-7, -3), Vector2i(-6, -3), Vector2i(7, -3), Vector2i(1, 4),
+		Vector2i(5, 3), Vector2i(18, 6)
+	]
+	return grid_pos in BLOCKED_LANDMARKS
+
 func is_valid_decoration_tile(grid_pos: Vector2i) -> bool:
 	var k: String = _key(grid_pos)
 	if decorations.has(k):
@@ -175,14 +207,7 @@ func is_valid_decoration_tile(grid_pos: Vector2i) -> bool:
 	if not st.is_empty():
 		if st.get("tilled", false) or str(st.get("crop_id", "")) != "" or st.get("tree", false) or st.get("sprinkler", false) or st.get("scarecrow", false) or str(st.get("forage_id", "")) != "":
 			return false
-	# Block player spawn, doors, pond, pasture/coop, shop, mine, festival stand, NPC spawns
-	if grid_pos == Vector2i(0, 0) or grid_pos == Vector2i(4, -3) or grid_pos == Vector2i(-4, -3):
-		return false
-	if grid_pos == Vector2i(7, 3) or grid_pos == Vector2i(9, 3) or grid_pos == Vector2i(-7, 3) or grid_pos == Vector2i(7, -3) or grid_pos == Vector2i(1, 4):
-		return false
-	if grid_pos == Vector2i(5, 3) or grid_pos == Vector2i(18, 6):
-		return false
-	if grid_pos.x >= -10 and grid_pos.x <= -4 and grid_pos.y >= -5 and grid_pos.y <= -2:
+	if _is_blocked_landmark_or_zone(grid_pos):
 		return false
 	return true
 
@@ -349,7 +374,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				can_till = true
 				break
 		if not can_till:
-			if state.get("ready", false):
+			if state.get("ready", false) and not state.get("withered", false):
 				_harvest_tile(state, grid_pos)
 			return
 		var hoe_cost: int = 1 if InventoryManager.get_meta("hoe_lv3", false) else 2
@@ -399,7 +424,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			AudioManager.play_sfx_named("water")
 			if watered_planted:
 				EventBus.tutorial_action.emit("watered")
-		elif state.get("ready", false):
+		elif state.get("ready", false) and not state.get("withered", false):
 			_harvest_tile(state, grid_pos)
 	elif item_id == "tool_axe":
 		if state.get("tree", false):
@@ -442,7 +467,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			_spawn_vfx(grid_pos, Color(0.55, 0.50, 0.42))
 			if randf() < 0.20 and InventoryManager.add_item("item_hay", 1):
 				EventBus.toast_requested.emit("Dapat +1 Jerami!")
-		elif state.get("ready", false):
+		elif state.get("ready", false) and not state.get("withered", false):
 			_harvest_tile(state, grid_pos)
 		elif state.is_empty():
 			AudioManager.play_sfx_named("till")
@@ -471,7 +496,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 						EventBus.tutorial_action.emit("planted")
 				else:
 					EventBus.toast_requested.emit("Benih tidak cocok musim ini!")
-		elif state.get("ready", false):
+		elif state.get("ready", false) and not state.get("withered", false):
 			_harvest_tile(state, grid_pos)
 		elif state.get("crop_id", "") != "":
 			var info: String = get_tile_status_text(grid_pos)
@@ -493,7 +518,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: String, vfx_color: Color) -> void:
 	if not is_valid_farm_spawn_tile(grid_pos):
 		return
-	if state.get(prop, false) or state.get("tree", false):
+	if state.get(prop, false) or state.get("tree", false) or state.get("sprinkler", false) or state.get("scarecrow", false) or str(state.get("crop_id", "")) != "" or str(state.get("forage_id", "")) != "":
 		return
 	if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
 		if state.is_empty():
@@ -504,6 +529,8 @@ func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: 
 		_spawn_vfx(grid_pos, vfx_color)
 
 func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent: bool = false, fx: bool = true) -> int:
+	if state.get("withered", false):
+		return 0
 	var crop_def := GameData.get_crop(str(state.get("crop_id", "")))
 	if crop_def.is_empty():
 		return 0
@@ -657,12 +684,9 @@ func _has_scarecrow_near(grid_pos: Vector2i) -> bool:
 	return false
 
 func is_valid_farm_spawn_tile(grid_pos: Vector2i) -> bool:
-	if grid_pos == Vector2i.ZERO:
+	if _is_blocked_landmark_or_zone(grid_pos):
 		return false
 	if decorations.has(_key(grid_pos)):
-		return false
-	# Pond basin (-10..-6, 2..5)
-	if grid_pos.x >= -10 and grid_pos.x <= -6 and grid_pos.y >= 2 and grid_pos.y <= 5:
 		return false
 	# Paths from WorldTilemapBuilder
 	if grid_pos.y == -2 and grid_pos.x >= -7 and grid_pos.x <= 8:
@@ -676,15 +700,6 @@ func is_valid_farm_spawn_tile(grid_pos: Vector2i) -> bool:
 	if grid_pos.y == -5 and grid_pos.x >= -9 and grid_pos.x <= 9:
 		if grid_pos.x == -9 or grid_pos.x == 9 or (absi(grid_pos.x - 4) > 1 and absi(grid_pos.x + 4) > 1):
 			return false
-	# Landmarks & NPCs: Bed(4,-3), ShippingBin(-4,-3), ShopCounter(7,3), NoticeBoard(9,3), PondSpot(-7,3),
-	# CoopSpot(-7,-3), FeedingTrough(-6,-3), MineSpot(7,-3), FestivalStand(1,4), NPCAria(5,3), NPCBima(18,6)
-	const BLOCKED_LANDMARKS: Array[Vector2i] = [
-		Vector2i(4, -3), Vector2i(-4, -3), Vector2i(7, 3), Vector2i(9, 3), Vector2i(-7, 3),
-		Vector2i(-7, -3), Vector2i(-6, -3), Vector2i(7, -3), Vector2i(1, 4),
-		Vector2i(5, 3), Vector2i(18, 6)
-	]
-	if grid_pos in BLOCKED_LANDMARKS:
-		return false
 	return true
 
 func _spawn_trees(target_count: int) -> void:
@@ -788,6 +803,7 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 			var crop_def := GameData.get_crop(crop_id)
 			if not (season in crop_def.get("seasons", [])):
 				state["withered"] = true
+				state["ready"] = false
 			elif state.get("watered", false):
 				var growth_step: int = 2 if (crop_id == "crop_glowshroom" and is_raining) else 1
 				state["days_grown"] += growth_step
