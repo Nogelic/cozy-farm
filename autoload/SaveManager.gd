@@ -119,7 +119,10 @@ func _atomic_write_json(target_path: String, payload: Dictionary, tmp_path: Stri
 		return false
 
 	if backup_path != "" and FileAccess.file_exists(target_path):
-		DirAccess.copy_absolute(target_path, backup_path)
+		var bak_err: Error = DirAccess.copy_absolute(target_path, backup_path)
+		if bak_err != OK:
+			push_error("SaveManager: Failed to create backup (%s -> %s): %d" % [target_path, backup_path, bak_err])
+			return false
 
 	var err: Error = DirAccess.rename_absolute(effective_tmp, target_path)
 	if err != OK:
@@ -357,6 +360,21 @@ func _read_parsed_save(path: String) -> Dictionary:
 		return {}
 	return parsed
 
+func sanitize_farm_name(raw_name: Variant) -> String:
+	var s: String = str(raw_name).replace("[", "").replace("]", "")
+	var cleaned: String = ""
+	for i in range(s.length()):
+		var code: int = s.unicode_at(i)
+		if code >= 32 and code != 127:
+			cleaned += s[i]
+	cleaned = cleaned.strip_edges()
+	if cleaned.length() > 24:
+		cleaned = cleaned.substr(0, 24).strip_edges()
+	return cleaned if cleaned != "" else DEFAULT_FARM_NAME
+
+func _is_allowed_upgrade_key(key: String) -> bool:
+	return (key in RESETTABLE_UPGRADE_KEYS) or key.begins_with("fest_")
+
 func _reset_player_meta_for_load() -> void:
 	for k in RESETTABLE_UPGRADE_KEYS:
 		if InventoryManager.has_meta(k):
@@ -391,8 +409,8 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	var meta_raw: Variant = parsed.get("meta", {})
 	var meta: Dictionary = meta_raw if typeof(meta_raw) == TYPE_DICTIONARY else {}
 	_last_saved_unix_by_slot[target_slot] = maxi(0, int(meta.get("last_saved_unix", 0)))
-	var fname: String = str(meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME))).strip_edges()
-	active_farm_name = fname if fname != "" else DEFAULT_FARM_NAME
+	var fname: String = sanitize_farm_name(meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME)))
+	active_farm_name = fname
 
 	var clock_raw: Variant = parsed.get("clock", {})
 	var clock: Dictionary = clock_raw if typeof(clock_raw) == TYPE_DICTIONARY else {}
@@ -432,7 +450,7 @@ func load_game(slot_index: int = -1) -> Dictionary:
 				var ub_dict: Dictionary = ub
 				if not ub_dict.is_empty():
 					InventoryManager.set_meta("active_buff", ub_dict.duplicate(true))
-		else:
+		elif _is_allowed_upgrade_key(ks):
 			InventoryManager.set_meta(ks, upg[k])
 	var buff_raw: Variant = p.get("active_buff", {})
 	if typeof(buff_raw) == TYPE_DICTIONARY:
@@ -833,12 +851,17 @@ func preview_import_code(code: String) -> Dictionary:
 	if typeof(parsed_var) != TYPE_DICTIONARY:
 		return { "ok": false, "error": "Data JSON di dalam kode backup tidak valid." }
 	var parsed: Dictionary = parsed_var as Dictionary
-	if not parsed.has("clock") or not parsed.has("player") or not parsed.has("farm_tiles"):
-		return { "ok": false, "error": "Skema save tidak lengkap (clock/player/farm_tiles hilang)." }
-	var clock: Dictionary = parsed.get("clock", {})
-	var player: Dictionary = parsed.get("player", {})
+	if typeof(parsed.get("clock", null)) != TYPE_DICTIONARY or typeof(parsed.get("player", null)) != TYPE_DICTIONARY or typeof(parsed.get("farm_tiles", null)) != TYPE_DICTIONARY:
+		return { "ok": false, "error": "Skema save tidak valid (clock/player/farm_tiles harus berupa objek)." }
+	if parsed.has("meta") and typeof(parsed["meta"]) != TYPE_DICTIONARY:
+		return { "ok": false, "error": "Skema save tidak valid (meta harus berupa objek)." }
+	var clock: Dictionary = parsed["clock"] as Dictionary
+	var player: Dictionary = parsed["player"] as Dictionary
+	var meta_raw: Variant = parsed.get("meta", {})
+	var meta: Dictionary = meta_raw as Dictionary if typeof(meta_raw) == TYPE_DICTIONARY else {}
+	var raw_farm_name: Variant = meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME))
 	var summary := {
-		"farm_name": str(parsed.get("farm_name", DEFAULT_FARM_NAME)),
+		"farm_name": sanitize_farm_name(raw_farm_name),
 		"season": str(clock.get("season", "spring")),
 		"day": maxi(1, int(clock.get("day", 1))),
 		"year": maxi(1, int(clock.get("year", 1))),
@@ -853,6 +876,29 @@ func import_slot_code(slot: int, code: String) -> Dictionary:
 		return preview
 	var target_slot: int = clampi(slot, 1, MAX_SLOTS)
 	var parsed: Dictionary = (preview["data"] as Dictionary).duplicate(true)
+	if typeof(parsed.get("clock", null)) != TYPE_DICTIONARY or typeof(parsed.get("player", null)) != TYPE_DICTIONARY or typeof(parsed.get("farm_tiles", null)) != TYPE_DICTIONARY:
+		return { "ok": false, "error": "Skema save tidak valid." }
+	if parsed.has("meta") and typeof(parsed["meta"]) != TYPE_DICTIONARY:
+		return { "ok": false, "error": "Skema meta save tidak valid." }
+	var meta: Dictionary = parsed["meta"] as Dictionary if parsed.has("meta") else {}
+	var safe_farm_name: String = sanitize_farm_name(meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME)))
+	meta["farm_name"] = safe_farm_name
+	meta["slot"] = target_slot
+	parsed["meta"] = meta
+	var player: Dictionary = parsed["player"] as Dictionary
+	player["gold"] = maxi(0, int(player.get("gold", 0)))
+	player["house_level"] = clampi(int(player.get("house_level", 1)), 1, 3)
+	if player.has("upgrades"):
+		if typeof(player["upgrades"]) == TYPE_DICTIONARY:
+			var raw_upg: Dictionary = player["upgrades"] as Dictionary
+			var filtered_upg: Dictionary = {}
+			for uk in raw_upg.keys():
+				var uks: String = str(uk)
+				if _is_allowed_upgrade_key(uks) or uks == "active_buff":
+					filtered_upg[uks] = raw_upg[uk]
+			player["upgrades"] = filtered_upg
+		else:
+			player["upgrades"] = {}
 	if not _atomic_write_json(get_save_path(target_slot), parsed, get_tmp_path(target_slot), get_bak_path(target_slot)):
 		return { "ok": false, "error": "Gagal menulis file save ke slot %d." % target_slot }
 	_update_meta_for_slot(target_slot, parsed, true)

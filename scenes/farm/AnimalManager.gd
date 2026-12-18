@@ -141,6 +141,12 @@ func find_tapped_animal_index(world_pos: Vector2, max_dist: float = 16.0) -> int
 				best_idx = int(e.get("animal_index"))
 	return best_idx
 
+func get_animal_world_pos(idx: int) -> Vector2:
+	for e in _entities:
+		if is_instance_valid(e) and int(e.get("animal_index")) == idx:
+			return e.global_position
+	return Vector2.ZERO
+
 func _on_day_started(_year: int, _season: String, _day: int, weather: String) -> void:
 	var fox_mana_bonus: int = 0
 	var slime_stamina_bonus: int = 0

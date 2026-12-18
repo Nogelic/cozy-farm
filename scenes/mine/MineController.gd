@@ -99,6 +99,25 @@ func _build_floor(floor_num: int) -> void:
 			tile.position = Vector2(float(x * TILE_SIZE + 8), float(y * TILE_SIZE + 8))
 			_floor_layer.add_child(tile)
 
+	# Perimeter StaticBody2D walls around 12x10 arena
+	var arena_w_px: float = float(ARENA_W * TILE_SIZE)
+	var arena_h_px: float = float(ARENA_H * TILE_SIZE)
+	var wall_specs: Array[Array] = [
+		[Vector2(arena_w_px * 0.5, float(TILE_SIZE) * 0.5), Vector2(arena_w_px, float(TILE_SIZE))],
+		[Vector2(arena_w_px * 0.5, arena_h_px - float(TILE_SIZE) * 0.5), Vector2(arena_w_px, float(TILE_SIZE))],
+		[Vector2(float(TILE_SIZE) * 0.5, arena_h_px * 0.5), Vector2(float(TILE_SIZE), arena_h_px)],
+		[Vector2(arena_w_px - float(TILE_SIZE) * 0.5, arena_h_px * 0.5), Vector2(float(TILE_SIZE), arena_h_px)]
+	]
+	for spec in wall_specs:
+		var wall_body := StaticBody2D.new()
+		wall_body.position = spec[0]
+		var wall_cs := CollisionShape2D.new()
+		var wall_rect := RectangleShape2D.new()
+		wall_rect.size = spec[1]
+		wall_cs.shape = wall_rect
+		wall_body.add_child(wall_cs)
+		_floor_layer.add_child(wall_body)
+
 	# Wall torches using Sprite2D + CanvasItemMaterial BLEND_MODE_ADD (ZERO PointLight2D)
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -120,12 +139,14 @@ func _build_floor(floor_num: int) -> void:
 	_exit_sprite.position = Vector2(float(exit_ladder_pos.x * TILE_SIZE + 8), float(exit_ladder_pos.y * TILE_SIZE + 8))
 	_props_layer.add_child(_exit_sprite)
 
-	# Spawn rock/ore nodes
+	# Spawn rock/ore nodes (keep exit ladder, player spawn (1,2), and adjacent escape tiles clear)
+	var spawn_tile := Vector2i(exit_ladder_pos.x, exit_ladder_pos.y + 1)
 	var rock_count: int = randi_range(12, 18)
 	for _i in range(rock_count):
 		var gx: int = randi_range(1, ARENA_W - 2)
 		var gy: int = randi_range(2, ARENA_H - 2)
-		if Vector2i(gx, gy) == exit_ladder_pos or Vector2i(gx, gy) == Vector2i(exit_ladder_pos.x, exit_ladder_pos.y + 1):
+		var gpos := Vector2i(gx, gy)
+		if gpos == exit_ladder_pos or gpos == spawn_tile or gpos == Vector2i(spawn_tile.x + 1, spawn_tile.y) or gpos == Vector2i(spawn_tile.x, spawn_tile.y + 1):
 			continue
 		var k := "%d,%d" % [gx, gy]
 		if nodes.has(k):
@@ -137,6 +158,13 @@ func _build_floor(floor_num: int) -> void:
 		spr.region_enabled = true
 		spr.region_rect = _get_node_rect(str(node_data.get("type", "rock")))
 		spr.position = Vector2(float(gx * TILE_SIZE + 8), float(gy * TILE_SIZE + 8))
+		var rock_body := StaticBody2D.new()
+		var rock_cs := CollisionShape2D.new()
+		var rock_rect := RectangleShape2D.new()
+		rock_rect.size = Vector2(14, 14)
+		rock_cs.shape = rock_rect
+		rock_body.add_child(rock_cs)
+		spr.add_child(rock_body)
 		_props_layer.add_child(spr)
 		_node_sprites[k] = spr
 

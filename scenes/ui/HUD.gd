@@ -3,9 +3,9 @@ extends CanvasLayer
 const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
 
 @onready var top_bar: Control = $TopBar
-@onready var date_label: Label = $TopBar/DateLabel
-@onready var time_label: Label = $TopBar/TimeLabel
-@onready var gold_label: Label = $TopBar/GoldLabel
+@onready var date_label: Label = $TopBar/TopBarHBox/DateLabel
+@onready var time_label: Label = $TopBar/TopBarHBox/TimeLabel
+@onready var gold_label: Label = $TopBar/TopBarHBox/GoldLabel
 
 var _mute_btn: Button
 var _bag_btn: Button
@@ -112,11 +112,15 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_apply_safe_area)
 
 func _apply_style() -> void:
-	if top_bar is HBoxContainer:
+	var top_hbox := top_bar.get_node_or_null("TopBarHBox") as HBoxContainer
+	if top_hbox:
+		top_hbox.add_theme_constant_override("separation", 4)
+	elif top_bar is HBoxContainer:
 		top_bar.add_theme_constant_override("separation", 3)
 	for lbl in [date_label, time_label, gold_label]:
 		if lbl:
 			lbl.add_theme_font_size_override("font_size", 9)
+			lbl.add_theme_color_override("font_color", Color(0.99, 0.96, 0.88))
 	if top_bar is PanelContainer:
 		var sb: StyleBoxFlat = StyleBoxFlat.new()
 		sb.bg_color = Color(0.16, 0.12, 0.09, 0.85)
@@ -164,7 +168,7 @@ func _setup_hud_extras() -> void:
 	top_bar.add_child(_bag_btn)
 
 	_craft_btn = Button.new()
-	_craft_btn.text = "Masak"
+	_craft_btn.text = "Craft"
 	_craft_btn.custom_minimum_size = Vector2(42, 24)
 	_craft_btn.pressed.connect(_toggle_craft)
 	top_bar.add_child(_craft_btn)
@@ -644,6 +648,8 @@ func _toggle_tree() -> void:
 	_tree_panel.visible = show
 	if _tree_panel.visible:
 		_tree_panel.rebuild()
+		if get_viewport() != null:
+			SafeAreaHelper.center_panel_in_viewport(_tree_panel, Vector2(300.0, 230.0), _safe_margins, get_viewport().get_visible_rect().size)
 	_sync_pause_state()
 
 func _setup_minimap() -> void:
@@ -1083,7 +1089,7 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 		top_bar.offset_left = 14.0 + left_m
 		top_bar.offset_top = 6.0 + top_m
 		top_bar.offset_right = -14.0 - right_m
-		top_bar.offset_bottom = 30.0 + top_m
+		top_bar.offset_bottom = 34.0 + top_m
 	if _quest_label:
 		_quest_label.position = Vector2(10.0 + left_m, 40.0 + top_m)
 	if _stamina_bar:
@@ -1095,7 +1101,7 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 	if _mana_label:
 		_mana_label.position = Vector2(136.0 + left_m, 74.0 + top_m)
 	if _buff_label:
-		_buff_label.position = Vector2(206.0 + left_m, 58.0 + top_m)
+		_buff_label.position = Vector2(206.0 + left_m, 64.0 + top_m)
 	if _chant_bar:
 		_chant_bar.position = Vector2(10.0 + left_m, 93.0 + top_m)
 	if _tile_info_label:
@@ -1117,15 +1123,21 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 	SafeAreaHelper.center_panel_in_viewport(_notice_board_panel, Vector2(360.0, 230.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_recap_panel, Vector2(300.0, 200.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_festival_panel, Vector2(300.0, 210.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_tree_panel, Vector2(300.0, 230.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_cooking_panel, Vector2(360.0, 240.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_elevator_panel, Vector2(260.0, 200.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_house_modal, Vector2(230.0, 125.0), m, vp_size)
 	if _onboarding_banner and is_instance_valid(_onboarding_banner):
 		_onboarding_banner.offset_left = 100.0 + left_m
 		_onboarding_banner.offset_right = -100.0 - right_m
 		_onboarding_banner.offset_top = -74.0 - bottom_m
 		_onboarding_banner.offset_bottom = -48.0 - bottom_m
-	if _quest_toast and _quest_toast.get("_toast_label") != null:
+	if _quest_toast and _quest_toast.has_method("position_toast"):
+		_quest_toast.position_toast(vp_size, m)
+	elif _quest_toast and _quest_toast.get("_toast_label") != null:
 		var tl: Label = _quest_toast.get("_toast_label") as Label
 		if tl:
-			tl.position = Vector2(maxf(140.0 + left_m, vp_size.x * 0.5 - 140.0), 82.0 + top_m)
+			tl.position = Vector2(maxf(140.0 + left_m, vp_size.x * 0.5 - 140.0), 36.0 + top_m)
 
 func _setup_onboarding_banner() -> void:
 	_tutorial_card = PanelContainer.new()

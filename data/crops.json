@@ -68,7 +68,7 @@
     "id": "crop_glowshroom",
     "seed_item_id": "seed_glowshroom",
     "harvest_item_id": "crop_glowshroom",
-    "seasons": ["spring", "summer", "fall", "winter"],
+    "seasons": ["fall", "winter"],
     "growth_stages_days": [1, 1, 1],
     "total_days": 3,
     "regrow_days": 0,

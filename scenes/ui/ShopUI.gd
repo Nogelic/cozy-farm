@@ -4,6 +4,7 @@ const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
 const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
 
 @onready var panel: PanelContainer = $Panel
+@onready var scroll_container: ScrollContainer = $Panel/VBox/Scroll
 @onready var list_container: VBoxContainer = $Panel/VBox/Scroll/List
 
 var shop_items: Array[String] = ["seed_parsnip", "seed_strawberry", "seed_melon", "seed_pumpkin", "seed_moonberry", "seed_glowshroom"]
@@ -70,6 +71,7 @@ func _add_icon_button_row(item_id: String, btn: Button) -> void:
 func _rebuild_list() -> void:
 	if list_container == null:
 		return
+	var saved_scroll: int = scroll_container.scroll_vertical if scroll_container != null else 0
 	for child in list_container.get_children():
 		child.queue_free()
 
@@ -85,16 +87,26 @@ func _rebuild_list() -> void:
 		var eff_price: int = _get_effective_price(base_price)
 		var season_tag: String = ""
 		var in_season: bool = true
+		var hint_text: String = ""
 		if item_id.begins_with("seed_"):
 			for cid in GameData.crops.keys():
 				if GameData.crops[cid].get("seed_item_id", "") == item_id:
-					var s_list: Array = GameData.crops[cid].get("seasons", [])
+					var crop_def: Dictionary = GameData.crops[cid]
+					var s_list: Array = crop_def.get("seasons", [])
 					in_season = TimeManager.get_season() in s_list
 					var s_names: Array[String] = []
 					for s in s_list:
 						s_names.append(str(s).capitalize())
 					season_tag = " [%s %s]" % ["/".join(s_names), "✓" if in_season else "✗"]
+					var days: int = int(crop_def.get("total_days", 0))
+					var harvest_id: String = str(crop_def.get("harvest_item_id", ""))
+					var h_sell: int = int(GameData.get_item(harvest_id).get("sell_price", 0))
+					if days > 0 and h_sell > 0:
+						hint_text = "  %dh • Jual %dg" % [days, h_sell]
 					break
+		var item_box := VBoxContainer.new()
+		item_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_box.add_theme_constant_override("separation", 1)
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(ItemIconAtlas.create_icon_rect(item_id, 16))
@@ -109,7 +121,19 @@ func _rebuild_list() -> void:
 		btn5.add_theme_font_size_override("font_size", 10)
 		btn5.pressed.connect(func(): _buy_item(item_id, base_price, 5, in_season))
 		row.add_child(btn5)
-		list_container.add_child(row)
+		var btn10 := Button.new()
+		btn10.text = "x10 (%dg)" % (eff_price * 10)
+		btn10.add_theme_font_size_override("font_size", 10)
+		btn10.pressed.connect(func(): _buy_item(item_id, base_price, 10, in_season))
+		row.add_child(btn10)
+		item_box.add_child(row)
+		if hint_text != "":
+			var hint_lbl := Label.new()
+			hint_lbl.text = hint_text
+			hint_lbl.add_theme_font_size_override("font_size", 8)
+			hint_lbl.add_theme_color_override("font_color", Color(0.86, 0.80, 0.66))
+			item_box.add_child(hint_lbl)
+		list_container.add_child(item_box)
 
 	var upg_header := Label.new()
 	upg_header.text = "── Upgrade Alat & Tas ──"
@@ -245,10 +269,22 @@ func _rebuild_list() -> void:
 		var d_def := GameData.get_item(deco_id)
 		var d_base: int = int(d_def.get("buy_price", 20))
 		var d_eff: int = _get_effective_price(d_base)
+		var d_row := HBoxContainer.new()
+		d_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		d_row.add_child(ItemIconAtlas.create_icon_rect(deco_id, 16))
 		var d_btn := Button.new()
 		d_btn.text = "%s - %dg" % [d_def.get("name", deco_id), d_eff]
+		d_btn.add_theme_font_size_override("font_size", 10)
+		d_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d_btn.pressed.connect(func(): _buy_item(deco_id, d_base, 1, true))
-		_add_icon_button_row(deco_id, d_btn)
+		d_row.add_child(d_btn)
+		if deco_id in ["deco_fence", "deco_stone_path"]:
+			var d_btn5 := Button.new()
+			d_btn5.text = "x5 (%dg)" % (d_eff * 5)
+			d_btn5.add_theme_font_size_override("font_size", 10)
+			d_btn5.pressed.connect(func(): _buy_item(deco_id, d_base, 5, true))
+			d_row.add_child(d_btn5)
+		list_container.add_child(d_row)
 
 	if not InventoryManager.get_meta("wisp_helper", false):
 		var wisp_btn := Button.new()
@@ -340,6 +376,8 @@ func _rebuild_list() -> void:
 					EventBus.toast_requested.emit("Resep %s terbuka!" % out_name)
 					_rebuild_list())
 			_add_icon_button_row(out_id, rbtn)
+	if scroll_container != null:
+		scroll_container.set_deferred("scroll_vertical", saved_scroll)
 
 func _try_buy_upgrade(meta_key: String, cost: int, on_success: Callable = Callable(), req_item: String = "", req_qty: int = 0) -> void:
 	if InventoryManager.gold < cost:

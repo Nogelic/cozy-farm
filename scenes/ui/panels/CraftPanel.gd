@@ -15,7 +15,7 @@ func _ready() -> void:
 	offset_bottom = 110.0
 	var wrapper := VBoxContainer.new()
 	var close_btn := Button.new()
-	close_btn.text = "Tutup Masak/Craft (X)"
+	close_btn.text = "Tutup Craft (X)"
 	close_btn.pressed.connect(func():
 		visible = false
 		closed.emit()
@@ -32,10 +32,12 @@ func rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
 	var title := Label.new()
-	title.text = "Masak & Craft (Klik untuk buat)"
+	title.text = "Craft & Lebur (Klik untuk buat)"
 	_list.add_child(title)
+	if _craft_filter == "food":
+		_craft_filter = "all"
 	var tabs := HBoxContainer.new()
-	for tab_info in [["Semua", "all"], ["Masakan", "food"], ["Alat", "craft"], ["Lebur", "smelt"]]:
+	for tab_info in [["Semua", "all"], ["Alat", "craft"], ["Lebur", "smelt"]]:
 		var tbtn := Button.new()
 		tbtn.text = tab_info[0]
 		tbtn.disabled = (_craft_filter == tab_info[1])
@@ -47,12 +49,13 @@ func rebuild() -> void:
 	_list.add_child(tabs)
 	var crafter := preload("res://scenes/ui/CraftingSystem.gd").new()
 	for recipe in GameData.recipes:
-		var out_id: String = recipe.get("output_item_id", "")
-		if _craft_filter == "food" and not out_id.begins_with("food_"):
+		var rtype: String = str(recipe.get("type", ""))
+		var out_id: String = str(recipe.get("output_item_id", ""))
+		if rtype == "cooking" or out_id.begins_with("food_"):
 			continue
-		if _craft_filter == "craft" and (out_id.begins_with("food_") or out_id.begins_with("bar_")):
+		if _craft_filter == "craft" and rtype != "craft":
 			continue
-		if _craft_filter == "smelt" and not out_id.begins_with("bar_"):
+		if _craft_filter == "smelt" and rtype != "smelt":
 			continue
 		var out_def := GameData.get_item(out_id)
 		var ing_parts: Array[String] = []

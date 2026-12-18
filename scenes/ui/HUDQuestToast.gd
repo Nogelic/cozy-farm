@@ -3,6 +3,7 @@ extends Node
 const QUEST_TARGET: int = 2
 const QUEST_REWARD: int = 50
 
+var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
 var _quest_label: Label
@@ -13,26 +14,55 @@ func setup(parent: CanvasLayer, quest_label: Label) -> void:
 	_quest_label = quest_label
 	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))
 	_quest_done = bool(InventoryManager.get_meta("quest_done", false))
+	_toast_panel = PanelContainer.new()
+	_toast_panel.name = "ToastPill"
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.visible = false
+	_toast_panel.custom_minimum_size = Vector2(220, 22)
+	_toast_panel.position = Vector2(210, 36)
+	var pill_sb := StyleBoxFlat.new()
+	pill_sb.bg_color = Color(0.14, 0.10, 0.07, 0.90)
+	pill_sb.border_color = Color(0.86, 0.70, 0.36, 0.90)
+	pill_sb.set_border_width_all(1)
+	pill_sb.set_corner_radius_all(10)
+	pill_sb.content_margin_left = 10.0
+	pill_sb.content_margin_right = 10.0
+	pill_sb.content_margin_top = 3.0
+	pill_sb.content_margin_bottom = 3.0
+	_toast_panel.add_theme_stylebox_override("panel", pill_sb)
+
 	_toast_label = Label.new()
-	_toast_label.position = Vector2(180, 82)
-	_toast_label.visible = false
-	_toast_label.add_theme_font_size_override("font_size", 12)
-	_toast_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45))
-	parent.add_child(_toast_label)
+	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.add_theme_font_size_override("font_size", 10)
+	_toast_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.58))
+	_toast_panel.add_child(_toast_label)
+	parent.add_child(_toast_panel)
 	update_quest_text()
 
+func position_toast(vp_size: Vector2, m: Dictionary) -> void:
+	if _toast_panel == null:
+		return
+	var left_m: float = float(m.get("left", 0.0))
+	var top_m: float = float(m.get("top", 0.0))
+	var right_m: float = float(m.get("right", 0.0))
+	var usable_w: float = maxf(180.0, vp_size.x - left_m - right_m - 20.0)
+	var pill_w: float = minf(260.0, usable_w)
+	_toast_panel.custom_minimum_size = Vector2(pill_w, 22.0)
+	_toast_panel.position = Vector2(left_m + (vp_size.x - left_m - right_m - pill_w) * 0.5, 36.0 + top_m)
+
 func show_toast(msg: String) -> void:
-	if _toast_label == null:
+	if _toast_label == null or _toast_panel == null:
 		return
 	if _toast_tween and _toast_tween.is_valid():
 		_toast_tween.kill()
 	_toast_label.text = msg
-	_toast_label.modulate.a = 1.0
-	_toast_label.visible = true
+	_toast_panel.modulate.a = 1.0
+	_toast_panel.visible = true
 	_toast_tween = create_tween()
 	_toast_tween.tween_interval(1.6)
-	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, 0.4)
-	_toast_tween.tween_callback(func(): _toast_label.visible = false)
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.4)
+	_toast_tween.tween_callback(func(): _toast_panel.visible = false)
 
 func refresh_from_meta() -> void:
 	_quest_progress = int(InventoryManager.get_meta("quest_progress", 0))

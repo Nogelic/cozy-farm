@@ -135,7 +135,8 @@ func _build_daily_tab() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_theme_font_size_override("font_size", 10)
-		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +♥%d" % [npc_label, item_name, have, req, reward_g, reward_h]
+		var reward_pts_daily: int = reward_h * 25
+		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +%d Pts ♥" % [npc_label, item_name, have, req, reward_g, reward_pts_daily]
 		row.add_child(info)
 
 		var btn := Button.new()
@@ -176,7 +177,7 @@ func _build_weekly_tab() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_theme_font_size_override("font_size", 10)
-		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +%d♥" % [npc_label, item_name, have, req, reward_g, reward_pts]
+		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +%d Pts ♥" % [npc_label, item_name, have, req, reward_g, reward_pts]
 		row.add_child(info)
 
 		var btn := Button.new()

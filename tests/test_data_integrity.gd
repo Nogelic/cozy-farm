@@ -59,7 +59,7 @@ func test_cooking_recipes_no_duplicates_and_economy_balance() -> void:
 			assert_gte(out_revenue, raw_sell_sum, "Food recipe %s loses gold (%d < %d)" % [str(rec.get("id", "")), out_revenue, raw_sell_sum])
 			if all_buyable:
 				assert_lte(out_revenue, raw_buy_sum, "Buy-to-cook infinite gold exploit in %s (%d > %d)" % [str(rec.get("id", "")), out_revenue, raw_buy_sum])
-	assert_eq(cooking_count, 10, "Must have exactly 10 structured cooking recipes")
+	assert_eq(cooking_count, 18, "Must have all 18 structured cooking recipes")
 
 func test_sprite_atlas_bounds_and_zero_point_lights() -> void:
 	var tex_mk := load("res://assets/sprites/mine_and_kitchen.png") as Texture2D

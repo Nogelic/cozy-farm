@@ -6,25 +6,28 @@
 layer = 5
 script = ExtResource("1_hud")
 
-[node name="TopBar" type="HBoxContainer" parent="."]
+[node name="TopBar" type="PanelContainer" parent="."]
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 14.0
 offset_top = 6.0
 offset_right = -14.0
-offset_bottom = 30.0
+offset_bottom = 34.0
 grow_horizontal = 2
+
+[node name="TopBarHBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="DateLabel" type="Label" parent="TopBar"]
+[node name="DateLabel" type="Label" parent="TopBar/TopBarHBox"]
 layout_mode = 2
 text = "Spring 1, Y1 (sunny)"
 
-[node name="TimeLabel" type="Label" parent="TopBar"]
+[node name="TimeLabel" type="Label" parent="TopBar/TopBarHBox"]
 layout_mode = 2
 text = "06:00 AM"
 
-[node name="GoldLabel" type="Label" parent="TopBar"]
+[node name="GoldLabel" type="Label" parent="TopBar/TopBarHBox"]
 layout_mode = 2
 size_flags_horizontal = 10
 text = "500g"
