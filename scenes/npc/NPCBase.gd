@@ -101,6 +101,15 @@ func _spawn_heart_popup() -> void:
 	tw.tween_property(heart, "modulate:a", 0.0, 0.75)
 	tw.chain().tween_callback(heart.queue_free)
 
+static func is_auto_giftable(item_id: String) -> bool:
+	if item_id == "":
+		return false
+	if item_id.begins_with("tool_") or item_id.begins_with("seed_") or item_id.begins_with("craft_") or item_id.begins_with("deco_") or item_id.begins_with("sprinkler") or item_id.begins_with("ore_") or item_id.begins_with("bar_"):
+		return false
+	if item_id in ["res_wood", "res_stone", "item_hay"]:
+		return false
+	return true
+
 func interact() -> void:
 	EventBus.tutorial_action.emit("talked_npc")
 	if FriendshipManager.try_complete_weekly_quest(npc_id):
@@ -116,7 +125,7 @@ func interact() -> void:
 	var npc_name: String = npc_def.get("name", npc_id)
 	var active: Dictionary = InventoryManager.get_active_item()
 	var item_id: String = active.get("item_id", "")
-	var is_giftable: bool = item_id != "" and not item_id.begins_with("tool_") and not item_id.begins_with("seed_") and not item_id.begins_with("craft_") and not item_id.begins_with("deco_") and not item_id.begins_with("sprinkler")
+	var is_giftable: bool = is_auto_giftable(item_id)
 	if is_giftable and not FriendshipManager.has_gifted_today(npc_id):
 		if FriendshipManager.give_gift(npc_id, item_id, npc_def):
 			FriendshipManager.mark_gifted_today(npc_id)
@@ -139,6 +148,9 @@ func interact() -> void:
 			return
 
 	FriendshipManager.talk_to_npc(npc_id)
+	var talk_milestone: Dictionary = FriendshipManager.check_and_grant_milestone(npc_id)
+	if not talk_milestone.is_empty():
+		EventBus.toast_requested.emit(str(talk_milestone.get("reward_text", "")))
 	var fest: String = TimeManager.get_today_festival()
 	var contest_msg: String = ""
 	if fest != "":

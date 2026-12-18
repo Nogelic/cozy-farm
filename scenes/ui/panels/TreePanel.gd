@@ -8,7 +8,6 @@ func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_CENTER)
 	custom_minimum_size = Vector2(300, 230)
-	position = Vector2(-150, -115)
 	var vbox := VBoxContainer.new()
 	var title := Label.new()
 	title.text = "Pohon Induk (Ancient Tree)"

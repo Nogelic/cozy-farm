@@ -205,12 +205,28 @@ static func handle_tile_tap(main: Node2D, world_pos: Vector2) -> String:
 	if am != null and am.has_method("find_tapped_animal_index"):
 		var a_idx: int = am.find_tapped_animal_index(world_pos, 16.0)
 		if a_idx >= 0:
-			var a_name: String = str(am.animals[a_idx].get("name", "Ternak"))
-			if am.pet_animal(a_idx):
-				AudioManager.play_sfx_named("animal_happy")
-				EventBus.toast_requested.emit("♥ %s senang disayang!" % a_name)
-			else:
-				EventBus.toast_requested.emit("%s sudah disayang hari ini." % a_name)
+			var animal_pos: Vector2 = am.get_animal_world_pos(a_idx) if am.has_method("get_animal_world_pos") else world_pos
+			if animal_pos == Vector2.ZERO:
+				animal_pos = world_pos
+			var p_dist: float = main.player.global_position.distance_to(animal_pos)
+			if p_dist <= INTERACT_RANGE:
+				if main.player.has_method("cancel_tap_move"):
+					main.player.cancel_tap_move()
+				_pet_tapped_animal(am, a_idx)
+			elif main.player.has_method("move_to_world"):
+				main.player.move_to_world(
+					animal_pos,
+					INTERACT_RANGE * 0.75,
+					animal_pos,
+					func():
+						if not is_instance_valid(am) or not is_instance_valid(main.player):
+							return
+						var cur_pos: Vector2 = am.get_animal_world_pos(a_idx) if am.has_method("get_animal_world_pos") else animal_pos
+						if cur_pos == Vector2.ZERO:
+							cur_pos = animal_pos
+						if main.player.global_position.distance_to(cur_pos) <= INTERACT_RANGE * 1.15:
+							_pet_tapped_animal(am, a_idx)
+				)
 			return "animal"
 	var landmark: Node2D = _find_tapped_landmark(main, world_pos)
 	if landmark != null:
@@ -508,6 +524,16 @@ static func _handle_mine(main: Node2D) -> void:
 		main._cached_floor_layout.clear()
 		msg += " Menemukan tangga ke lantai %d!" % main.current_mine_floor
 	EventBus.dialog_requested.emit("Tambang", [msg])
+
+static func _pet_tapped_animal(am: Variant, a_idx: int) -> void:
+	if am == null or a_idx < 0 or a_idx >= am.animals.size():
+		return
+	var a_name: String = str(am.animals[a_idx].get("name", "Ternak"))
+	if am.pet_animal(a_idx):
+		AudioManager.play_sfx_named("animal_happy")
+		EventBus.toast_requested.emit("♥ %s senang disayang!" % a_name)
+	else:
+		EventBus.toast_requested.emit("%s sudah disayang hari ini." % a_name)
 
 static func _handle_festival_stand(main: Node2D) -> void:
 	if not TimeManager.is_end_of_season_festival():

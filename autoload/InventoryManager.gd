@@ -415,6 +415,10 @@ func fulfill_daily_order(order_index: int) -> bool:
 		npc_id = "npc_bima"
 	if is_instance_valid(FriendshipManager) and FriendshipManager.has_method("add_points"):
 		FriendshipManager.add_points(npc_id, 25)
+		if FriendshipManager.has_method("check_and_grant_milestone"):
+			var milestone: Dictionary = FriendshipManager.check_and_grant_milestone(npc_id)
+			if not milestone.is_empty():
+				EventBus.toast_requested.emit(str(milestone.get("reward_text", "")))
 	order["completed"] = true
 	AudioManager.play_sfx_named("coin")
 	var npc_label: String = "Aria" if npc_id == "npc_aria" else ("Bima" if npc_id == "npc_bima" else npc_id.capitalize())

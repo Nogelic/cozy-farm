@@ -3,6 +3,9 @@ extends PanelContainer
 signal closed
 
 var _list: VBoxContainer
+var _confirm_panel: PanelContainer
+var _confirm_label: Label
+var _pending_sell: Dictionary = {}
 
 func _ready() -> void:
 	visible = false
@@ -37,6 +40,73 @@ func _ready() -> void:
 	scroll.add_child(_list)
 	wrapper.add_child(scroll)
 	add_child(wrapper)
+	_setup_confirm_panel()
+
+func _setup_confirm_panel() -> void:
+	_confirm_panel = PanelContainer.new()
+	_confirm_panel.name = "SellConfirmPanel"
+	_confirm_panel.visible = false
+	_confirm_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_confirm_panel.custom_minimum_size = Vector2(260, 100)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.14, 0.10, 0.07, 0.96)
+	sb.border_color = Color(0.90, 0.65, 0.30, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(10)
+	_confirm_panel.add_theme_stylebox_override("panel", sb)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_confirm_label = Label.new()
+	_confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_label.add_theme_font_size_override("font_size", 10)
+	_confirm_label.add_theme_color_override("font_color", Color(0.99, 0.96, 0.88))
+	vb.add_child(_confirm_label)
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 10)
+	var yes_btn := Button.new()
+	yes_btn.name = "ConfirmSellButton"
+	yes_btn.text = "Ya, Jual"
+	yes_btn.add_theme_font_size_override("font_size", 10)
+	yes_btn.pressed.connect(_on_confirm_sell_yes)
+	hb.add_child(yes_btn)
+	var no_btn := Button.new()
+	no_btn.name = "CancelSellButton"
+	no_btn.text = "Batal"
+	no_btn.add_theme_font_size_override("font_size", 10)
+	no_btn.pressed.connect(func():
+		_pending_sell.clear()
+		_confirm_panel.visible = false
+	)
+	hb.add_child(no_btn)
+	vb.add_child(hb)
+	_confirm_panel.add_child(vb)
+	add_child(_confirm_panel)
+
+func _on_confirm_sell_yes() -> void:
+	if _confirm_panel:
+		_confirm_panel.visible = false
+	if _pending_sell.is_empty():
+		return
+	var p: Dictionary = _pending_sell.duplicate()
+	_pending_sell.clear()
+	_sell_from_slot(
+		int(p.get("slot_index", -1)),
+		str(p.get("item_id", "")),
+		int(p.get("quality", 0)),
+		int(p.get("unit_price", 0)),
+		bool(p.get("sell_all", false)),
+		true
+	)
+
+static func needs_sell_confirmation(item_id: String, quality: int, unit_price: int, sell_qty: int) -> bool:
+	if quality > 0:
+		return true
+	if item_id.begins_with("gem_") or item_id.begins_with("bar_"):
+		return true
+	return (unit_price * sell_qty) >= 50
 
 func rebuild() -> void:
 	for c in _list.get_children():
@@ -118,7 +188,7 @@ func rebuild() -> void:
 				item_box.add_child(row2)
 			_list.add_child(item_box)
 
-func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality: int, unit_price: int, sell_all: bool) -> void:
+func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality: int, unit_price: int, sell_all: bool, confirmed: bool = false) -> void:
 	if unit_price <= 0 or slot_index < 0 or slot_index >= InventoryManager.slots.size():
 		return
 	var slot: Dictionary = InventoryManager.slots[slot_index]
@@ -129,6 +199,20 @@ func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality
 	var sell_qty: int = qty if sell_all else mini(1, qty)
 	if sell_qty <= 0:
 		rebuild()
+		return
+	if not confirmed and needs_sell_confirmation(expected_item_id, expected_quality, unit_price, sell_qty):
+		_pending_sell = {
+			"slot_index": slot_index,
+			"item_id": expected_item_id,
+			"quality": expected_quality,
+			"unit_price": unit_price,
+			"sell_all": sell_all,
+		}
+		if _confirm_label and _confirm_panel:
+			var item_name: String = str(GameData.get_item(expected_item_id).get("name", expected_item_id))
+			var q_tag: String = " ★★" if expected_quality == 2 else (" ★" if expected_quality == 1 else "")
+			_confirm_label.text = "Yakin jual %s%s x%d (+%dg)?" % [item_name, q_tag, sell_qty, unit_price * sell_qty]
+			_confirm_panel.visible = true
 		return
 	if InventoryManager.remove_item_at(slot_index, sell_qty):
 		InventoryManager.add_gold(unit_price * sell_qty)
@@ -150,14 +234,19 @@ func _move_to_hotbar(slot_index: int) -> void:
 	rebuild()
 
 func _sort_inventory() -> void:
+	var pinned_indices: Dictionary = {}
 	var merged: Array[Dictionary] = []
-	for slot in InventoryManager.slots:
+	for i in range(InventoryManager.slots.size()):
+		var slot: Dictionary = InventoryManager.slots[i]
 		if slot.is_empty():
 			continue
 		var item_id: String = str(slot.get("item_id", ""))
 		var qty: int = int(slot.get("qty", slot.get("quantity", 0)))
 		var q: int = int(slot.get("quality", 0))
 		if item_id == "" or qty <= 0:
+			continue
+		if i < 6 and item_id.begins_with("tool_"):
+			pinned_indices[i] = true
 			continue
 		var stack_max: int = int(GameData.get_item(item_id).get("stack_max", 99))
 		for m in merged:
@@ -171,8 +260,17 @@ func _sort_inventory() -> void:
 			var chunk: int = mini(stack_max, qty)
 			merged.append({ "item_id": item_id, "qty": chunk, "quality": q })
 			qty -= chunk
+	var m_idx: int = 0
 	for i in range(InventoryManager.slots.size()):
-		InventoryManager.slots[i] = merged[i] if i < merged.size() else {}
+		if pinned_indices.has(i):
+			continue
+		if m_idx < merged.size():
+			InventoryManager.slots[i] = merged[m_idx]
+			m_idx += 1
+		else:
+			InventoryManager.slots[i] = {}
+	EventBus.inventory_updated.emit()
+	rebuild()
 	AudioManager.play_sfx_named("ui_click")
 	EventBus.inventory_updated.emit()
 	EventBus.toast_requested.emit("Tas dirapikan!")
