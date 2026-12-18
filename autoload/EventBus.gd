@@ -21,6 +21,7 @@ signal item_shipped(item_id: String, qty: int, quality: int)
 
 # UI & Dialog
 signal dialog_requested(npc_id: String, lines: Array)
+signal heart_event_requested(npc_id: String, event_data: Dictionary)
 signal toast_requested(message: String)
 signal shop_requested(shop_id: String)
 signal sleep_requested()

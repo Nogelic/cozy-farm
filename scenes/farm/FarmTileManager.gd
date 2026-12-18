@@ -5,21 +5,31 @@ const MAX_HARVEST_FX: int = 6
 const FarmTileRenderer = preload("res://scenes/farm/FarmTileRenderer.gd")
 const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 const DECO_IDS: Array[String] = ["deco_lantern", "deco_stone_path", "deco_fence", "deco_flower_pot", "deco_bench"]
+const MACHINE_IDS: Array[String] = ["artisan_preserves_jar", "artisan_cheese_press"]
+const PRESERVES_FRUIT_ITEMS: Array[String] = ["crop_strawberry", "crop_melon", "crop_moonberry", "forage_berry"]
+const PRESERVES_HOURS: int = 6
+const CHEESE_HOURS: int = 4
 const ANIM_DECOR_TEX_PATH: String = "res://assets/sprites/animals_and_decor.png"
 const GLOW_TEX_PATH: String = "res://assets/sprites/light_glow.png"
 
 # Key: "x,y" -> { tilled: bool, watered: bool, crop_id: String, days_grown: int, withered: bool, ready: bool }
 var tiles: Dictionary = {}
 var decorations: Dictionary = {}
+# Key: "x,y" -> { machine_id: String, input_item: String, output_item: String, output_quality: int, hours_remaining: int }
+var machines: Dictionary = {}
 var target_grid_pos: Vector2i = Vector2i.ZERO
 var _cached_ready_count: int = 0
 var _ready_dirty: bool = true
 var _deco_dirty: bool = true
+var _machine_dirty: bool = true
+var _machine_minute_accum: int = 0
+var _last_machine_minute: int = -1
 var _tile_revision: int = 0
 var _visual_revision: int = -1
 var soil_layer: TileMapLayer = null
 var _prop_sprites: Dictionary = {}
 var _deco_sprites: Dictionary = {}
+var _machine_sprites: Dictionary = {}
 var _lantern_glows: Array[Sprite2D] = []
 var _crops_tex: Texture2D = null
 var _tree_tex: Texture2D = null
@@ -82,7 +92,9 @@ func _ready() -> void:
 	EventBus.tile_interacted.connect(_on_tile_interacted)
 	EventBus.day_started.connect(_on_day_started)
 	EventBus.minute_changed.connect(_on_minute_changed_lantern)
+	EventBus.minute_changed.connect(_on_minute_changed_machines)
 	EventBus.active_hotbar_changed.connect(func(_idx: int): queue_redraw())
+	_last_machine_minute = TimeManager.minute_of_day if is_instance_valid(TimeManager) else 360
 	if tiles.is_empty():
 		_spawn_trees(6)
 	_sync_tile_visuals()
@@ -120,7 +132,7 @@ func set_tiles_data(data: Dictionary) -> void:
 		if typeof(st) != TYPE_DICTIONARY:
 			tiles.erase(k)
 			continue
-		if not st.get("tilled", false) and str(st.get("crop_id", "")) == "" and not st.get("tree", false) and not st.get("sprinkler", false) and not st.get("scarecrow", false) and str(st.get("forage_id", "")) == "":
+		if not st.get("tilled", false) and str(st.get("crop_id", "")) == "" and not st.get("tree", false) and not st.get("sprinkler", false) and not st.get("sprinkler_lv2", false) and not st.get("scarecrow", false) and str(st.get("forage_id", "")) == "":
 			tiles.erase(k)
 	mark_dirty()
 
@@ -132,7 +144,11 @@ func set_target_grid_pos(pos: Vector2i) -> void:
 func reset_state(spawn_default_trees: bool = true) -> void:
 	tiles.clear()
 	decorations.clear()
+	machines.clear()
 	_deco_dirty = true
+	_machine_dirty = true
+	_machine_minute_accum = 0
+	_last_machine_minute = TimeManager.minute_of_day if is_instance_valid(TimeManager) else 360
 	target_grid_pos = Vector2i.ZERO
 	_cached_ready_count = 0
 	_ready_dirty = true
@@ -164,8 +180,9 @@ func _sync_tile_visuals() -> void:
 		var forage_id: String = str(state.get("forage_id", ""))
 		var is_tree: bool = bool(state.get("tree", false))
 		var is_sprinkler: bool = bool(state.get("sprinkler", false))
+		var is_sprinkler_lv2: bool = bool(state.get("sprinkler_lv2", false))
 		var is_scarecrow: bool = bool(state.get("scarecrow", false))
-		if crop_id != "" or forage_id != "" or is_tree or is_sprinkler or is_scarecrow:
+		if crop_id != "" or forage_id != "" or is_tree or is_sprinkler or is_sprinkler_lv2 or is_scarecrow:
 			active_cells[cell] = true
 			var sp: Sprite2D = _prop_sprites.get(cell, null) as Sprite2D
 			var prop_parent: Node2D = _get_prop_parent()
@@ -205,6 +222,11 @@ func _sync_tile_visuals() -> void:
 					sp.region_enabled = true
 					sp.region_rect = Rect2(0, 96, 16, 16)
 					sp.offset = Vector2.ZERO
+				elif is_sprinkler_lv2 and _crops_tex != null:
+					sp.texture = _crops_tex
+					sp.region_enabled = true
+					sp.region_rect = Rect2(112, 96, 16, 16)
+					sp.offset = Vector2.ZERO
 				elif is_scarecrow and _crops_tex != null:
 					sp.texture = _crops_tex
 					sp.region_enabled = true
@@ -223,6 +245,7 @@ func _sync_tile_visuals() -> void:
 				old_sp.queue_free()
 			_prop_sprites.erase(cell_key)
 	_sync_decoration_visuals()
+	_sync_machine_visuals()
 	if _pathfinder != null and _pathfinder.has_method("rebuild"):
 		_pathfinder.rebuild(self)
 
@@ -255,15 +278,256 @@ func _is_blocked_landmark_or_zone(grid_pos: Vector2i) -> bool:
 
 func is_valid_decoration_tile(grid_pos: Vector2i) -> bool:
 	var k: String = _key(grid_pos)
-	if decorations.has(k):
+	if decorations.has(k) or machines.has(k):
 		return false
 	var st: Dictionary = tiles.get(k, {})
 	if not st.is_empty():
-		if st.get("tilled", false) or str(st.get("crop_id", "")) != "" or st.get("tree", false) or st.get("sprinkler", false) or st.get("scarecrow", false) or str(st.get("forage_id", "")) != "":
+		if st.get("tilled", false) or str(st.get("crop_id", "")) != "" or st.get("tree", false) or st.get("sprinkler", false) or st.get("sprinkler_lv2", false) or st.get("scarecrow", false) or str(st.get("forage_id", "")) != "":
 			return false
 	if _is_blocked_landmark_or_zone(grid_pos):
 		return false
 	return true
+
+func set_machines_data(data: Dictionary) -> void:
+	machines = {}
+	for k in data.keys():
+		var raw_m: Variant = data[k]
+		if typeof(raw_m) != TYPE_DICTIONARY:
+			continue
+		var md: Dictionary = raw_m
+		var mid: String = str(md.get("machine_id", ""))
+		if not (mid in MACHINE_IDS):
+			continue
+		machines[str(k)] = {
+			"machine_id": mid,
+			"input_item": str(md.get("input_item", "")),
+			"output_item": str(md.get("output_item", "")),
+			"output_quality": clampi(int(md.get("output_quality", 0)), 0, 2),
+			"hours_remaining": maxi(0, int(md.get("hours_remaining", 0)))
+		}
+	_machine_dirty = true
+	_machine_minute_accum = 0
+	_last_machine_minute = TimeManager.minute_of_day if is_instance_valid(TimeManager) else 360
+	mark_dirty()
+
+func is_valid_machine_tile(grid_pos: Vector2i) -> bool:
+	return is_valid_decoration_tile(grid_pos)
+
+func place_machine(grid_pos: Vector2i, machine_id: String, consume_inventory: bool = true) -> bool:
+	if not (machine_id in MACHINE_IDS):
+		return false
+	if not is_valid_machine_tile(grid_pos):
+		EventBus.toast_requested.emit("Petak ini tidak bisa dipasangi mesin!")
+		return false
+	if consume_inventory:
+		if InventoryManager.get_active_item().get("item_id", "") == machine_id:
+			if not InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+				return false
+		elif not InventoryManager.remove_item(machine_id, 1):
+			return false
+	machines[_key(grid_pos)] = {
+		"machine_id": machine_id,
+		"input_item": "",
+		"output_item": "",
+		"output_quality": 0,
+		"hours_remaining": 0
+	}
+	_machine_dirty = true
+	AudioManager.play_sfx_named("deco_place")
+	_spawn_vfx(grid_pos, Color(0.95, 0.85, 0.45))
+	mark_dirty()
+	return true
+
+func _consume_machine_input(item_id: String) -> Dictionary:
+	var active: Dictionary = InventoryManager.get_active_item()
+	if str(active.get("item_id", "")) == item_id:
+		var q_active: int = clampi(int(active.get("quality", 0)), 0, 2)
+		if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+			return { "ok": true, "quality": q_active }
+	for q in range(3):
+		for slot in InventoryManager.slots:
+			if str(slot.get("item_id", "")) == item_id and clampi(int(slot.get("quality", 0)), 0, 2) == q:
+				if InventoryManager.remove_item(item_id, 1):
+					return { "ok": true, "quality": q }
+				return { "ok": false, "quality": 0 }
+	return { "ok": false, "quality": 0 }
+
+func _resolve_artisan_recipe(machine_id: String, item_id: String, input_quality: int) -> Dictionary:
+	if machine_id == "artisan_preserves_jar":
+		if item_id.begins_with("crop_") or item_id == "forage_berry":
+			var out_id: String = "artisan_berry_jam" if item_id in PRESERVES_FRUIT_ITEMS else "artisan_pickles"
+			var out_q: int = maxi(input_quality, 2) if item_id in ["crop_melon", "crop_pumpkin"] else input_quality
+			return { "output_item": out_id, "output_quality": out_q, "hours": PRESERVES_HOURS }
+	elif machine_id == "artisan_cheese_press":
+		if item_id in ["prod_milk", "prod_golden_milk", "prod_milk_gold"] or item_id.begins_with("milk_"):
+			var is_gold: bool = (item_id in ["prod_golden_milk", "prod_milk_gold"]) or input_quality > 0
+			var out_id: String = "artisan_golden_cheese" if is_gold else "artisan_aged_cheese"
+			var out_q: int = input_quality if item_id in ["prod_golden_milk", "prod_milk_gold"] else 0
+			return { "output_item": out_id, "output_quality": out_q, "hours": CHEESE_HOURS }
+	return {}
+
+func interact_machine(grid_pos: Vector2i, item_id: String) -> bool:
+	var k: String = _key(grid_pos)
+	if not machines.has(k):
+		return false
+	var m: Dictionary = machines[k]
+	var machine_id: String = str(m.get("machine_id", ""))
+	var machine_name: String = str(GameData.get_item(machine_id).get("name", machine_id))
+	var out_item: String = str(m.get("output_item", ""))
+	var hours_rem: int = int(m.get("hours_remaining", 0))
+
+	if out_item != "" and hours_rem <= 0:
+		var out_qual: int = clampi(int(m.get("output_quality", 0)), 0, 2)
+		if not InventoryManager.add_item(out_item, 1, out_qual):
+			AudioManager.play_tone(220.0, 0.1)
+			EventBus.toast_requested.emit("Tas penuh!")
+			return false
+		if InventoryManager.has_method("record_almanac"):
+			InventoryManager.record_almanac(out_item, 1)
+		var out_name: String = str(GameData.get_item(out_item).get("name", out_item))
+		m["input_item"] = ""
+		m["output_item"] = ""
+		m["output_quality"] = 0
+		m["hours_remaining"] = 0
+		_machine_dirty = true
+		AudioManager.play_sfx_named("harvest")
+		AudioManager.play_haptic(16)
+		_spawn_vfx(grid_pos, Color(1.0, 0.88, 0.35))
+		_spawn_floating_text(grid_pos, "+1 %s" % out_name, Color(1.0, 0.94, 0.45))
+		EventBus.toast_requested.emit("Mengambil %s!" % out_name)
+		mark_dirty()
+		return true
+
+	if out_item != "" and hours_rem > 0:
+		var proc_name: String = str(GameData.get_item(out_item).get("name", out_item))
+		EventBus.toast_requested.emit("%s memproses %s (%d jam lagi)." % [machine_name, proc_name, hours_rem])
+		return false
+
+	if item_id in ["tool_axe", "tool_pickaxe"]:
+		if not InventoryManager.add_item(machine_id, 1):
+			EventBus.toast_requested.emit("Tas penuh!")
+			return false
+		machines.erase(k)
+		_machine_dirty = true
+		AudioManager.play_sfx_named("till")
+		_spawn_vfx(grid_pos, Color(0.85, 0.78, 0.55))
+		mark_dirty()
+		return true
+
+	if item_id != "":
+		var preview: Dictionary = _resolve_artisan_recipe(machine_id, item_id, 0)
+		if not preview.is_empty():
+			var consumed: Dictionary = _consume_machine_input(item_id)
+			if bool(consumed.get("ok", false)):
+				var resolved: Dictionary = _resolve_artisan_recipe(machine_id, item_id, int(consumed.get("quality", 0)))
+				m["input_item"] = item_id
+				m["output_item"] = str(resolved["output_item"])
+				m["output_quality"] = int(resolved["output_quality"])
+				m["hours_remaining"] = int(resolved["hours"])
+				_machine_dirty = true
+				AudioManager.play_sfx_named("deco_place")
+				_spawn_vfx(grid_pos, Color(0.55, 0.90, 0.55))
+				var dest_name: String = str(GameData.get_item(m["output_item"]).get("name", m["output_item"]))
+				EventBus.toast_requested.emit("Memproses %s (%d jam)..." % [dest_name, m["hours_remaining"]])
+				mark_dirty()
+				return true
+
+	if machine_id == "artisan_preserves_jar":
+		EventBus.toast_requested.emit("Masukkan hasil panen atau beri liar ke Gentong Selai.")
+	else:
+		EventBus.toast_requested.emit("Masukkan susu ke Pengepres Keju.")
+	return false
+
+func tick_machines_hours(hours: int) -> void:
+	if hours <= 0:
+		return
+	var finished_any: bool = false
+	for k in machines.keys():
+		var m: Dictionary = machines[k]
+		if str(m.get("output_item", "")) != "" and int(m.get("hours_remaining", 0)) > 0:
+			var next_h: int = maxi(0, int(m["hours_remaining"]) - hours)
+			m["hours_remaining"] = next_h
+			if next_h == 0:
+				finished_any = true
+	if finished_any:
+		_machine_dirty = true
+		_sync_machine_visuals()
+		queue_redraw()
+
+func _on_minute_changed_machines(_year: int, _season: String, _day: int, minute: int) -> void:
+	if _last_machine_minute < 0:
+		_last_machine_minute = minute
+		return
+	if minute < _last_machine_minute:
+		_last_machine_minute = minute
+		return
+	var delta: int = minute - _last_machine_minute
+	if delta <= 0:
+		return
+	_last_machine_minute = minute
+	_machine_minute_accum += delta
+	var elapsed_hours: int = _machine_minute_accum / 60
+	if elapsed_hours > 0:
+		_machine_minute_accum %= 60
+		tick_machines_hours(elapsed_hours)
+
+func _sync_machine_visuals() -> void:
+	if not _machine_dirty:
+		return
+	_ensure_visual_layers()
+	for k in _machine_sprites.keys():
+		var old_n: Node = _machine_sprites[k] as Node
+		if old_n != null and is_instance_valid(old_n):
+			old_n.queue_free()
+	_machine_sprites.clear()
+	for k in machines.keys():
+		var parts: PackedStringArray = str(k).split(",")
+		if parts.size() != 2:
+			continue
+		var cell := Vector2i(int(parts[0]), int(parts[1]))
+		var m: Dictionary = machines[k]
+		var machine_id: String = str(m.get("machine_id", ""))
+		var holder := Node2D.new()
+		holder.name = "Machine_%d_%d" % [cell.x, cell.y]
+		holder.position = Vector2(cell.x * TILE_SIZE + TILE_SIZE * 0.5, cell.y * TILE_SIZE + TILE_SIZE * 0.5)
+		if _crops_tex != null:
+			var sp := Sprite2D.new()
+			sp.texture = _crops_tex
+			sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sp.region_enabled = true
+			sp.region_rect = Rect2(80, 96, 16, 16) if machine_id == "artisan_preserves_jar" else Rect2(96, 96, 16, 16)
+			holder.add_child(sp)
+		if _anim_decor_tex != null:
+			var shadow := Sprite2D.new()
+			shadow.texture = _anim_decor_tex
+			shadow.region_enabled = true
+			shadow.region_rect = Rect2(96, 32, 16, 16)
+			shadow.position = Vector2(0, 4)
+			shadow.z_index = -1
+			holder.add_child(shadow)
+		var body := StaticBody2D.new()
+		var shape := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2(12, 10)
+		shape.shape = rect
+		body.add_child(shape)
+		holder.add_child(body)
+		var out_item: String = str(m.get("output_item", ""))
+		var ready_bubble := Sprite2D.new()
+		ready_bubble.name = "ReadyBubble"
+		ready_bubble.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ready_bubble.position = Vector2(0, -15)
+		ready_bubble.scale = Vector2(0.75, 0.75)
+		ready_bubble.z_index = 15
+		if out_item != "" and int(m.get("hours_remaining", 0)) <= 0:
+			ready_bubble.texture = ItemIconAtlas.get_icon(out_item)
+			ready_bubble.visible = ready_bubble.texture != null
+		else:
+			ready_bubble.visible = false
+		holder.add_child(ready_bubble)
+		_get_prop_parent().add_child(holder)
+		_machine_sprites[str(k)] = holder
+	_machine_dirty = false
 
 func place_decoration(grid_pos: Vector2i, deco_id: String, consume_inventory: bool = true) -> bool:
 	if not (deco_id in DECO_IDS):
@@ -390,8 +654,14 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	var k := _key(grid_pos)
 	var state: Dictionary = tiles.get(k, {})
 
+	if machines.has(k):
+		interact_machine(grid_pos, item_id)
+		return
 	if decorations.has(k) and item_id in ["tool_hoe", "tool_axe", "tool_pickaxe"]:
 		reclaim_decoration(grid_pos)
+		return
+	if item_id in MACHINE_IDS:
+		place_machine(grid_pos, item_id, true)
 		return
 	if item_id in DECO_IDS:
 		place_decoration(grid_pos, item_id, true)
@@ -508,6 +778,14 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			if not state.get("tilled", false) and str(state.get("crop_id", "")) == "":
 				tiles.erase(k)
 			AudioManager.play_sfx_named("till")
+		elif state.get("sprinkler_lv2", false):
+			if not InventoryManager.add_item("sprinkler_lv2", 1):
+				EventBus.toast_requested.emit("Tas penuh!")
+				return
+			state.erase("sprinkler_lv2")
+			if not state.get("tilled", false) and str(state.get("crop_id", "")) == "":
+				tiles.erase(k)
+			AudioManager.play_sfx_named("till")
 		elif state.get("scarecrow", false):
 			if not InventoryManager.add_item("craft_scarecrow", 1):
 				EventBus.toast_requested.emit("Tas penuh!")
@@ -535,7 +813,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			if randf() < 0.20 and InventoryManager.add_item("item_hay", 1):
 				EventBus.toast_requested.emit("Dapat +1 Jerami!")
 	elif item_id.begins_with("seed_"):
-		if state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false):
+		if state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false) and not state.get("sprinkler", false) and not state.get("sprinkler_lv2", false) and not state.get("scarecrow", false):
 			var crop_id := _find_crop_by_seed(item_id)
 			if crop_id != "":
 				var crop_def := GameData.get_crop(crop_id)
@@ -563,9 +841,11 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			if info != "":
 				EventBus.toast_requested.emit(info)
 	elif item_id == "craft_sprinkler":
-		_place_farm_object(grid_pos, k, state, "sprinkler", Color(0.45, 0.85, 0.95))
+		_place_farm_object(grid_pos, k, state, "sprinkler", Color(0.45, 0.85, 0.95), item_id)
+	elif item_id == "sprinkler_lv2":
+		_place_farm_object(grid_pos, k, state, "sprinkler_lv2", Color(0.95, 0.85, 0.35), item_id)
 	elif item_id == "craft_scarecrow":
-		_place_farm_object(grid_pos, k, state, "scarecrow", Color(0.95, 0.55, 0.20))
+		_place_farm_object(grid_pos, k, state, "scarecrow", Color(0.95, 0.55, 0.20), item_id)
 	elif state.get("ready", false):
 		_harvest_tile(state, grid_pos)
 	elif state.get("crop_id", "") != "":
@@ -575,12 +855,20 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 	_sync_tile_visuals()
 	queue_redraw()
 
-func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: String, vfx_color: Color) -> void:
+func _place_farm_object(grid_pos: Vector2i, k: String, state: Dictionary, prop: String, vfx_color: Color, item_id: String = "") -> void:
 	if not is_valid_farm_spawn_tile(grid_pos):
 		return
-	if state.get(prop, false) or state.get("tree", false) or state.get("sprinkler", false) or state.get("scarecrow", false) or str(state.get("crop_id", "")) != "" or str(state.get("forage_id", "")) != "":
+	if machines.has(k) or decorations.has(k) or state.get(prop, false) or state.get("tree", false) or state.get("sprinkler", false) or state.get("sprinkler_lv2", false) or state.get("scarecrow", false) or str(state.get("crop_id", "")) != "" or str(state.get("forage_id", "")) != "":
 		return
-	if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
+	var consume_id: String = item_id
+	if consume_id == "":
+		consume_id = "craft_sprinkler" if prop == "sprinkler" else ("craft_scarecrow" if prop == "scarecrow" else prop)
+	var consumed: bool = false
+	if str(InventoryManager.get_active_item().get("item_id", "")) == consume_id:
+		consumed = InventoryManager.remove_item_at(InventoryManager.active_slot, 1)
+	else:
+		consumed = InventoryManager.remove_item(consume_id, 1)
+	if consumed:
 		if state.is_empty():
 			tiles[k] = { "tilled": false, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false, prop: true }
 		else:
@@ -707,9 +995,24 @@ func count_ready_crops() -> int:
 	return count
 
 func get_tile_status_text(grid_pos: Vector2i) -> String:
-	var state: Dictionary = tiles.get(_key(grid_pos), {})
+	var k: String = _key(grid_pos)
+	if machines.has(k):
+		var m: Dictionary = machines[k]
+		var m_name: String = str(GameData.get_item(str(m.get("machine_id", ""))).get("name", "Mesin"))
+		var out_id: String = str(m.get("output_item", ""))
+		var hours_rem: int = int(m.get("hours_remaining", 0))
+		if out_id != "" and hours_rem <= 0:
+			var out_name: String = str(GameData.get_item(out_id).get("name", out_id))
+			return "✨ %s: Siap Ambil %s!" % [m_name, out_name]
+		if out_id != "":
+			var proc_name: String = str(GameData.get_item(out_id).get("name", out_id))
+			return "⚙️ %s: %s (%dj lg)" % [m_name, proc_name, hours_rem]
+		return "🪵 %s: Kosong (Isi bahan)" % m_name
+	var state: Dictionary = tiles.get(k, {})
 	if state.is_empty():
 		return ""
+	if state.get("sprinkler_lv2", false):
+		return "💧 Sprinkler Lv2 (Area 5x5)"
 	if state.get("tree", false):
 		return "🌲 Pohon (Tebang dgn Kapak)"
 
@@ -746,7 +1049,8 @@ func _has_scarecrow_near(grid_pos: Vector2i) -> bool:
 func is_valid_farm_spawn_tile(grid_pos: Vector2i) -> bool:
 	if _is_blocked_landmark_or_zone(grid_pos):
 		return false
-	if decorations.has(_key(grid_pos)):
+	var k: String = _key(grid_pos)
+	if decorations.has(k) or machines.has(k):
 		return false
 	# Paths from WorldTilemapBuilder
 	if grid_pos.y == -2 and grid_pos.x >= -7 and grid_pos.x <= 8:
@@ -882,6 +1186,28 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 						var nk := "%d,%d" % [sx + dx, sy + dy]
 						if tiles.has(nk) and tiles[nk].get("tilled", false):
 							tiles[nk]["watered"] = true
+	# Auto-water 5x5 around placed Sprinkler Lv2
+	for k in tiles.keys():
+		if tiles[k].get("sprinkler_lv2", false):
+			var parts: PackedStringArray = k.split(",")
+			if parts.size() == 2:
+				var sx: int = int(parts[0])
+				var sy: int = int(parts[1])
+				for dx in range(-2, 3):
+					for dy in range(-2, 3):
+						if dx == 0 and dy == 0:
+							continue
+						var nk := "%d,%d" % [sx + dx, sy + dy]
+						if tiles.has(nk) and tiles[nk].get("tilled", false):
+							tiles[nk]["watered"] = true
+	# Finish overnight artisan machine batches
+	for mk in machines.keys():
+		var m: Dictionary = machines[mk]
+		if str(m.get("output_item", "")) != "" and int(m.get("hours_remaining", 0)) > 0:
+			m["hours_remaining"] = 0
+			_machine_dirty = true
+	_machine_minute_accum = 0
+	_last_machine_minute = TimeManager.START_MINUTE
 	# Respawn trees slowly up to 6
 	_spawn_trees(6)
 	spawn_daily_forageables(randi_range(3, 6))

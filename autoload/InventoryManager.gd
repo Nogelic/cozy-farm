@@ -430,7 +430,7 @@ func submit_festival_entry(item_id: String, quality: int = 0, slot_index: int = 
 		return { "ok": false, "reason": "already_entered" }
 	var item_def := GameData.get_item(item_id)
 	var cat: String = str(item_def.get("category", ""))
-	if not (cat in ["crop", "forage", "fish", "animal_product", "food"]):
+	if not (cat in ["crop", "forage", "fish", "animal_product", "food", "artisan"]):
 		return { "ok": false, "reason": "invalid_category" }
 	var removed: bool = false
 	if slot_index >= 0 and slot_index < slots.size() and str(slots[slot_index].get("item_id", "")) == item_id:

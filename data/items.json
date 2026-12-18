@@ -73,5 +73,13 @@
   { "id": "gem_quartz", "name": "Kuarsa", "category": "mineral", "sell_price": 25, "stack_max": 999, "edible": false, "sprite_id": "spr_gem_quartz" },
   { "id": "gem_amethyst", "name": "Kecubung", "category": "mineral", "sell_price": 55, "stack_max": 999, "edible": false, "sprite_id": "spr_gem_amethyst" },
   { "id": "gem_ruby", "name": "Rubi", "category": "mineral", "sell_price": 110, "stack_max": 999, "edible": false, "sprite_id": "spr_gem_ruby" },
-  { "id": "gem_emerald", "name": "Zamrud", "category": "mineral", "sell_price": 140, "stack_max": 999, "edible": false, "sprite_id": "spr_gem_emerald" }
+  { "id": "gem_emerald", "name": "Zamrud", "category": "mineral", "sell_price": 140, "stack_max": 999, "edible": false, "sprite_id": "spr_gem_emerald" },
+  { "id": "artisan_preserves_jar", "name": "Gentong Selai", "category": "craft", "sell_price": 80, "stack_max": 10, "edible": false, "sprite_id": "spr_artisan_preserves_jar" },
+  { "id": "artisan_cheese_press", "name": "Pengepres Keju", "category": "craft", "sell_price": 95, "stack_max": 10, "edible": false, "sprite_id": "spr_artisan_cheese_press" },
+  { "id": "sprinkler_lv2", "name": "Sprinkler Lv2", "category": "craft", "sell_price": 180, "stack_max": 10, "edible": false, "sprite_id": "spr_sprinkler_lv2" },
+  { "id": "artisan_berry_jam", "name": "Selai Beri Artisan", "category": "artisan", "sell_price": 180, "stack_max": 99, "edible": true, "energy_restore": 55, "health_restore": 20, "sprite_id": "spr_artisan_berry_jam" },
+  { "id": "artisan_pickles", "name": "Acar Sayur", "category": "artisan", "sell_price": 210, "stack_max": 99, "edible": true, "energy_restore": 55, "health_restore": 20, "sprite_id": "spr_artisan_pickles" },
+  { "id": "artisan_aged_cheese", "name": "Keju Tua", "category": "artisan", "sell_price": 190, "stack_max": 99, "edible": true, "energy_restore": 70, "health_restore": 30, "sprite_id": "spr_artisan_aged_cheese" },
+  { "id": "artisan_golden_cheese", "name": "Keju Emas", "category": "artisan", "sell_price": 340, "stack_max": 99, "edible": true, "energy_restore": 100, "health_restore": 45, "sprite_id": "spr_artisan_golden_cheese" },
+  { "id": "trophy_ancient_tree", "name": "Piala Pohon Kuno", "category": "trophy", "sell_price": 0, "stack_max": 1, "edible": false, "sprite_id": "spr_trophy_ancient_tree" }
 ]

@@ -164,8 +164,11 @@ func _has_meaningful_progress(parsed: Dictionary) -> bool:
 			var st: Variant = tiles_dict[k]
 			if typeof(st) == TYPE_DICTIONARY:
 				var td: Dictionary = st
-				if td.get("tilled", false) or str(td.get("crop_id", "")) != "" or td.get("sprinkler", false) or td.get("scarecrow", false):
+				if td.get("tilled", false) or str(td.get("crop_id", "")) != "" or td.get("sprinkler", false) or td.get("sprinkler_lv2", false) or td.get("scarecrow", false):
 					return true
+	var machines_raw: Variant = parsed.get("machines", {})
+	if typeof(machines_raw) == TYPE_DICTIONARY and not (machines_raw as Dictionary).is_empty():
+		return true
 	var alm_raw: Variant = p.get("almanac", {})
 	if typeof(alm_raw) == TYPE_DICTIONARY and not (alm_raw as Dictionary).is_empty():
 		return true
@@ -322,12 +325,14 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		"friendship": FriendshipManager.relations,
 		"npc_gifted_today": FriendshipManager.npc_gifted_today.duplicate(true),
 		"npc_milestones": FriendshipManager.npc_milestones.duplicate(true),
+		"seen_heart_events": FriendshipManager.seen_heart_events.duplicate(),
 		"weekly_quests": saved_weekly_quests,
 		"festival_trophies": InventoryManager.festival_trophies.duplicate(true),
 		"festival_entered_season": InventoryManager.festival_entered_season,
 		"animals": animals_raw,
 		"trough_hay": int(extra.get("trough_hay", 0)),
 		"decorations": extra.get("decorations", {}),
+		"machines": extra.get("machines", {}),
 		"mine_floor": extra.get("mine_floor", 1),
 		"max_mine_floor": extra.get("max_mine_floor", 1),
 		"mine_deepest_floor": extra.get("mine_deepest_floor", extra.get("max_mine_floor", 1)),
@@ -525,6 +530,13 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	FriendshipManager.npc_gifted_today = loaded_gifted.duplicate(true) if typeof(loaded_gifted) == TYPE_DICTIONARY else {}
 	var loaded_milestones: Variant = parsed.get("npc_milestones", {})
 	FriendshipManager.npc_milestones = loaded_milestones.duplicate(true) if typeof(loaded_milestones) == TYPE_DICTIONARY else {}
+	FriendshipManager.seen_heart_events.clear()
+	var loaded_events: Variant = parsed.get("seen_heart_events", [])
+	if typeof(loaded_events) == TYPE_ARRAY:
+		for ev_id in loaded_events:
+			var ev_str: String = str(ev_id)
+			if ev_str != "" and not (ev_str in FriendshipManager.seen_heart_events):
+				FriendshipManager.seen_heart_events.append(ev_str)
 	var loaded_trophies: Variant = parsed.get("festival_trophies", {})
 	InventoryManager.festival_trophies = loaded_trophies.duplicate(true) if typeof(loaded_trophies) == TYPE_DICTIONARY else {}
 	InventoryManager.festival_entered_season = str(parsed.get("festival_entered_season", ""))

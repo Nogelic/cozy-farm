@@ -49,6 +49,12 @@ func rebuild(farm_tiles: Node = null) -> void:
 					var cell := _parse_cell(str(k))
 					if cell != Vector2i(999999, 999999):
 						_set_solid_safe(cell, true)
+		var machines_dict: Variant = farm_tiles.get("machines")
+		if typeof(machines_dict) == TYPE_DICTIONARY:
+			for k in machines_dict.keys():
+				var cell := _parse_cell(str(k))
+				if cell != Vector2i(999999, 999999):
+					_set_solid_safe(cell, true)
 
 func _set_solid_safe(cell: Vector2i, solid: bool) -> void:
 	if grid.is_in_boundsv(cell):

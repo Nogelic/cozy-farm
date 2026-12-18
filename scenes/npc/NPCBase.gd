@@ -146,9 +146,9 @@ func _spawn_heart_popup() -> void:
 static func is_auto_giftable(item_id: String) -> bool:
 	if item_id == "":
 		return false
-	if item_id.begins_with("tool_") or item_id.begins_with("seed_") or item_id.begins_with("craft_") or item_id.begins_with("deco_") or item_id.begins_with("sprinkler") or item_id.begins_with("ore_") or item_id.begins_with("bar_"):
+	if item_id.begins_with("tool_") or item_id.begins_with("seed_") or item_id.begins_with("craft_") or item_id.begins_with("deco_") or item_id.begins_with("sprinkler") or item_id.begins_with("ore_") or item_id.begins_with("bar_") or item_id.begins_with("trophy_"):
 		return false
-	if item_id in ["res_wood", "res_stone", "item_hay"]:
+	if item_id in ["res_wood", "res_stone", "item_hay", "artisan_preserves_jar", "artisan_cheese_press"]:
 		return false
 	return true
 
@@ -193,6 +193,10 @@ func interact() -> void:
 	var talk_milestone: Dictionary = FriendshipManager.check_and_grant_milestone(npc_id)
 	if not talk_milestone.is_empty():
 		EventBus.toast_requested.emit(str(talk_milestone.get("reward_text", "")))
+	var heart_ev: Dictionary = FriendshipManager.get_next_unseen_heart_event(npc_id)
+	if not heart_ev.is_empty() and EventBus.has_signal("heart_event_requested") and EventBus.heart_event_requested.get_connections().size() > 0:
+		EventBus.heart_event_requested.emit(npc_id, heart_ev)
+		return
 	var fest: String = TimeManager.get_today_festival()
 	var contest_msg: String = ""
 	if fest != "":

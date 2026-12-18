@@ -66,6 +66,14 @@ const ITEM_SPECS := {
 	"forage_berry": [SHEET_CROPS, 0, 112],
 	"forage_mushroom": [SHEET_CROPS, 16, 112],
 	"forage_wildflower": [SHEET_CROPS, 32, 112],
+	"artisan_preserves_jar": [SHEET_CROPS, 80, 96],
+	"artisan_cheese_press": [SHEET_CROPS, 96, 96],
+	"sprinkler_lv2": [SHEET_CROPS, 112, 96],
+	"artisan_berry_jam": [SHEET_CROPS, 48, 112],
+	"artisan_pickles": [SHEET_CROPS, 64, 112],
+	"artisan_aged_cheese": [SHEET_CROPS, 80, 112],
+	"artisan_golden_cheese": [SHEET_CROPS, 96, 112],
+	"trophy_ancient_tree": [SHEET_CROPS, 112, 112],
 
 	# Animal Products, Hay & Farm Decorations (animals_and_decor.png)
 	"prod_egg": [SHEET_ANIMALS, 0, 16],

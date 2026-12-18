@@ -32,7 +32,80 @@
         { "minute": 1020, "location": "loc_town", "x": 7, "y": 4 },
         { "minute": 1260, "location": "loc_town", "x": 5, "y": 3 }
       ]
-    }
+    },
+    "heart_events": [
+      {
+        "id": "aria_2",
+        "hearts": 2,
+        "title": "Bisikan Tunas Pertama",
+        "beats": [
+          "Aria menempelkan tangannya ke batang pohon tua di tepi alun-alun sambil memejamkan mata.",
+          "\"Akar-akar di lembah ini mulai mengingat langkah kakimu setiap pagi,\" bisiknya hangat."
+        ],
+        "choices": [
+          {
+            "label": "Aku ingin belajar mendengar suara alam bersamamu.",
+            "points": 25,
+            "reply": "Aria tersenyum cerah. \"Mari kita jaga tunas-tunas lembah ini bersama!\""
+          },
+          {
+            "label": "Yang penting panen warga tetap aman dan subur.",
+            "points": 10,
+            "reply": "Aria mengangguk lembut. \"Niat tulusmu sudah cukup menenangkan hutan.\""
+          }
+        ],
+        "reward_item": "seed_moonberry",
+        "reward_qty": 1
+      },
+      {
+        "id": "aria_5",
+        "hearts": 5,
+        "title": "Rahasia Embun Pohon Kuno",
+        "beats": [
+          "Di bawah naungan daun berkilau, Aria menyeduh teh dari kelopak bunga liar.",
+          "\"Pohon Kuno di desa kita hanya berbunga penuh bila ladang dan hutan hidup berdampingan.\"",
+          "\"Setiap kebaikanmu di kebun perlahan membangunkan mana purbanya.\""
+        ],
+        "choices": [
+          {
+            "label": "Mari kita bangkitkan kembali Pohon Kuno bersama!",
+            "points": 25,
+            "reply": "Aria menggenggam cangkirnya dengan haru. \"Bersamamu, lembah ini pasti bersinar lagi.\""
+          },
+          {
+            "label": "Aku akan terus menyiram dan merawat kebun tiap hari.",
+            "points": 10,
+            "reply": "Aria tersenyum tenang. \"Kesetiaan pada rutinitas adalah sihir paling murni.\""
+          }
+        ],
+        "reward_item": "food_honey_herb_tea",
+        "reward_qty": 1
+      },
+      {
+        "id": "aria_8",
+        "hearts": 8,
+        "title": "Janji di Bawah Kanopi Cahaya",
+        "beats": [
+          "Kunang-kunang senja berputar mengelilingi Aria saat angin membawa aroma stroberi dan moonberry.",
+          "\"Dulu kupikir penjaga hutan harus selalu berjalan sendirian... tapi hadirmu mengubah segalanya.\"",
+          "\"Terima kasih sudah menjadikan desa ini rumah yang hangat bagi manusia dan roh alam.\""
+        ],
+        "choices": [
+          {
+            "label": "Desa ini adalah rumah kita bersama, Aria.",
+            "points": 25,
+            "reply": "Pipi Aria merona lembut di bawah cahaya kunang-kunang. \"Selamanya bersama lembah ini.\""
+          },
+          {
+            "label": "Kita semua hanya saling menjaga, kok.",
+            "points": 10,
+            "reply": "Aria tertawa kecil penuh syukur. \"Kerendahan hatimu selalu meneduhkan.\""
+          }
+        ],
+        "reward_item": "food_golden_pudding",
+        "reward_qty": 1
+      }
+    ]
   },
   {
     "id": "npc_bima",
@@ -67,6 +140,79 @@
         { "minute": 1080, "location": "loc_town", "x": 8, "y": 3 },
         { "minute": 1260, "location": "loc_town", "x": 18, "y": 6 }
       ]
-    }
+    },
+    "heart_events": [
+      {
+        "id": "bima_2",
+        "hearts": 2,
+        "title": "Bara Pertama di Paron",
+        "beats": [
+          "Bima menyeka peluh di dahinya sambil membolak-balik batangan logam yang masih membara.",
+          "\"Banyak orang takut turun ke gua, tapi kau malah rajin membawa batu dan bijih segar!\""
+        ],
+        "choices": [
+          {
+            "label": "Ajari aku teknik menempa agar alatku makin tangguh!",
+            "points": 25,
+            "reply": "Bima tertawa lepas. \"Nah, itu baru semangat penambang sejati!\""
+          },
+          {
+            "label": "Aku cuma butuh bahan buat memperbaiki kebun.",
+            "points": 10,
+            "reply": "Bima mengangguk mantap. \"Tujuan yang jelas bikin ayunan beliung makin akurat!\""
+          }
+        ],
+        "reward_item": "bar_copper",
+        "reward_qty": 2
+      },
+      {
+        "id": "bima_5",
+        "hearts": 5,
+        "title": "Gema Kristal Lantai Dalam",
+        "beats": [
+          "Bima mengeluarkan sebongkah kuarsa berkilau dari tas kulitnya di dekat perapian.",
+          "\"Kakekku bilang, di balik dinding gua terdalam ada urat besi dan emas yang bernyanyi saat dipukul.\"",
+          "\"Cuma mereka yang sabar dan menghormati batu yang bisa mendengar nadanya.\""
+        ],
+        "choices": [
+          {
+            "label": "Suatu hari aku ingin menaklukkan lantai terdalam bersamamu!",
+            "points": 25,
+            "reply": "Bima menepuk bahumu keras. \"Palu dan lenteraku siap kapan saja kau turun!\""
+          },
+          {
+            "label": "Jangan lupa istirahat dan makan yang cukup, Bima.",
+            "points": 10,
+            "reply": "Bima terkekeh. \"Haha, kau mulai terdengar seperti ibuku—tapi makasih perhatiannya!\""
+          }
+        ],
+        "reward_item": "bar_iron",
+        "reward_qty": 2
+      },
+      {
+        "id": "bima_8",
+        "hearts": 8,
+        "title": "Karya Terbaik Sang Pandai Besi",
+        "beats": [
+          "Di bengkel yang hangat oleh api tungku, Bima menyerahkan batang emas murni yang baru ditempanya.",
+          "\"Selama bertahun-tahun aku menempa hanya untuk mengisi hari. Tapi melihat kebunmu tumbuh pesat...\"",
+          "\"Kau membuat seluruh lembah ini kembali punya masa depan, kawan seperjuanganku.\""
+        ],
+        "choices": [
+          {
+            "label": "Kebun ini takkan semaju ini tanpa alat tempaanmu, Bima!",
+            "points": 25,
+            "reply": "Mata Bima berkaca-kaca bangga. \"Kita bangun desa ini bareng-bareng sampai tua!\""
+          },
+          {
+            "label": "Terima kasih sudah selalu jadi rekan yang bisa diandalkan.",
+            "points": 10,
+            "reply": "Bima menyeringai lebar. \"Kapan pun kau butuh baja atau batu, pintu bengkelku selalu terbuka!\""
+          }
+        ],
+        "reward_item": "bar_gold",
+        "reward_qty": 1
+      }
+    ]
   }
 ]

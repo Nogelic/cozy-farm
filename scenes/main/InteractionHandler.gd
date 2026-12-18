@@ -54,11 +54,21 @@ static func get_context_action_label(main: Node2D) -> String:
 					return "Siram"
 		if active_id == "tool_scythe" and state.get("withered", false):
 			return "Sabit"
-		if active_id == "tool_axe" and (state.get("tree", false) or state.get("sprinkler", false) or state.get("scarecrow", false)):
+		if active_id == "tool_axe" and (state.get("tree", false) or state.get("sprinkler", false) or state.get("sprinkler_lv2", false) or state.get("scarecrow", false)):
 			return "Tebang" if state.get("tree", false) else "Ambil"
+		if ft.get("machines") != null and ft.machines.has(k):
+			var m: Dictionary = ft.machines[k]
+			var out_id: String = str(m.get("output_item", ""))
+			if out_id != "" and int(m.get("hours_remaining", 0)) <= 0:
+				return "Ambil"
+			if out_id == "" and active_id in ["tool_axe", "tool_pickaxe"]:
+				return "Ambil"
+			if out_id == "":
+				return "Proses"
+			return "Cek"
 		if ft.get("decorations") != null and ft.decorations.has(k) and active_id in ["tool_hoe", "tool_axe", "tool_pickaxe"]:
 			return "Ambil"
-		if active_id.begins_with("deco_"):
+		if active_id.begins_with("deco_") or active_id in ["artisan_preserves_jar", "artisan_cheese_press", "sprinkler_lv2"]:
 			return "Pasang"
 		if active_id.begins_with("seed_") and state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false):
 			return "Tanam"
@@ -263,9 +273,10 @@ static func handle_tile_tap(main: Node2D, world_pos: Vector2) -> String:
 				active_id = smart_id
 	var dist: float = main.player.global_position.distance_to(tile_center)
 	var has_deco: bool = ft != null and ft.get("decorations") != null and ft.decorations.has(k)
-	var can_interact_empty: bool = (active_id in ["tool_hoe", "craft_sprinkler", "craft_scarecrow"] or active_id.begins_with("deco_")) and dist <= INTERACT_RANGE
+	var has_machine: bool = ft != null and ft.get("machines") != null and ft.machines.has(k)
+	var can_interact_empty: bool = (active_id in ["tool_hoe", "craft_sprinkler", "sprinkler_lv2", "craft_scarecrow", "artisan_preserves_jar", "artisan_cheese_press"] or active_id.begins_with("deco_")) and dist <= INTERACT_RANGE
 
-	if not state.is_empty() or has_deco or can_interact_empty:
+	if not state.is_empty() or has_deco or has_machine or can_interact_empty:
 		if ft != null and ft.has_method("set_target_grid_pos"):
 			ft.set_target_grid_pos(grid_pos)
 		if dist <= INTERACT_RANGE:

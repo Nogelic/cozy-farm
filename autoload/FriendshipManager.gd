@@ -9,6 +9,7 @@ var relations: Dictionary = {}
 var weekly_quests: Dictionary = {}
 var npc_gifted_today: Dictionary = {}
 var npc_milestones: Dictionary = {}
+var seen_heart_events: Array[String] = []
 
 func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
@@ -18,6 +19,7 @@ func reset_state() -> void:
 	weekly_quests.clear()
 	npc_gifted_today.clear()
 	npc_milestones.clear()
+	seen_heart_events.clear()
 
 func _ensure_npc(npc_id: String) -> Dictionary:
 	if not relations.has(npc_id):
@@ -75,6 +77,65 @@ func check_and_grant_milestone(npc_id: String) -> Dictionary:
 		InventoryManager.add_gold(150)
 		return { "hearts": 4, "reward_text": "Hadiah Persahabatan 4♥: +150g!" }
 	return {}
+
+func has_seen_heart_event(event_id: String) -> bool:
+	return event_id != "" and (event_id in seen_heart_events)
+
+func mark_heart_event_seen(event_id: String) -> void:
+	if event_id != "" and not (event_id in seen_heart_events):
+		seen_heart_events.append(event_id)
+
+func get_next_unseen_heart_event(npc_id: String) -> Dictionary:
+	var npc_def: Dictionary = GameData.get_npc(npc_id)
+	var raw_events: Variant = npc_def.get("heart_events", [])
+	if typeof(raw_events) != TYPE_ARRAY:
+		return {}
+	var hearts: int = get_hearts(npc_id)
+	var best_ev: Dictionary = {}
+	var best_hearts: int = 999
+	for raw in raw_events:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var ev: Dictionary = raw
+		var ev_id: String = str(ev.get("id", ""))
+		var req_hearts: int = int(ev.get("hearts", 99))
+		if ev_id != "" and hearts >= req_hearts and not has_seen_heart_event(ev_id):
+			if req_hearts < best_hearts:
+				best_hearts = req_hearts
+				best_ev = ev.duplicate(true)
+				best_ev["npc_id"] = npc_id
+	return best_ev
+
+func complete_heart_event(npc_id: String, event_def: Dictionary, choice_index: int) -> Dictionary:
+	var ev_id: String = str(event_def.get("id", ""))
+	if ev_id == "" or has_seen_heart_event(ev_id):
+		return { "ok": false, "reason": "already_seen" }
+	mark_heart_event_seen(ev_id)
+	var choices: Array = event_def.get("choices", [])
+	var safe_idx: int = clampi(choice_index, 0, maxi(0, choices.size() - 1))
+	var chosen: Dictionary = choices[safe_idx] if safe_idx < choices.size() and typeof(choices[safe_idx]) == TYPE_DICTIONARY else {}
+	var pts: int = int(chosen.get("points", 10))
+	add_points(npc_id, pts)
+	var reply: String = str(chosen.get("reply", "Terima kasih sudah meluangkan waktu."))
+	var reward_item: String = str(event_def.get("reward_item", ""))
+	var reward_qty: int = maxi(1, int(event_def.get("reward_qty", 1)))
+	var reward_granted: bool = false
+	var bag_full: bool = false
+	if reward_item != "":
+		if InventoryManager.add_item(reward_item, reward_qty):
+			reward_granted = true
+		else:
+			bag_full = true
+	return {
+		"ok": true,
+		"event_id": ev_id,
+		"points": pts,
+		"reply": reply,
+		"reward_item": reward_item,
+		"reward_qty": reward_qty,
+		"reward_granted": reward_granted,
+		"bag_full": bag_full
+	}
 
 func give_gift(npc_id: String, item_id: String, npc_def: Dictionary) -> bool:
 	var rel := _ensure_npc(npc_id)

@@ -109,6 +109,9 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 		var decos_raw: Variant = saved.get("decorations", {})
 		if farm_tiles.has_method("set_decorations_data"):
 			farm_tiles.set_decorations_data(decos_raw if typeof(decos_raw) == TYPE_DICTIONARY else {})
+		var machines_raw: Variant = saved.get("machines", {})
+		if farm_tiles.has_method("set_machines_data"):
+			farm_tiles.set_machines_data(machines_raw if typeof(machines_raw) == TYPE_DICTIONARY else {})
 	_last_tile_rev = -1
 	_last_hud_gpos = Vector2i(999999, 999999)
 	_last_ctx_pos = Vector2(999999, 999999)
@@ -254,6 +257,7 @@ func _get_save_extra() -> Dictionary:
 		"animals": animal_manager.animals if animal_manager else [],
 		"trough_hay": animal_manager.trough_hay if animal_manager else 0,
 		"decorations": farm_tiles.decorations.duplicate(true) if farm_tiles else {},
+		"machines": farm_tiles.machines.duplicate(true) if farm_tiles else {},
 		"mine_floor": current_mine_floor,
 		"max_mine_floor": max_mine_floor,
 		"mine_deepest_floor": max_mine_floor,

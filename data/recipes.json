@@ -266,5 +266,38 @@
       { "item_id": "forage_mushroom", "qty": 1 },
       { "item_id": "prod_milk", "qty": 1 }
     ]
+  },
+  {
+    "id": "recipe_preserves_jar",
+    "type": "craft",
+    "output_item_id": "artisan_preserves_jar",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "res_wood", "qty": 25 },
+      { "item_id": "res_stone", "qty": 15 },
+      { "item_id": "res_coal", "qty": 2 }
+    ]
+  },
+  {
+    "id": "recipe_cheese_press",
+    "type": "craft",
+    "output_item_id": "artisan_cheese_press",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "res_wood", "qty": 25 },
+      { "item_id": "res_stone", "qty": 15 },
+      { "item_id": "bar_iron", "qty": 2 }
+    ]
+  },
+  {
+    "id": "recipe_sprinkler_lv2",
+    "type": "craft",
+    "output_item_id": "sprinkler_lv2",
+    "output_qty": 1,
+    "ingredients": [
+      { "item_id": "bar_iron", "qty": 2 },
+      { "item_id": "bar_gold", "qty": 2 },
+      { "item_id": "gem_quartz", "qty": 1 }
+    ]
   }
 ]
