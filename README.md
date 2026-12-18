@@ -8,11 +8,11 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | --- | --- |
 | Engine | Godot 4.3 (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT (`82/82` tests passing across 13 suites, `1,438` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks) |
+| Automated Tests | GUT (`86/86` tests passing across 14 suites, `1,504` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks) |
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 21` / `targetSdk 34` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.2.0` (`versionCode 9`) |
+| Version | `1.2.1` (`versionCode 10`) |
 
 ---
 
@@ -96,6 +96,22 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 
 ---
 
+## Features (`v1.2.1` — "Security, Core Logic & Mobile UX Hardening")
+
+### Security Hardening
+- `android:allowBackup=false` (`0` Android permissions) in release exports.
+- Strict `COZYFARM1` type/schema validation, `upgrades` allowlist, sanitized `farm_name` preview, and occupied-slot overwrite confirmation on save import.
+
+### Gameplay & Core Logic
+- Closed Day-1 `CraftPanel` cooking bypass (`18` structured cooking recipes gated to House Lv2 Kitchen).
+- Added Mine cavern wall & per-rock colliders, withered crop harvest guard, Pond decoration block, anti-stacking & tree trunk colliders, and balanced Scarecrow/Glowshroom/Melon/Pumpkin economy.
+
+### Mobile UI & UX
+- Warm wood `TopBar` backdrop, centered `TreePanel` & modal SafeArea alignment, and non-overlapping `ToastPill`/buff/tutorial layout.
+- Non-giftable raw materials guard, walk-to-pet animals, tool-safe `BagPanel` sorting + quick-sell confirmation, and `ShopUI` `x10`/`x5` bulk buy with scroll preservation.
+
+---
+
 ## Directory Structure
 
 ```text
@@ -104,7 +120,7 @@ cozy-farm-android/
 ├── scenes/         # Farm, player, animals, NPCs, objects, mine, minigames, and UI scenes
 ├── data/           # JSON definitions (crops.json, items.json, npcs.json, recipes.json)
 ├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized Ogg Vorbis/WAV audio
-└── tests/          # 13 GUT test suites (82 tests)
+└── tests/          # 14 GUT test suites (86 tests)
 ```
 
 ---
