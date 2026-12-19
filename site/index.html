@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cozy Farm — 100% Offline Pixel Farming RPG for Android</title>
+  <meta name="description" content="Cozy Farm is a 100% offline 4-season pixel farming RPG for Android. Grow crops, raise animals &amp; Spirit Fox, mine 15 floors, craft artisan goods. Zero ads.">
+  <link rel="canonical" href="https://nogelic.github.io/cozy-farm/">
+  <link rel="alternate" hreflang="en" href="https://nogelic.github.io/cozy-farm/">
+  <link rel="alternate" hreflang="id" href="https://nogelic.github.io/cozy-farm/id/">
+  <link rel="alternate" hreflang="x-default" href="https://nogelic.github.io/cozy-farm/">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <meta property="og:title" content="Cozy Farm — 100% Offline Pixel Farming RPG for Android">
+  <meta property="og:description" content="4-season pixel farming RPG: crops, Spirit Fox, 15-floor Mine, Artisan Machines, Sprinkler Lv2, Aria &amp; Bima Heart Events, Ancient Tree endgame. Zero ads.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nogelic.github.io/cozy-farm/">
+  <meta property="og:image" content="https://nogelic.github.io/cozy-farm/assets/og-cover-1200x630.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cozy Farm — Offline Pixel Farming RPG">
+  <meta name="twitter:description" content="100% Offline, Zero Ads, Zero Permissions. Grow, craft, mine, and befriend Aria &amp; Bima on Android.">
+  <meta name="twitter:image" content="https://nogelic.github.io/cozy-farm/assets/og-cover-1200x630.png">
+  <style>
+    :root {
+      --bg: #1f2d1b;
+      --surface: #2a3c24;
+      --card: #33492c;
+      --border: #557847;
+      --text: #f5f2e6;
+      --muted: #c9d4be;
+      --accent: #f2c94c;
+      --accent-dark: #c99a1e;
+      --green: #63ab3f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    header {
+      background: var(--surface);
+      border-bottom: 3px solid var(--border);
+      padding: 12px 0;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+    .pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+    .nav-links { display: flex; align-items: center; gap: 14px; font-size: 0.95rem; }
+    .lang-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .hero {
+      padding: 28px 0 20px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (min-width: 820px) {
+      .hero { grid-template-columns: 1.05fr 1fr; padding: 40px 0 28px; }
+    }
+    h1 { margin: 0 0 10px; font-size: clamp(1.7rem, 4vw, 2.5rem); line-height: 1.15; color: var(--accent); }
+    .lead { margin: 0 0 16px; color: var(--muted); font-size: 1.05rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .badge {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-block;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-weight: 800;
+      border: 2px solid transparent;
+    }
+    .btn-primary { background: var(--accent); color: #1b2416; border-color: var(--accent-dark); }
+    .btn-secondary { background: var(--card); color: var(--text); border-color: var(--border); }
+    .banner-card {
+      background: var(--surface);
+      border: 3px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .banner-card img { display: block; width: 100%; height: auto; }
+    section { padding: 24px 0; }
+    h2 { margin: 0 0 14px; font-size: 1.4rem; color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 1.05rem; color: #fff4c2; }
+    .card p { margin: 0; font-size: 0.93rem; color: var(--muted); }
+    details {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    summary { font-weight: 700; cursor: pointer; color: #fff4c2; }
+    details p { margin: 8px 0 0; color: var(--muted); font-size: 0.94rem; }
+    footer {
+      border-top: 3px solid var(--border);
+      background: var(--surface);
+      padding: 18px 0;
+      margin-top: 24px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .foot-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Cozy Farm",
+    "description": "100% offline 4-season pixel farming RPG for Android featuring crops, livestock, Spirit Fox, a 15-floor Mine, Artisan Machines, Sprinkler Lv2, Heart Events, and Ancient Tree endgame.",
+    "genre": ["Simulation", "Role-Playing"],
+    "playMode": "SinglePlayer",
+    "gamePlatform": "Android",
+    "inLanguage": ["en", "id"],
+    "applicationCategory": "Game",
+    "image": "https://nogelic.github.io/cozy-farm/assets/og-cover-1200x630.png",
+    "url": "https://nogelic.github.io/cozy-farm/"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Cozy Farm",
+    "operatingSystem": "Android 5.0+",
+    "softwareVersion": "1.4.0",
+    "applicationCategory": "GameApplication",
+    "permissions": "None",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "url": "https://nogelic.github.io/cozy-farm/"
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="./">
+        <img class="pixel" src="assets/icon-512.png" alt="Cozy Farm icon" width="36" height="36">
+        <span>Cozy Farm</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#faq">FAQ</a>
+        <a href="privacy.html">Privacy</a>
+        <a class="lang-pill" href="id/" hreflang="id">ID</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Plant, Craft &amp; Unwind — 100% Offline</h1>
+        <p class="lead">
+          Cozy Farm is a handcrafted 2D pixel-art farming RPG built for Android.
+          Grow seasonal crops, befriend the Spirit Fox, explore a 15-floor Mine,
+          and build your dream homestead with zero ads and zero tracking.
+        </p>
+        <div class="badges">
+          <span class="badge">100% Offline</span>
+          <span class="badge">Zero Ads</span>
+          <span class="badge">Zero Permissions</span>
+          <span class="badge">v1.4.0</span>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">Download on GitHub Releases</a>
+          <a class="btn btn-secondary" href="#stores">Play Store &amp; itch.io</a>
+        </div>
+      </div>
+      <div class="banner-card">
+        <img class="pixel" src="assets/feature-graphic-1024x500.png" alt="Cozy Farm pixel-art meadow with house, crops, Sprinkler Lv2, Artisan machines, and Spirit Fox" width="1024" height="500">
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>What's Inside Cozy Farm v1.4.0</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>4-Season Farming</h3>
+          <p>Sow Parsnips, Strawberries, Melons, Pumpkins, Moonberries, and Glowshrooms across Spring, Summer, Autumn, and Winter festivals.</p>
+        </article>
+        <article class="card">
+          <h3>Livestock &amp; Spirit Fox</h3>
+          <p>Raise Chickens and Cows for golden produce, and welcome the mystical Spirit Fox companion to your pasture.</p>
+        </article>
+        <article class="card">
+          <h3>15-Floor Mine</h3>
+          <p>Delve into 15 subterranean floors for Copper, Iron, Gold, Quartz, Amethyst, Ruby, Emerald, and the Slime Boss.</p>
+        </article>
+        <article class="card">
+          <h3>Artisan Machines</h3>
+          <p>Craft Preserves Jars and Cheese Presses to turn harvests into high-value Berry Jam, Pickles, Aged Cheese, and Golden Cheese.</p>
+        </article>
+        <article class="card">
+          <h3>Sprinkler Lv2 (5x5)</h3>
+          <p>Upgrade your farm automation with 5x5 Sprinklers that water up to 24 surrounding crop tiles every morning.</p>
+        </article>
+        <article class="card">
+          <h3>Aria &amp; Bima Heart Events</h3>
+          <p>Build friendships with Aria and Bima through daily chats, favorite gifts, and multi-stage Heart Events.</p>
+        </article>
+        <article class="card">
+          <h3>Ancient Tree Endgame</h3>
+          <p>Complete seasonal milestones to awaken the Ancient Tree and earn the Golden Trophy on your homestead.</p>
+        </article>
+        <article class="card">
+          <h3>Offline Farm Card PNG</h3>
+          <p>Export a crisp pixel-art Farm Card PNG summarizing your stats, season, and achievements—saved locally on your device.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="stores">
+      <h2>Available Platforms</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>GitHub Releases (APK)</h3>
+          <p>Signed Android APK builds &amp; source releases at <a href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">github.com/Nogelic/cozy-farm/releases</a>.</p>
+        </article>
+        <article class="card">
+          <h3>Google Play Store</h3>
+          <p>Play Store AAB submission ready — listing link will appear here upon store review approval.</p>
+        </article>
+        <article class="card">
+          <h3>itch.io Indie Page</h3>
+          <p>itch.io Android &amp; showcase slot ready for public indie release.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Frequently Asked Questions</h2>
+      <details>
+        <summary>Does Cozy Farm require an internet connection?</summary>
+        <p>No. Cozy Farm runs 100% offline. All gameplay, saves, and Farm Card PNG exports stay on your device.</p>
+      </details>
+      <details>
+        <summary>Are there ads, in-app purchases, or trackers?</summary>
+        <p>Zero ads, zero microtransactions, zero analytics SDKs, and zero Android runtime permissions.</p>
+      </details>
+      <details>
+        <summary>Which Android devices are supported?</summary>
+        <p>Android 5.0+ (arm64-v8a / armeabi-v7a) with OpenGL ES 3.0 / GL Compatibility support.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-row">
+      <span>Cozy Farm v1.4.0 • Built with Godot 4.3 • CC0 Pixel Art</span>
+      <span><a href="privacy.html">Privacy Policy</a> • <a href="id/">Bahasa Indonesia</a></span>
+    </div>
+  </footer>
+</body>
+</html>

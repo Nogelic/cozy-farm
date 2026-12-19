@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cozy Farm — Game RPG Berkebun Pixel 100% Offline Android</title>
+  <meta name="description" content="Cozy Farm adalah RPG berkebun pixel 4 musim 100% offline di Android. Tanam panen, pelihara hewan &amp; Spirit Fox, tambang 15 lantai, tanpa iklan.">
+  <link rel="canonical" href="https://nogelic.github.io/cozy-farm/id/">
+  <link rel="alternate" hreflang="en" href="https://nogelic.github.io/cozy-farm/">
+  <link rel="alternate" hreflang="id" href="https://nogelic.github.io/cozy-farm/id/">
+  <link rel="alternate" hreflang="x-default" href="https://nogelic.github.io/cozy-farm/">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+  <meta property="og:title" content="Cozy Farm — Game RPG Berkebun Pixel 100% Offline Android">
+  <meta property="og:description" content="RPG berkebun pixel 4 musim: tanaman, Spirit Fox, Tambang 15 lantai, Mesin Artisan, Sprinkler Lv2, Heart Event Aria &amp; Bima, dan Ancient Tree. Tanpa iklan.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nogelic.github.io/cozy-farm/id/">
+  <meta property="og:image" content="https://nogelic.github.io/cozy-farm/assets/og-cover-1200x630.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cozy Farm — RPG Berkebun Pixel Offline">
+  <meta name="twitter:description" content="100% Offline, Tanpa Iklan, Tanpa Izin Akses. Berkebun, bertambang, dan berteman dengan Aria &amp; Bima di Android.">
+  <meta name="twitter:image" content="https://nogelic.github.io/cozy-farm/assets/og-cover-1200x630.png">
+  <style>
+    :root {
+      --bg: #1f2d1b;
+      --surface: #2a3c24;
+      --card: #33492c;
+      --border: #557847;
+      --text: #f5f2e6;
+      --muted: #c9d4be;
+      --accent: #f2c94c;
+      --accent-dark: #c99a1e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    header {
+      background: var(--surface);
+      border-bottom: 3px solid var(--border);
+      padding: 12px 0;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+    .pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+    .nav-links { display: flex; align-items: center; gap: 14px; font-size: 0.95rem; }
+    .lang-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .hero {
+      padding: 28px 0 20px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (min-width: 820px) {
+      .hero { grid-template-columns: 1.05fr 1fr; padding: 40px 0 28px; }
+    }
+    h1 { margin: 0 0 10px; font-size: clamp(1.7rem, 4vw, 2.5rem); line-height: 1.15; color: var(--accent); }
+    .lead { margin: 0 0 16px; color: var(--muted); font-size: 1.05rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .badge {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-block;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-weight: 800;
+      border: 2px solid transparent;
+    }
+    .btn-primary { background: var(--accent); color: #1b2416; border-color: var(--accent-dark); }
+    .btn-secondary { background: var(--card); color: var(--text); border-color: var(--border); }
+    .banner-card {
+      background: var(--surface);
+      border: 3px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .banner-card img { display: block; width: 100%; height: auto; }
+    section { padding: 24px 0; }
+    h2 { margin: 0 0 14px; font-size: 1.4rem; color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 1.05rem; color: #fff4c2; }
+    .card p { margin: 0; font-size: 0.93rem; color: var(--muted); }
+    details {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    summary { font-weight: 700; cursor: pointer; color: #fff4c2; }
+    details p { margin: 8px 0 0; color: var(--muted); font-size: 0.94rem; }
+    footer {
+      border-top: 3px solid var(--border);
+      background: var(--surface);
+      padding: 18px 0;
+      margin-top: 24px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .foot-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Cozy Farm",
+    "description": "Game RPG berkebun pixel 4 musim 100% offline untuk Android dengan tanaman, ternak, Spirit Fox, Tambang 15 lantai, Mesin Artisan, Sprinkler Lv2, Heart Event, dan Ancient Tree.",
+    "genre": ["Simulation", "Role-Playing"],
+    "playMode": "SinglePlayer",
+    "gamePlatform": "Android",
+    "inLanguage": ["en", "id"],
+    "applicationCategory": "Game",
+    "image": "https://nogelic.github.io/cozy-farm/assets/og-cover-1200x630.png",
+    "url": "https://nogelic.github.io/cozy-farm/id/"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Cozy Farm",
+    "operatingSystem": "Android 5.0+",
+    "softwareVersion": "1.4.0",
+    "applicationCategory": "GameApplication",
+    "permissions": "None",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "url": "https://nogelic.github.io/cozy-farm/id/"
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="./">
+        <img class="pixel" src="../assets/icon-512.png" alt="Ikon Cozy Farm" width="36" height="36">
+        <span>Cozy Farm</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="#fitur">Fitur</a>
+        <a href="#faq">FAQ</a>
+        <a href="../privacy.html">Privasi</a>
+        <a class="lang-pill" href="../" hreflang="en">EN</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Berkebun, Merakit &amp; Santai — 100% Offline</h1>
+        <p class="lead">
+          Cozy Farm adalah RPG berkebun pixel-art 2D untuk Android. Tanam komoditas
+          empat musim, temani Spirit Fox, jelajahi Tambang 15 lantai, dan bangun
+          lahan impian tanpa iklan maupun pelacakan.
+        </p>
+        <div class="badges">
+          <span class="badge">100% Offline</span>
+          <span class="badge">Tanpa Iklan</span>
+          <span class="badge">Tanpa Izin Akses</span>
+          <span class="badge">v1.4.0</span>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">Unduh di GitHub Releases</a>
+          <a class="btn btn-secondary" href="#platform">Play Store &amp; itch.io</a>
+        </div>
+      </div>
+      <div class="banner-card">
+        <img class="pixel" src="../assets/feature-graphic-1024x500.png" alt="Lahan Cozy Farm pixel-art dengan rumah, tanaman, Sprinkler Lv2, Mesin Artisan, dan Spirit Fox" width="1024" height="500">
+      </div>
+    </section>
+
+    <section id="fitur">
+      <h2>Fitur Utama Cozy Farm v1.4.0</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Pertanian 4 Musim</h3>
+          <p>Tanam Parsnip, Stroberi, Melon, Labu, Moonberry, dan Glowshroom di Spring, Summer, Autumn, serta Winter festival.</p>
+        </article>
+        <article class="card">
+          <h3>Ternak &amp; Spirit Fox</h3>
+          <p>Pelihara Ayam dan Sapi penghasil produk emas, serta ajak Spirit Fox sebagai sahabat mistis di padang rumput.</p>
+        </article>
+        <article class="card">
+          <h3>Tambang 15 Lantai</h3>
+          <p>Gali 15 lantai tambang untuk Copper, Iron, Gold, Quartz, Amethyst, Ruby, Emerald, hingga menantang Slime Boss.</p>
+        </article>
+        <article class="card">
+          <h3>Mesin Artisan</h3>
+          <p>Gunakan Preserves Jar dan Cheese Press untuk mengolah panen menjadi Berry Jam, Pickles, Aged Cheese, dan Golden Cheese.</p>
+        </article>
+        <article class="card">
+          <h3>Sprinkler Lv2 (5x5)</h3>
+          <p>Otomatiskan penyiraman dengan Sprinkler 5x5 yang menyiram hingga 24 petak tanaman setiap pagi.</p>
+        </article>
+        <article class="card">
+          <h3>Heart Event Aria &amp; Bima</h3>
+          <p>Bangun kedekatan dengan Aria dan Bima lewat obrolan harian, hadiah favorit, dan adegan Heart Event bertahap.</p>
+        </article>
+        <article class="card">
+          <h3>Endgame Ancient Tree</h3>
+          <p>Selesaikan target musiman untuk membangkitkan Ancient Tree dan meraih Golden Trophy di lahanmu.</p>
+        </article>
+        <article class="card">
+          <h3>Farm Card PNG Offline</h3>
+          <p>Ekspor kartu ringkasan lahan PNG pixel-art berisi statistik dan pencapaian—tersimpan lokal di perangkatmu.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="platform">
+      <h2>Platform Rilis</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>GitHub Releases (APK)</h3>
+          <p>Rilis APK Android bertanda tangan &amp; kode sumber di <a href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">github.com/Nogelic/cozy-farm/releases</a>.</p>
+        </article>
+        <article class="card">
+          <h3>Google Play Store</h3>
+          <p>Paket AAB Play Store siap kirim — tautan toko akan ditambahkan setelah lolos peninjauan.</p>
+        </article>
+        <article class="card">
+          <h3>Halaman Indie itch.io</h3>
+          <p>Slot rilis Android &amp; showcase itch.io siap untuk peluncuran publik.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Pertanyaan Umum (FAQ)</h2>
+      <details>
+        <summary>Apakah Cozy Farm butuh koneksi internet?</summary>
+        <p>Tidak. Cozy Farm berjalan 100% offline. Semua progres, save data, dan ekspor Farm Card PNG tersimpan di perangkatmu.</p>
+      </details>
+      <details>
+        <summary>Apakah ada iklan, pembelian dalam aplikasi, atau pelacak?</summary>
+        <p>Nol iklan, nol transaksi mikro, nol SDK analitik, dan nol izin akses Android.</p>
+      </details>
+      <details>
+        <summary>Perangkat Android apa saja yang didukung?</summary>
+        <p>Android 5.0+ (arm64-v8a / armeabi-v7a) dengan dukungan OpenGL ES 3.0 / GL Compatibility.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-row">
+      <span>Cozy Farm v1.4.0 • Dibuat dengan Godot 4.3 • Pixel Art CC0</span>
+      <span><a href="../privacy.html">Kebijakan Privasi</a> • <a href="../">English</a></span>
+    </div>
+  </footer>
+</body>
+</html>
