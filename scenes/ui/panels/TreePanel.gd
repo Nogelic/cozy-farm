@@ -36,7 +36,7 @@ func try_restore_ancient_tree() -> Dictionary:
 		return { "ok": false, "reason": "mine_floor" }
 	if InventoryManager.gold < 5000:
 		return { "ok": false, "reason": "gold" }
-	if not (InventoryManager.get_item_count("artisan_berry_jam") >= 1 and InventoryManager.get_item_count("artisan_aged_cheese") >= 1 and InventoryManager.get_item_count("gem_emerald") >= 1):
+	if not (InventoryManager.count_item("artisan_berry_jam") >= 1 and InventoryManager.count_item("artisan_aged_cheese") >= 1 and InventoryManager.count_item("gem_emerald") >= 1):
 		return { "ok": false, "reason": "items" }
 	InventoryManager.add_gold(-5000)
 	InventoryManager.remove_item("artisan_berry_jam", 1)
@@ -63,7 +63,7 @@ func rebuild() -> void:
 		var h_ok: bool = InventoryManager.house_level >= 3
 		var m_ok: bool = int(InventoryManager.get_meta("mine_deepest_floor", 0)) >= 15
 		var g_ok: bool = InventoryManager.gold >= 5000
-		var i_ok: bool = InventoryManager.get_item_count("artisan_berry_jam") >= 1 and InventoryManager.get_item_count("artisan_aged_cheese") >= 1 and InventoryManager.get_item_count("gem_emerald") >= 1
+		var i_ok: bool = InventoryManager.count_item("artisan_berry_jam") >= 1 and InventoryManager.count_item("artisan_aged_cheese") >= 1 and InventoryManager.count_item("gem_emerald") >= 1
 		finale_lbl.text = "Kebangkitan Pohon Kuno: Rumah Lv3 (%s), Tambang Lt.15 (%s), 5000g (%s), Selai Beri+Keju Tua+Zamrud (%s)" % ["OK" if h_ok else "Belum", "OK" if m_ok else "Belum", "OK" if g_ok else "Belum", "OK" if i_ok else "Belum"]
 		_list.add_child(finale_lbl)
 		var restore_btn := Button.new()

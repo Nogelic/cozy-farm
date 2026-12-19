@@ -3,7 +3,7 @@ extends GutTest
 var _exported_card_paths: Array[String] = []
 
 func before_each() -> void:
-	InventoryManager.reset_all()
+	InventoryManager.reset_state()
 	_exported_card_paths.clear()
 
 func after_each() -> void:
@@ -11,7 +11,7 @@ func after_each() -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	_exported_card_paths.clear()
-	InventoryManager.reset_all()
+	InventoryManager.reset_state()
 
 func test_almanac_milestones_idempotent_full_bag_and_sell_bonus() -> void:
 	# Discover 100% of items
@@ -38,12 +38,12 @@ func test_almanac_milestones_idempotent_full_bag_and_sell_bonus() -> void:
 		var dup: Dictionary = InventoryManager.claim_almanac_milestone(mid)
 		assert_false(dup.get("ok", false), "Milestone %s should be idempotent" % mid)
 	assert_eq(InventoryManager.gold, gold_before + 500 + 1500 + 3000 + 10000)
-	assert_true(InventoryManager.get_item_count("trophy_ancient_tree") >= 1)
+	assert_true(InventoryManager.count_item("trophy_ancient_tree") >= 1)
 	assert_almost_eq(InventoryManager.get_sell_price_multiplier(), 1.1, 0.001, "100% milestone grants +10% sell bonus")
 
 	# Save/Load roundtrip
 	assert_true(SaveManager.save_game({}, [], {}, 99))
-	InventoryManager.reset_all()
+	InventoryManager.reset_state()
 	assert_false("100" in InventoryManager.claimed_almanac_rewards)
 	assert_true(SaveManager.load_game(99))
 	assert_true("100" in InventoryManager.claimed_almanac_rewards)
@@ -70,12 +70,12 @@ func test_ancient_tree_restoration_prevents_wither_and_persists() -> void:
 	var ftm: Node2D = load("res://scenes/farm/FarmTileManager.gd").new()
 	add_child_autofree(ftm)
 	ftm.tiles["5,5"] = { "tilled": true, "watered": true, "crop_id": "crop_turnip", "days_grown": 0, "withered": false, "ready": false }
-	ftm.advance_day("sunny", "winter")
+	ftm._on_day_started(1, "winter", 1, "sunny")
 	assert_false(bool(ftm.tiles["5,5"].get("withered", false)), "Turnip should not wither in winter with Berkah Pohon Kuno")
 
 	# Persist & reset
 	assert_true(SaveManager.save_game({}, [], {}, 98))
-	InventoryManager.reset_all()
+	InventoryManager.reset_state()
 	assert_false(InventoryManager.ancient_tree_restored)
 	assert_true(SaveManager.load_game(98))
 	assert_true(InventoryManager.ancient_tree_restored)
