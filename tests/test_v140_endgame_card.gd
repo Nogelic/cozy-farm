@@ -42,7 +42,7 @@ func test_almanac_milestones_idempotent_full_bag_and_sell_bonus() -> void:
 	assert_almost_eq(InventoryManager.get_sell_price_multiplier(), 1.1, 0.001, "100% milestone grants +10% sell bonus")
 
 	# Save/Load roundtrip
-	assert_true(SaveManager.save_game({}, [], 99))
+	assert_true(SaveManager.save_game({}, [], {}, 99))
 	InventoryManager.reset_for_new_game()
 	assert_false("100" in InventoryManager.claimed_almanac_rewards)
 	assert_true(SaveManager.load_game(99))
@@ -74,7 +74,7 @@ func test_ancient_tree_restoration_prevents_wither_and_persists() -> void:
 	assert_false(bool(ftm.tiles["5,5"].get("withered", false)), "Turnip should not wither in winter with Berkah Pohon Kuno")
 
 	# Persist & reset
-	assert_true(SaveManager.save_game({}, [], 98))
+	assert_true(SaveManager.save_game({}, [], {}, 98))
 	InventoryManager.reset_for_new_game()
 	assert_false(InventoryManager.ancient_tree_restored)
 	assert_true(SaveManager.load_game(98))
