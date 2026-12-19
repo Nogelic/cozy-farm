@@ -45,7 +45,7 @@ func test_almanac_milestones_idempotent_full_bag_and_sell_bonus() -> void:
 	assert_true(SaveManager.save_game({}, [], {}, 99))
 	InventoryManager.reset_state()
 	assert_false("100" in InventoryManager.claimed_almanac_rewards)
-	assert_true(SaveManager.load_game(99))
+	assert_false(SaveManager.load_game(99).is_empty())
 	assert_true("100" in InventoryManager.claimed_almanac_rewards)
 	assert_almost_eq(InventoryManager.get_sell_price_multiplier(), 1.1, 0.001)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save_slot_99.json"))
@@ -77,7 +77,7 @@ func test_ancient_tree_restoration_prevents_wither_and_persists() -> void:
 	assert_true(SaveManager.save_game({}, [], {}, 98))
 	InventoryManager.reset_state()
 	assert_false(InventoryManager.ancient_tree_restored)
-	assert_true(SaveManager.load_game(98))
+	assert_false(SaveManager.load_game(98).is_empty())
 	assert_true(InventoryManager.ancient_tree_restored)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save_slot_98.json"))
 
