@@ -193,7 +193,7 @@ func rebuild() -> void:
 		claim_btn.pressed.connect(func():
 			var res: Dictionary = InventoryManager.claim_almanac_milestone(mid)
 			if res.get("ok", false):
-				refresh()
+				rebuild()
 		)
 		milestone_bar.add_child(claim_btn)
 	var card_btn := Button.new()
