@@ -1066,6 +1066,15 @@ func _setup_pause_panel() -> void:
 	)
 	vbox.add_child(auto_tool_btn)
 
+	var card_btn := Button.new()
+	card_btn.name = "FarmCardButton"
+	card_btn.text = "Kartu Kebun (PNG)"
+	card_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		FarmCardExporter.export_and_notify()
+	)
+	vbox.add_child(card_btn)
+
 	var return_title_btn := Button.new()
 	return_title_btn.name = "ReturnToTitleButton"
 	return_title_btn.text = "Simpan & Ke Menu Utama"

@@ -24,7 +24,8 @@ func process_overnight_sales_detailed() -> Dictionary:
 			1: mult = 1.25
 			2: mult = 1.5
 		var qty: int = int(entry.get("qty", 1))
-		var subtotal: int = int(floor(base_price * mult)) * qty
+		var sell_bonus: float = InventoryManager.get_sell_price_multiplier() if is_instance_valid(InventoryManager) else 1.0
+		var subtotal: int = int(floor(base_price * mult * sell_bonus)) * qty
 		total += subtotal
 		var item_name: String = item_def.get("name", item_id)
 		if not grouped.has(item_name):

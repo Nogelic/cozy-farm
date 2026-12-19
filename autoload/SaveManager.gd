@@ -318,6 +318,8 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 			"inventory": InventoryManager.slots,
 			"discovered_items": InventoryManager.discovered_items,
 			"almanac": InventoryManager.almanac,
+			"claimed_almanac_rewards": InventoryManager.claimed_almanac_rewards.duplicate(),
+			"ancient_tree_restored": InventoryManager.ancient_tree_restored,
 			"daily_orders": InventoryManager.daily_orders,
 			"upgrades": upgrades_dict,
 			"active_buff": saved_buff
@@ -470,6 +472,12 @@ func load_game(slot_index: int = -1) -> Dictionary:
 		InventoryManager.water_charge = max_water
 	var loaded_almanac: Variant = p.get("almanac", {})
 	InventoryManager.almanac = loaded_almanac.duplicate(true) if typeof(loaded_almanac) == TYPE_DICTIONARY else {}
+	var loaded_claimed: Variant = p.get("claimed_almanac_rewards", [])
+	InventoryManager.claimed_almanac_rewards.clear()
+	if typeof(loaded_claimed) == TYPE_ARRAY:
+		for cid in loaded_claimed:
+			InventoryManager.claimed_almanac_rewards.append(str(cid))
+	InventoryManager.ancient_tree_restored = bool(p.get("ancient_tree_restored", false))
 	var loaded_orders: Variant = p.get("daily_orders", [])
 	if typeof(loaded_orders) == TYPE_ARRAY and not (loaded_orders as Array).is_empty():
 		InventoryManager.daily_orders.clear()

@@ -16,6 +16,8 @@ var active_slot: int = 0
 var slots: Array[Dictionary] = [] # [{ "item_id": String, "qty": int }]
 var discovered_items: Dictionary = {}
 var almanac: Dictionary = {} # item_id -> total count harvested/caught/foraged
+var claimed_almanac_rewards: Array[String] = []
+var ancient_tree_restored: bool = false
 var daily_orders: Array[Dictionary] = []
 var festival_trophies: Dictionary = {}
 var festival_entered_season: String = ""
@@ -72,6 +74,8 @@ func reset_state() -> void:
 		slots[i] = {}
 	discovered_items.clear()
 	almanac.clear()
+	claimed_almanac_rewards.clear()
+	ancient_tree_restored = false
 	festival_trophies.clear()
 	festival_entered_season = ""
 	unlocked_recipes.clear()
@@ -340,6 +344,76 @@ func record_almanac(item_id: String, qty: int = 1) -> void:
 
 func get_almanac_count(item_id: String) -> int:
 	return int(almanac.get(item_id, 0))
+
+const ALMANAC_MILESTONES: Array[Dictionary] = [
+	{ "id": "25", "pct": 25, "title": "Penjelajah Pemula", "gold": 500, "items": [{ "id": "seed_strawberry", "qty": 3 }], "desc": "500g + 3x Bibit Stroberi" },
+	{ "id": "50", "pct": 50, "title": "Kolektor Desa", "gold": 1500, "items": [{ "id": "sprinkler_lv2", "qty": 1 }], "desc": "1500g + 1x Sprinkler Lv2" },
+	{ "id": "75", "pct": 75, "title": "Ahli Panen", "gold": 3000, "items": [{ "id": "artisan_preserves_jar", "qty": 1 }, { "id": "artisan_cheese_press", "qty": 1 }], "desc": "3000g + Preserves Jar + Cheese Press" },
+	{ "id": "100", "pct": 100, "title": "Master Almanac", "gold": 10000, "items": [{ "id": "trophy_ancient_tree", "qty": 1 }], "desc": "10000g + Piala Pohon Kuno + +10% Harga Jual" }
+]
+
+func get_almanac_progress() -> Dictionary:
+	var total: int = GameData.items.size()
+	var discovered: int = 0
+	for item_id in GameData.items.keys():
+		if discovered_items.has(item_id):
+			discovered += 1
+	var pct: int = int(floor(float(discovered) * 100.0 / float(maxi(1, total))))
+	return { "discovered": discovered, "total": total, "pct": pct }
+
+func get_next_almanac_milestone() -> Dictionary:
+	for m in ALMANAC_MILESTONES:
+		if not (str(m["id"]) in claimed_almanac_rewards):
+			return m
+	return {}
+
+func can_fit_items(items: Array) -> bool:
+	var empty_slots: int = 0
+	for s in slots:
+		if s.is_empty():
+			empty_slots += 1
+	var needed_new_slots: int = 0
+	for it in items:
+		var iid: String = str(it.get("id", ""))
+		if iid == "":
+			continue
+		var has_existing: bool = false
+		for s in slots:
+			if not s.is_empty() and str(s.get("item_id", "")) == iid:
+				has_existing = true
+				break
+		if not has_existing:
+			needed_new_slots += 1
+	return empty_slots >= needed_new_slots
+
+func claim_almanac_milestone(milestone_id: String) -> Dictionary:
+	var target: Dictionary = {}
+	for m in ALMANAC_MILESTONES:
+		if str(m["id"]) == milestone_id:
+			target = m
+			break
+	if target.is_empty():
+		return { "ok": false, "reason": "invalid_milestone" }
+	if milestone_id in claimed_almanac_rewards:
+		return { "ok": false, "reason": "already_claimed" }
+	var prog: Dictionary = get_almanac_progress()
+	if int(prog.get("pct", 0)) < int(target.get("pct", 0)):
+		return { "ok": false, "reason": "not_reached" }
+	var items: Array = target.get("items", [])
+	if not can_fit_items(items):
+		if is_instance_valid(EventBus):
+			EventBus.toast_requested.emit("Tas penuh! Kosongkan slot untuk klaim hadiah Almanac.")
+		return { "ok": false, "reason": "bag_full" }
+	add_gold(int(target.get("gold", 0)))
+	for it in items:
+		add_item(str(it.get("id", "")), int(it.get("qty", 1)))
+	claimed_almanac_rewards.append(milestone_id)
+	if is_instance_valid(EventBus):
+		EventBus.toast_requested.emit("Almanac %s%%: %s!" % [milestone_id, str(target.get("title", ""))])
+	return { "ok": true, "milestone": target }
+
+func get_sell_price_multiplier() -> float:
+	return 1.1 if ("100" in claimed_almanac_rewards) else 1.0
 
 func generate_daily_orders(seed_val: int = -1) -> void:
 	var season: String = TimeManager.get_season() if is_instance_valid(TimeManager) else "spring"

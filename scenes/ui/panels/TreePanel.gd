@@ -27,9 +27,55 @@ func _ready() -> void:
 	vbox.add_child(close_btn)
 	add_child(vbox)
 
+func try_restore_ancient_tree() -> Dictionary:
+	if InventoryManager.ancient_tree_restored:
+		return { "ok": false, "reason": "already_restored" }
+	if InventoryManager.house_level < 3:
+		return { "ok": false, "reason": "house_level" }
+	if int(InventoryManager.get_meta("mine_deepest_floor", 0)) < 15:
+		return { "ok": false, "reason": "mine_floor" }
+	if InventoryManager.gold < 5000:
+		return { "ok": false, "reason": "gold" }
+	if not (InventoryManager.has_item("artisan_berry_jam", 1) and InventoryManager.has_item("artisan_aged_cheese", 1) and InventoryManager.has_item("gem_emerald", 1)):
+		return { "ok": false, "reason": "items" }
+	InventoryManager.add_gold(-5000)
+	InventoryManager.remove_item("artisan_berry_jam", 1)
+	InventoryManager.remove_item("artisan_aged_cheese", 1)
+	InventoryManager.remove_item("gem_emerald", 1)
+	InventoryManager.ancient_tree_restored = true
+	if is_instance_valid(AudioManager):
+		AudioManager.play_sfx_named("quest_complete")
+	if is_instance_valid(EventBus):
+		EventBus.toast_requested.emit("Berkah Pohon Kuno aktif! Tanaman abadi lintas musim & +15% Kualitas Panen!")
+	return { "ok": true }
+
 func rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	var finale_lbl := Label.new()
+	finale_lbl.name = "AncientTreeFinaleLabel"
+	finale_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	finale_lbl.add_theme_font_size_override("font_size", 9)
+	if InventoryManager.ancient_tree_restored:
+		finale_lbl.text = "★ Berkah Pohon Kuno AKTIF! Tanaman tidak layu ganti musim & +15% Kualitas ★/★★"
+		_list.add_child(finale_lbl)
+	else:
+		var h_ok: bool = InventoryManager.house_level >= 3
+		var m_ok: bool = int(InventoryManager.get_meta("mine_deepest_floor", 0)) >= 15
+		var g_ok: bool = InventoryManager.gold >= 5000
+		var i_ok: bool = InventoryManager.has_item("artisan_berry_jam", 1) and InventoryManager.has_item("artisan_aged_cheese", 1) and InventoryManager.has_item("gem_emerald", 1)
+		finale_lbl.text = "Kebangkitan Pohon Kuno: Rumah Lv3 (%s), Tambang Lt.15 (%s), 5000g (%s), Selai Beri+Keju Tua+Zamrud (%s)" % ["OK" if h_ok else "Belum", "OK" if m_ok else "Belum", "OK" if g_ok else "Belum", "OK" if i_ok else "Belum"]
+		_list.add_child(finale_lbl)
+		var restore_btn := Button.new()
+		restore_btn.name = "AncientTreeRestoreBtn"
+		restore_btn.text = "Bangkitkan Pohon Kuno"
+		restore_btn.disabled = not (h_ok and m_ok and g_ok and i_ok)
+		restore_btn.pressed.connect(func():
+			var res: Dictionary = try_restore_ancient_tree()
+			if res.get("ok", false):
+				rebuild()
+		)
+		_list.add_child(restore_btn)
 	var lvl: int = int(InventoryManager.get_meta("ancient_tree_level", 0))
 	var xp: int = int(InventoryManager.get_meta("ancient_tree_xp", 0))
 	var req: int = (lvl + 1) * 3

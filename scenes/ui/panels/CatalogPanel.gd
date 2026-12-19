@@ -169,6 +169,41 @@ func rebuild() -> void:
 			m_btn.text = "Milestone %d%% (+%dg) [Terkunci]" % [m_pct, m_reward]
 			m_btn.disabled = true
 		_list.add_child(m_btn)
+	var prog: Dictionary = InventoryManager.get_almanac_progress()
+	var next_m: Dictionary = InventoryManager.get_next_almanac_milestone()
+	var milestone_bar := HBoxContainer.new()
+	milestone_bar.name = "AlmanacMilestoneBar"
+	milestone_bar.add_theme_constant_override("separation", 6)
+	var m_lbl := Label.new()
+	m_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_lbl.add_theme_font_size_override("font_size", 9)
+	m_lbl.add_theme_color_override("font_color", Color(0.24, 0.16, 0.10))
+	if next_m.is_empty():
+		m_lbl.text = "Almanac: %d/%d • %d%% (Semua Milestone Terklaim!)" % [int(prog.get("discovered", 0)), int(prog.get("total", 0)), int(prog.get("pct", 0))]
+	else:
+		m_lbl.text = "Almanac: %d/%d • %d%% | Target %d%%: %s" % [int(prog.get("discovered", 0)), int(prog.get("total", 0)), int(prog.get("pct", 0)), int(next_m.get("pct", 0)), str(next_m.get("desc", ""))]
+	milestone_bar.add_child(m_lbl)
+	if not next_m.is_empty():
+		var claim_btn := Button.new()
+		claim_btn.name = "AlmanacClaimBtn"
+		claim_btn.text = "Klaim"
+		claim_btn.add_theme_font_size_override("font_size", 9)
+		claim_btn.disabled = int(prog.get("pct", 0)) < int(next_m.get("pct", 0))
+		var mid: String = str(next_m.get("id", ""))
+		claim_btn.pressed.connect(func():
+			var res: Dictionary = InventoryManager.claim_almanac_milestone(mid)
+			if res.get("ok", false):
+				refresh()
+		)
+		milestone_bar.add_child(claim_btn)
+	var card_btn := Button.new()
+	card_btn.name = "FarmCardBtn"
+	card_btn.text = "Kartu Kebun (PNG)"
+	card_btn.add_theme_font_size_override("font_size", 9)
+	card_btn.pressed.connect(func(): FarmCardExporter.export_and_notify())
+	milestone_bar.add_child(card_btn)
+	_list.add_child(milestone_bar)
+
 	var filter_row := HBoxContainer.new()
 	filter_row.name = "FilterRow"
 	filter_row.add_theme_constant_override("separation", 3)

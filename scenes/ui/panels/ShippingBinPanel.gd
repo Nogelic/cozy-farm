@@ -56,7 +56,8 @@ static func unit_price(item_id: String, quality: int) -> int:
 		return 0
 	var base_price: int = item_def.get("sell_price", 0)
 	var mult: float = 1.5 if quality == 2 else (1.25 if quality == 1 else 1.0)
-	return int(floor(base_price * mult))
+	var sell_bonus: float = InventoryManager.get_sell_price_multiplier() if is_instance_valid(InventoryManager) else 1.0
+	return int(floor(base_price * mult * sell_bonus))
 
 func _get_queued_items() -> Array:
 	if _bin == null:

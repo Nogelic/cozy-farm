@@ -125,7 +125,8 @@ func rebuild() -> void:
 		var q_tag: String = " ★★" if q == 2 else (" ★" if q == 1 else "")
 		var base_price: int = item_def.get("sell_price", 0)
 		var mult: float = 1.5 if q == 2 else (1.25 if q == 1 else 1.0)
-		var sell_price: int = int(floor(base_price * mult))
+		var sell_bonus: float = InventoryManager.get_sell_price_multiplier() if is_instance_valid(InventoryManager) else 1.0
+		var sell_price: int = int(floor(base_price * mult * sell_bonus))
 		var quick_sell_price: int = maxi(1, int(floor(sell_price * 0.9)))
 		var btn := Button.new()
 		btn.add_theme_font_size_override("font_size", 10)

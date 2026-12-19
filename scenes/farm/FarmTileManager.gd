@@ -888,6 +888,8 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 	var qty: int = randi_range(h_min, h_max)
 	var has_scarecrow: bool = _has_scarecrow_near(grid_pos)
 	var r: float = randf()
+	if is_instance_valid(InventoryManager) and InventoryManager.ancient_tree_restored:
+		r = maxf(0.0, r - 0.15)
 	var quality: int = 0
 	if has_scarecrow:
 		quality = 2 if r < 0.15 else (1 if r < 0.50 else 0)
@@ -1165,7 +1167,8 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 		var crop_id: String = state.get("crop_id", "")
 		if crop_id != "" and not state.get("withered", false):
 			var crop_def := GameData.get_crop(crop_id)
-			if not (season in crop_def.get("seasons", [])):
+			var greenhouse_blessing: bool = is_instance_valid(InventoryManager) and InventoryManager.ancient_tree_restored
+			if not (season in crop_def.get("seasons", [])) and not greenhouse_blessing:
 				state["withered"] = true
 				state["ready"] = false
 			elif state.get("watered", false):
