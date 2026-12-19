@@ -1,0 +1,130 @@
+name: Build 2D Android Export Template
+
+on:
+  workflow_dispatch:
+    inputs:
+      godot_tag:
+        description: 'Godot source tag matching VPS Godot CLI (4.3.stable)'
+        required: true
+        default: '4.3-stable'
+        type: string
+      text_server_mode:
+        description: 'Text server module: adv (safe Unicode/emoji + AUTOWRAP_WORD_SMART) or fb (smaller fallback)'
+        required: true
+        default: 'adv'
+        type: choice
+        options:
+          - adv
+          - fb
+
+jobs:
+  build-android-2d-template:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install SCons
+        run: python -m pip install --upgrade pip scons
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK & NDK r23c
+        id: setup-android
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 ndk;23.2.8568313 cmake;3.22.1'
+
+      - name: Configure Android environment
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          NDK_ROOT="${SDK_ROOT}/ndk/23.2.8568313"
+          test -d "$SDK_ROOT"
+          test -d "$NDK_ROOT"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${NDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Clone Godot source (shallow)
+        env:
+          GODOT_TAG: ${{ inputs.godot_tag }}
+        run: |
+          if ! [[ "$GODOT_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-(stable|rc[0-9]+|beta[0-9]+)$ ]]; then
+            echo "ERROR: Invalid godot_tag: $GODOT_TAG" >&2
+            exit 1
+          fi
+          git clone --depth 1 --branch "$GODOT_TAG" https://github.com/godotengine/godot.git "${{ github.workspace }}/godot"
+
+      - name: Compile Godot 2D-only Android arm64 release library
+        env:
+          TEXT_SERVER_MODE: ${{ inputs.text_server_mode }}
+        run: |
+          case "$TEXT_SERVER_MODE" in
+            adv)
+              TS_FLAGS="module_text_server_adv_enabled=yes module_text_server_fb_enabled=no"
+              ;;
+            fb)
+              TS_FLAGS="module_text_server_adv_enabled=no module_text_server_fb_enabled=yes"
+              ;;
+            *)
+              echo "ERROR: Unsupported text_server_mode: $TEXT_SERVER_MODE" >&2
+              exit 1
+              ;;
+          esac
+          cd "${{ github.workspace }}/godot"
+          # shellcheck disable=SC2086
+          scons -j"$(nproc)" \
+            profile="${{ github.workspace }}/repo/build_profiles/android_2d_custom.py" \
+            $TS_FLAGS
+
+      - name: Package Android release template via Gradle
+        run: |
+          cd "${{ github.workspace }}/godot/platform/android/java"
+          ./gradlew generateGodotTemplates
+
+      - name: Verify template & compute SHA256
+        env:
+          GODOT_TAG: ${{ inputs.godot_tag }}
+          TEXT_SERVER_MODE: ${{ inputs.text_server_mode }}
+        run: |
+          cd "${{ github.workspace }}/godot"
+          test -s bin/android_release.apk
+          mkdir -p "${{ github.workspace }}/dist"
+          cp bin/android_release.apk "${{ github.workspace }}/dist/android_release_2d.apk"
+          cd "${{ github.workspace }}/dist"
+          sha256sum android_release_2d.apk > SHA256SUMS.txt
+          APK_BYTES="$(wc -c < android_release_2d.apk | tr -d '[:space:]')"
+          APK_MB="$(awk -v b="$APK_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')"
+          APK_SHA256="$(awk '{print $1}' SHA256SUMS.txt)"
+          echo "Template size: ${APK_BYTES} bytes (${APK_MB} MB)"
+          cat SHA256SUMS.txt
+          {
+            echo "### Custom 2D Android Export Template"
+            echo "- Godot tag: \`${GODOT_TAG}\`"
+            echo "- Text server: \`${TEXT_SERVER_MODE}\`"
+            echo "- Size: \`${APK_BYTES}\` bytes (\`${APK_MB} MB\`)"
+            echo "- SHA256: \`${APK_SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload stripped template artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-2d-release-template-${{ inputs.text_server_mode }}
+          path: |
+            ${{ github.workspace }}/dist/android_release_2d.apk
+            ${{ github.workspace }}/dist/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error

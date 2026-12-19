@@ -8,16 +8,20 @@ MODE="test-only"
 EXPORT_PATH=""
 RUNS=3
 ENV_FILE=""
+CUSTOM_TEMPLATE=""
+BASELINE_APK_BYTES=23688815
 
 usage() {
 	cat <<'EOF'
-Usage: verify_release.sh [--test-only] [--export <apk_path>] [--runs <N>] [--env-file <path>]
+Usage: verify_release.sh [--test-only] [--export <apk_path>] [--runs <N>] [--env-file <path>] [--custom-template <apk_path>]
 
 Options:
-  --test-only         Run hygiene, import, GUT runs, and verbose leak checks (default).
-  --export <path>     Run all checks, then export and apksigner-verify release APK.
-  --runs <N>          Consecutive GUT runs for zero-flake check (default: 3).
-  --env-file <path>   Optional env file to source keystore vars before export.
+  --test-only                  Run hygiene, import, GUT runs, and verbose leak checks (default).
+  --export <path>              Run all checks, then export and apksigner-verify release APK.
+  --runs <N>                   Consecutive GUT runs for zero-flake check (default: 3).
+  --env-file <path>            Optional env file to source keystore vars before export.
+  --custom-template <apk_path> Optional custom release template APK injected ONLY into a temporary
+                               export project's export_presets.cfg (never mutates tracked config).
 EOF
 }
 
@@ -45,6 +49,11 @@ while [[ $# -gt 0 ]]; do
 			ENV_FILE="$2"
 			shift 2
 			;;
+		--custom-template)
+			[[ $# -ge 2 && -n "${2:-}" ]] || { echo "ERROR: --custom-template requires <apk_path>" >&2; exit 2; }
+			CUSTOM_TEMPLATE="$2"
+			shift 2
+			;;
 		-h|--help)
 			usage
 			exit 0
@@ -64,6 +73,15 @@ if [[ -n "$ENV_FILE" ]]; then
 	# shellcheck disable=SC1090
 	source "$ENV_FILE"
 	set +a
+fi
+
+CUSTOM_TEMPLATE_ABS=""
+if [[ -n "$CUSTOM_TEMPLATE" ]]; then
+	[[ -f "$CUSTOM_TEMPLATE" && -r "$CUSTOM_TEMPLATE" ]] || {
+		echo "ERROR: Custom template not found or unreadable: $CUSTOM_TEMPLATE" >&2
+		exit 1
+	}
+	CUSTOM_TEMPLATE_ABS="$(cd "$(dirname "$CUSTOM_TEMPLATE")" && pwd)/$(basename "$CUSTOM_TEMPLATE")"
 fi
 
 cd "$REPO_ROOT"
@@ -99,6 +117,102 @@ restore_benign_gut_font_imports() {
 		fi
 	fi
 	check_gut_clean
+}
+
+prepare_temp_custom_export_project() {
+	local template_abs="$1"
+	local stage_dir="$TMP_DIR/export_project"
+	mkdir -p "$stage_dir"
+
+	local entry base
+	shopt -s dotglob nullglob
+	for entry in "$REPO_ROOT"/*; do
+		base="$(basename "$entry")"
+		case "$base" in
+			.|..|.git|build|export_presets.cfg)
+				continue
+				;;
+		esac
+		ln -s "$entry" "$stage_dir/$base"
+	done
+	shopt -u dotglob nullglob
+
+	awk -v tpl="$template_abs" '
+		BEGIN { in_opts = 0; injected = 0 }
+		/^\[preset\.0\.options\]$/ {
+			in_opts = 1
+			print
+			next
+		}
+		/^\[/ {
+			if (in_opts && !injected) {
+				printf "custom_template/release=\"%s\"\n", tpl
+				injected = 1
+			}
+			in_opts = 0
+			print
+			next
+		}
+		in_opts && /^custom_template\/release=/ {
+			next
+		}
+		{ print }
+		END {
+			if (in_opts && !injected) {
+				printf "custom_template/release=\"%s\"\n", tpl
+				injected = 1
+			}
+			if (!injected) {
+				exit 1
+			}
+		}
+	' "$REPO_ROOT/export_presets.cfg" > "$stage_dir/export_presets.cfg" || {
+		echo "ERROR: Failed to inject custom_template/release into temporary export_presets.cfg" >&2
+		exit 1
+	}
+
+	if ! grep -Fq "custom_template/release=\"$template_abs\"" "$stage_dir/export_presets.cfg"; then
+		echo "ERROR: Temporary export_presets.cfg verification failed" >&2
+		exit 1
+	fi
+
+	printf '%s\n' "$stage_dir"
+}
+
+verify_custom_apk_manifest() {
+	local apk_path="$1"
+	command -v aapt >/dev/null 2>&1 || { echo "ERROR: aapt not found in PATH (required to verify allowBackup and permissions)" >&2; exit 1; }
+
+	local perms_log="$TMP_DIR/aapt_permissions.log"
+	local manifest_log="$TMP_DIR/aapt_manifest.log"
+	aapt dump permissions "$apk_path" >"$perms_log" 2>&1
+	if grep -qE '^uses-permission:' "$perms_log"; then
+		cat "$perms_log" >&2
+		echo "ERROR: Expected 0 Android permissions in exported APK" >&2
+		exit 1
+	fi
+
+	aapt dump xmltree "$apk_path" AndroidManifest.xml >"$manifest_log" 2>&1
+	if ! grep -qE 'android:allowBackup\([^)]+\)=\(type 0x12\)0x0\b' "$manifest_log"; then
+		cat "$manifest_log" >&2
+		echo "ERROR: Expected android:allowBackup=false in exported APK manifest" >&2
+		exit 1
+	fi
+	echo "  Manifest check OK (allowBackup=false, 0 permissions)."
+}
+
+print_size_comparison() {
+	local apk_bytes="$1"
+	awk -v cur="$apk_bytes" -v base="$BASELINE_APK_BYTES" '
+		BEGIN {
+			cur_mb = cur / 1048576.0
+			base_mb = base / 1048576.0
+			diff = base - cur
+			diff_mb = diff / 1048576.0
+			pct = (diff / base) * 100.0
+			printf "  Size comparison vs v1.4.0 baseline: %.2f MB (%d bytes) vs %.2f MB (%d bytes) -> saved %.2f MB (%.1f%%)\n", cur_mb, cur, base_mb, base, diff_mb, pct
+		}
+	'
 }
 
 echo "[1/7] Checking addons/gut/ git cleanliness..."
@@ -209,7 +323,13 @@ else
 fi
 mkdir -p "$(dirname "$EXPORT_ABS")"
 
-godot --headless --path "$REPO_ROOT" --export-release "Android APK" "$EXPORT_ABS"
+EXPORT_PROJECT_DIR="$REPO_ROOT"
+if [[ -n "$CUSTOM_TEMPLATE_ABS" ]]; then
+	echo "  Using custom release template (temp export_presets.cfg): $CUSTOM_TEMPLATE_ABS"
+	EXPORT_PROJECT_DIR="$(prepare_temp_custom_export_project "$CUSTOM_TEMPLATE_ABS")"
+fi
+
+godot --headless --path "$EXPORT_PROJECT_DIR" --export-release "Android APK" "$EXPORT_ABS"
 restore_benign_gut_font_imports
 [[ -s "$EXPORT_ABS" ]] || { echo "ERROR: Exported APK is missing or empty: $EXPORT_ABS" >&2; exit 1; }
 
@@ -233,9 +353,16 @@ for expected in \
 	fi
 done
 
+if [[ -n "$CUSTOM_TEMPLATE_ABS" ]]; then
+	verify_custom_apk_manifest "$EXPORT_ABS"
+fi
+
 APK_BYTES="$(wc -c < "$EXPORT_ABS" | tr -d '[:space:]')"
 APK_SHA256="$(sha256sum "$EXPORT_ABS" | awk '{print $1}')"
 echo "APK_PATH=$EXPORT_ABS"
 echo "APK_BYTES=$APK_BYTES"
 echo "APK_SHA256=$APK_SHA256"
+if [[ -n "$CUSTOM_TEMPLATE_ABS" ]]; then
+	print_size_comparison "$APK_BYTES"
+fi
 echo "DONE (--export): All verification gates and APK signing checks passed."
