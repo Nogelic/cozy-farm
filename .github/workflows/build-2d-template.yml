@@ -21,6 +21,8 @@ jobs:
   build-android-2d-template:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -121,12 +123,33 @@ jobs:
             echo "- SHA256: \`${APK_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload stripped template artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-2d-release-template-${{ inputs.text_server_mode }}
-          path: |
-            ${{ github.workspace }}/dist/android_release_2d.apk
-            ${{ github.workspace }}/dist/SHA256SUMS.txt
-          retention-days: 1
-          if-no-files-found: error
+      - name: Upload template to draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          TEMPLATE_TITLE="template-godot-${{ inputs.godot_tag }}-2d-${{ inputs.text_server_mode }}"
+          TEMPLATE_TAG="${TEMPLATE_TITLE}"
+          APK_PATH="${{ github.workspace }}/dist/android_release_2d.apk"
+          SHA_PATH="${{ github.workspace }}/dist/SHA256SUMS.txt"
+          test -s "$APK_PATH"
+          test -s "$SHA_PATH"
+
+          # Remove any previous draft with the same title so drafts never pile up.
+          EXISTING_IDS="$(gh api --paginate "/repos/${{ github.repository }}/releases" \
+            --jq ".[] | select(.draft == true and .name == \"${TEMPLATE_TITLE}\") | .id")"
+          for REL_ID in $EXISTING_IDS; do
+            gh api -X DELETE "/repos/${{ github.repository }}/releases/${REL_ID}"
+            echo "Deleted previous draft release id=${REL_ID}"
+          done
+
+          gh release create "$TEMPLATE_TAG" --draft \
+            --title "$TEMPLATE_TITLE" \
+            --notes "Automated 2D-only Android arm64 release template (Godot ${{ inputs.godot_tag }}, text_server=${{ inputs.text_server_mode }}, run ${{ github.run_id }})." \
+            "$APK_PATH" "$SHA_PATH"
+
+          RELEASE_ID="$(gh api "/repos/${{ github.repository }}/releases/tags/${TEMPLATE_TAG}" --jq '.id')"
+          echo "Created draft release id=${RELEASE_ID} tag=${TEMPLATE_TAG}"
+          gh api "/repos/${{ github.repository }}/releases/${RELEASE_ID}" \
+            --jq '.assets[] | "asset: \(.name) (\(.size) bytes)"'
