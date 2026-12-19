@@ -8,11 +8,11 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | --- | --- |
 | Engine | Godot 4.3 (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT (`95/95` tests passing across 16 suites, `1,580` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
+| Automated Tests | GUT (`102/102` tests passing across 18 suites, `1,810` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 21` / `targetSdk 34` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.3.0` (`versionCode 11`) |
+| Version | `1.4.0` (`versionCode 12`) |
 
 ---
 
@@ -131,6 +131,24 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 
 ---
 
+## Features (`v1.4.0` — "Artisan, Heart Events & Endgame")
+
+### Artisan Automation
+- Craftable `Preserves Jar` (`6h` crop-to-jam/pickles) and `Cheese Press` (`4h` milk-to-aged/golden cheese) with `YSortRoot` & `AStarGrid2D` integration.
+- `Sprinkler Lv2` (`5x5`, `24` tiles automatic morning watering).
+
+### Narrative Depth
+- 6 interactive Indonesian Heart Events (`2♥`, `5♥`, `8♥`) for Aria & Bima via `HeartEventPanel` with player choices, bonus friendship, keepsake gifts, and idempotent save tracking.
+
+### Endgame & Completion Goals
+- Almanac milestone rewards (`25%`/`50%`/`75%`/`100%` + permanent `+10%` sell bonus) in `CatalogPanel`.
+- Ancient Tree restoration finale ("Kebangkitan Pohon Kuno" / Greenhouse Blessing preventing seasonal crop withering + `+15%` star quality chance).
+
+### Offline Showcase
+- Zero-permission offline `FarmCardExporter` rendering a `640x360` PNG farm summary card + clipboard stats copy.
+
+---
+
 ## Directory Structure
 
 ```text
@@ -139,7 +157,7 @@ cozy-farm-android/
 ├── scenes/         # Farm, player, animals, NPCs, objects, mine, minigames, and UI scenes
 ├── data/           # JSON definitions (crops.json, items.json, npcs.json, recipes.json)
 ├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized Ogg Vorbis/WAV audio
-└── tests/          # 16 GUT test suites (95 tests)
+└── tests/          # 18 GUT test suites (102 tests)
 ```
 
 ---
