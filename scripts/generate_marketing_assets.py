@@ -235,7 +235,7 @@ def generate_icon_and_favicon() -> None:
     icon_512 = composed.resize((512, 512), Image.Resampling.NEAREST)
     icon_512.save(OUT_DIR / "icon-512.png", format="PNG", optimize=True)
     if features.check("webp"):
-        icon_512.save(OUT_DIR / "icon-512.webp", format="WEBP", lossless=True)
+        icon_512.save(OUT_DIR / "icon-512.webp", format="WEBP", lossless=True, method=6)
 
     favicon_32 = composed.resize((32, 32), Image.Resampling.NEAREST)
     favicon_32.save(OUT_DIR / "favicon-32.png", format="PNG", optimize=True)
@@ -279,7 +279,7 @@ def generate_feature_graphic() -> None:
     rgb = canvas.convert("RGB")
     rgb.save(OUT_DIR / "feature-graphic-1024x500.png", format="PNG", optimize=True)
     if features.check("webp"):
-        rgb.save(OUT_DIR / "feature-graphic-1024x500.webp", format="WEBP", quality=92)
+        rgb.save(OUT_DIR / "feature-graphic-1024x500.webp", format="WEBP", lossless=True, method=6)
 
 
 def generate_og_cover() -> None:
@@ -319,7 +319,7 @@ def generate_og_cover() -> None:
     rgb = canvas.convert("RGB")
     rgb.save(OUT_DIR / "og-cover-1200x630.png", format="PNG", optimize=True)
     if features.check("webp"):
-        rgb.save(OUT_DIR / "og-cover-1200x630.webp", format="WEBP", quality=92)
+        rgb.save(OUT_DIR / "og-cover-1200x630.webp", format="WEBP", lossless=True, method=6)
 
 
 def main() -> int:
