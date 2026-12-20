@@ -12,7 +12,7 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 21` / `targetSdk 34` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.4.0` (`versionCode 12`) |
+| Version | `1.5.0` (`versionCode 13`) |
 
 ---
 
@@ -146,6 +146,20 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 
 ### Offline Showcase
 - Zero-permission offline `FarmCardExporter` rendering a `640x360` PNG farm summary card + clipboard stats copy.
+
+---
+
+## Features (`v1.5.0` — "Slim 2D-Only APK & Public Launch Kit")
+
+### Custom 2D-Only Godot 4.3 Export Template (`-31.9%` APK Size)
+- Stripped 3D/Vulkan/VR/network modules via `build_profiles/android_2d_custom.py` and `.github/workflows/build-2d-template.yml`, cutting signed APK size from `22.59 MB` (`23,688,815` B) down to **`15.38 MB` (`16,127,599` B)** while retaining `gl_compatibility` (GLES3), `text_server_adv`, `godot_physics_2d`, `ogg`/`vorbis`, and `0` Android permissions (`allowBackup=false`).
+
+### Release Tooling
+- Added `--custom-template` injection flag to `scripts/verify_release.sh` and strict `exclude_filter` + `.gdignore` keeping `0` non-game leaks in `.pck`.
+
+### Public SEO & ASO Kit
+- Bilingual static landing page (`site/index.html`, `site/id/index.html`, `site/privacy.html`) with dual `VideoGame` + `SoftwareApplication` JSON-LD.
+- Deterministic CC0 lossless WebP/PNG marketing asset generator (`scripts/generate_marketing_assets.py`), automated SEO verifier (`scripts/verify_seo_site.py`), and `docs/ASO_LAUNCH_CHECKLIST.md`.
 
 ---
 
