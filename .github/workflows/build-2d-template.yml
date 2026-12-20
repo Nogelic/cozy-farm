@@ -149,7 +149,9 @@ jobs:
             --notes "Automated 2D-only Android arm64 release template (Godot ${{ inputs.godot_tag }}, text_server=${{ inputs.text_server_mode }}, run ${{ github.run_id }})." \
             "$APK_PATH" "$SHA_PATH"
 
-          RELEASE_ID="$(gh api "/repos/${{ github.repository }}/releases/tags/${TEMPLATE_TAG}" --jq '.id')"
-          echo "Created draft release id=${RELEASE_ID} tag=${TEMPLATE_TAG}"
+          RELEASE_ID="$(gh api --paginate "/repos/${{ github.repository }}/releases" \
+            | jq -r --arg title "${TEMPLATE_TITLE}" 'first(.[] | select(.draft == true and .name == $title) | .id) // empty')"
+          test -n "${RELEASE_ID}"
+          echo "Created draft release id=${RELEASE_ID} title=${TEMPLATE_TITLE}"
           gh api "/repos/${{ github.repository }}/releases/${RELEASE_ID}" \
             --jq '.assets[] | "asset: \(.name) (\(.size) bytes)"'
