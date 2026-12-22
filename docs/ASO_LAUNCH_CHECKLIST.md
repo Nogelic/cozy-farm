@@ -75,7 +75,7 @@ Selesaikan target musiman untuk membangkitkan Ancient Tree, raih Golden Trophy, 
 - **Do you provide a way for users to request that their data is deleted?** N/A (all saves reside locally on-device)
 
 ### AAB Export & Graphic Asset Specs
-- **AAB Export:** Use Godot 4.3 Android Build (`export_format=1` / `.aab`) signed with release keystore + enroll in Play App Signing; verify `targetSdk >= 34` in `export_presets.cfg`.
+- **AAB Export:** Use Godot Android Build (`export_format=1` / `.aab`) signed with release keystore + enroll in Play App Signing; Google Play requires **`targetSdk >= 35`** and **16 KB ELF page alignment** (planned for `v1.6.0` via Godot 4.4+ upgrade).
 - **App Icon:** `site/assets/icon-512.png` (`512x512` RGBA, 32-bit PNG).
 - **Feature Graphic:** `site/assets/feature-graphic-1024x500.png` (`1024x500` RGB PNG).
 - **Phone Screenshots:** Capture 4–6 `1280x720` (16:9 landscape) gameplay screenshots (Farm, Mine, Artisan Machines, Heart Event, Farm Card PNG).
@@ -90,7 +90,7 @@ Selesaikan target musiman untuk membangkitkan Ancient Tree, raih Golden Trophy, 
 - **Genre:** Role Playing / Simulation
 - **Tags:** `cozy`, `farming`, `pixel-art`, `android`, `offline`, `godot`
 - **Cover Image:** `site/assets/og-cover-1200x630.png` (or `site/assets/feature-graphic-1024x500.png`)
-- **APK Upload Notes:** Upload signed `cozy-farm-v1.5.0-release.apk` alongside `SHA256SUMS.txt`; note Android 5.0+ and zero permissions required.
+- **APK Upload Notes:** Upload signed `cozy-farm-v1.5.1-release.apk` alongside `SHA256SUMS.txt`; note Android 5.0+ and zero permissions required.
 
 ---
 

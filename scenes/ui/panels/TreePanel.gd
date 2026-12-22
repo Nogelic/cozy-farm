@@ -2,15 +2,22 @@ extends PanelContainer
 
 signal closed
 
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
+const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+
 var _list: VBoxContainer
 
 func _ready() -> void:
 	visible = false
-	set_anchors_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(300, 230)
+	CozyTheme.apply_to_control(self)
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(vp)
+	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(640.0, 360.0)
+	SafeAreaHelper.center_panel_in_viewport(self, Vector2(300.0, 230.0), m, vp_size)
 	var vbox := VBoxContainer.new()
 	var title := Label.new()
 	title.text = "Pohon Induk (Ancient Tree)"
+	title.theme_type_variation = &"WoodLabel"
 	vbox.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(280, 165)
@@ -54,6 +61,7 @@ func rebuild() -> void:
 		c.queue_free()
 	var finale_lbl := Label.new()
 	finale_lbl.name = "AncientTreeFinaleLabel"
+	finale_lbl.theme_type_variation = &"WoodLabel"
 	finale_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	finale_lbl.add_theme_font_size_override("font_size", 9)
 	if InventoryManager.ancient_tree_restored:
@@ -80,6 +88,7 @@ func rebuild() -> void:
 	var xp: int = int(InventoryManager.get_meta("ancient_tree_xp", 0))
 	var req: int = (lvl + 1) * 3
 	var info := Label.new()
+	info.theme_type_variation = &"WoodLabel"
 	if lvl >= 5:
 		info.text = "Level %d (MAKS) | Max Mana: %d" % [lvl, InventoryManager.max_mana]
 	else:
@@ -87,6 +96,7 @@ func rebuild() -> void:
 	_list.add_child(info)
 	if lvl >= 5:
 		var max_lbl := Label.new()
+		max_lbl.theme_type_variation = &"WoodLabel"
 		max_lbl.text = "(Pohon Induk sudah mencapai level maksimal!)"
 		_list.add_child(max_lbl)
 		return
@@ -122,5 +132,6 @@ func rebuild() -> void:
 			added += 1
 	if added == 0:
 		var empty_lbl := Label.new()
+		empty_lbl.theme_type_variation = &"WoodLabel"
 		empty_lbl.text = "(Bawa hasil panen/ikan/masakan untuk dipersembahkan)"
 		_list.add_child(empty_lbl)

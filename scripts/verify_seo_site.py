@@ -68,8 +68,9 @@ class SEOParser(HTMLParser):
             href = attr_map.get("href", "")
             if href and not href.startswith(("http://", "https://", "#")):
                 self.local_refs.append(href)
-        elif t in ("img", "a"):
-            ref = attr_map.get("src" if t == "img" else "href", "")
+        elif t in ("img", "a", "source"):
+            attr_name = "src" if t == "img" else ("srcset" if t == "source" else "href")
+            ref = attr_map.get(attr_name, "").split()[0] if attr_map.get(attr_name, "") else ""
             if ref and not ref.startswith(("http://", "https://", "#", "mailto:")):
                 self.local_refs.append(ref)
 
@@ -185,7 +186,13 @@ def main() -> int:
     errors.extend(check_html(SITE_DIR / "id" / "index.html", require_bilingual_seo=True))
     errors.extend(check_html(SITE_DIR / "privacy.html", require_bilingual_seo=False))
 
-    for req_file in (SITE_DIR / "sitemap.xml", SITE_DIR / "robots.txt", DOCS_DIR / "ASO_LAUNCH_CHECKLIST.md"):
+    for req_file in (
+        SITE_DIR / "sitemap.xml",
+        SITE_DIR / "robots.txt",
+        SITE_DIR / "manifest.webmanifest",
+        SITE_DIR / "404.html",
+        DOCS_DIR / "ASO_LAUNCH_CHECKLIST.md",
+    ):
         if not req_file.exists():
             errors.append(f"Missing required file: {req_file}")
 
@@ -194,7 +201,7 @@ def main() -> int:
         if not base_dir.exists():
             continue
         for f in sorted(base_dir.rglob("*")):
-            if f.is_file() and f.suffix.lower() in {".html", ".xml", ".txt", ".md", ".css", ".js"}:
+            if f.is_file() and f.suffix.lower() in {".html", ".xml", ".txt", ".md", ".css", ".js", ".webmanifest", ".json"}:
                 content = f.read_text(encoding="utf-8", errors="replace")
                 for pat in FORBIDDEN_PATTERNS:
                     if pat.search(content):

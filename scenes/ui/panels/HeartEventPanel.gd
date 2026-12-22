@@ -143,6 +143,10 @@ func _on_choice_selected(choice_index: int) -> void:
 	visible = false
 	closed.emit()
 	if not bool(res.get("ok", false)):
+		if bool(res.get("bag_full", false)):
+			var r_item_full: String = str(res.get("reward_item", ""))
+			var r_name_full: String = str(GameData.get_item(r_item_full).get("name", r_item_full))
+			EventBus.toast_requested.emit("Tas penuh! Kosongkan 1 slot tas lalu bicara lagi untuk menerima %s." % r_name_full)
 		return
 	AudioManager.play_sfx_named("quest_complete")
 	var pts: int = int(res.get("points", 0))

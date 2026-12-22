@@ -9,6 +9,7 @@ const MAIN_SCENE_PATH: String = "res://scenes/main/Main.tscn"
 @onready var continue_hint_lbl: Label = $SafeArea/CenterBox/MenuPanel/MenuVBox/ContinueHintLabel
 @onready var select_farm_btn: Button = $SafeArea/CenterBox/MenuPanel/MenuVBox/SelectFarmButton
 @onready var settings_btn: Button = $SafeArea/CenterBox/MenuPanel/MenuVBox/SettingsButton
+@onready var about_btn: Button = $SafeArea/CenterBox/MenuPanel/MenuVBox/AboutButton
 @onready var quit_btn: Button = $SafeArea/CenterBox/MenuPanel/MenuVBox/QuitButton
 @onready var title_label: Label = $SafeArea/CenterBox/TitleBanner/BannerVBox/TitleLabel
 @onready var subtitle_label: Label = $SafeArea/CenterBox/TitleBanner/BannerVBox/SubtitleLabel
@@ -28,6 +29,7 @@ var _bgm_slider: HSlider
 var _sfx_mute_btn: Button
 var _sfx_slider: HSlider
 var _auto_tool_btn: Button
+var _about_modal: PanelContainer
 var _exit_modal: PanelContainer
 var _import_modal: PanelContainer
 var _import_code_input: LineEdit
@@ -75,12 +77,14 @@ func _ready() -> void:
 	continue_btn.pressed.connect(_on_continue_pressed)
 	select_farm_btn.pressed.connect(_open_slots_modal)
 	settings_btn.pressed.connect(_open_settings_modal)
+	about_btn.pressed.connect(_open_about_modal)
 	quit_btn.pressed.connect(_open_exit_modal)
 
 	_build_slots_modal()
 	_build_new_farm_modal()
 	_build_confirm_delete_modal()
 	_build_settings_modal()
+	_build_about_modal()
 	_build_exit_modal()
 	_build_import_modal()
 
@@ -176,7 +180,7 @@ func _transition_to_main() -> void:
 	)
 
 func _close_all_modals() -> void:
-	for modal in [_slots_modal, _new_farm_modal, _confirm_delete_modal, _settings_modal, _exit_modal, _import_modal]:
+	for modal in [_slots_modal, _new_farm_modal, _confirm_delete_modal, _settings_modal, _about_modal, _exit_modal, _import_modal]:
 		if modal != null:
 			modal.visible = false
 
@@ -543,6 +547,68 @@ func _open_settings_modal() -> void:
 	_sync_settings_ui()
 	_settings_modal.visible = true
 
+func _build_about_modal() -> void:
+	_about_modal = _make_modal_panel("AboutModal", 380.0, 235.0)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 6)
+
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "1.5.1"))
+	var hdr := Label.new()
+	hdr.name = "AboutTitleLabel"
+	hdr.text = "Tentang & Lisensi — Cozy Farm v%s" % app_ver
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.theme_type_variation = &"WoodLabel"
+	hdr.add_theme_font_size_override("font_size", 12)
+	vb.add_child(hdr)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(352, 152)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+
+	var body := Label.new()
+	body.name = "AboutLicenseText"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.theme_type_variation = &"WoodLabel"
+	body.add_theme_font_size_override("font_size", 8)
+	body.text = (
+		"Cozy Farm Android v%s\n"
+		+ "Game simulasi kebun 2D 100%% offline — tanpa iklan, tanpa pelacak, tanpa izin jaringan.\n\n"
+		+ "Aset Visual & Audio: 100%% karya orisinal dalam repositori (assets/CREDITS.md) di bawah lisensi CC0 1.0 Universal.\n"
+		+ "Kode Game: Lisensi MIT (lihat LICENSE di repositori).\n\n"
+		+ "--- Pemberitahuan Lisensi Pihak Ketiga ---\n"
+		+ "Godot Engine (MIT License):\n"
+		+ "Copyright (c) 2014-present Godot Engine contributors.\n"
+		+ "Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.\n"
+		+ "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.\n\n"
+		+ "GUT (Godot Unit Test) — MIT License (hanya dipakai saat pengembangan/pengujian)."
+	) % app_ver
+	scroll.add_child(body)
+	vb.add_child(scroll)
+
+	var close_btn := Button.new()
+	close_btn.name = "CloseAboutButton"
+	close_btn.text = "Tutup"
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		_about_modal.visible = false
+	)
+	vb.add_child(close_btn)
+	_about_modal.add_child(vb)
+
+func _open_about_modal() -> void:
+	AudioManager.play_sfx_named("ui_click")
+	_close_all_modals()
+	_about_modal.visible = true
+	if is_inside_tree() and get_viewport() != null:
+		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+		SafeAreaHelper.center_panel_in_viewport(_about_modal, Vector2(380.0, 235.0), m, get_viewport().get_visible_rect().size)
+
 func _build_exit_modal() -> void:
 	_exit_modal = _make_modal_panel("ExitConfirmModal", 270.0, 114.0)
 	var vb := VBoxContainer.new()
@@ -732,6 +798,9 @@ func handle_back_request() -> bool:
 		return true
 	if _settings_modal != null and _settings_modal.visible:
 		_settings_modal.visible = false
+		return true
+	if _about_modal != null and _about_modal.visible:
+		_about_modal.visible = false
 		return true
 	if _exit_modal != null and _exit_modal.visible:
 		_exit_modal.visible = false

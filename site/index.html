@@ -10,6 +10,7 @@
   <link rel="alternate" hreflang="id" href="https://nogelic.github.io/cozy-farm/id/">
   <link rel="alternate" hreflang="x-default" href="https://nogelic.github.io/cozy-farm/">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <meta property="og:title" content="Cozy Farm — 100% Offline Pixel Farming RPG for Android">
   <meta property="og:description" content="4-season pixel farming RPG: crops, Spirit Fox, 15-floor Mine, Artisan Machines, Sprinkler Lv2, Aria &amp; Bima Heart Events, Ancient Tree endgame. Zero ads.">
   <meta property="og:type" content="website">
@@ -169,7 +170,7 @@
     "@type": "SoftwareApplication",
     "name": "Cozy Farm",
     "operatingSystem": "Android 5.0+",
-    "softwareVersion": "1.5.0",
+    "softwareVersion": "1.5.1",
     "applicationCategory": "GameApplication",
     "permissions": "None",
     "offers": {
@@ -185,7 +186,10 @@
   <header>
     <div class="wrap nav">
       <a class="brand" href="./">
-        <img class="pixel" src="assets/icon-512.png" alt="Cozy Farm icon" width="36" height="36">
+        <picture>
+          <source srcset="assets/icon-512.webp" type="image/webp">
+          <img class="pixel" src="assets/icon-512.png" alt="Cozy Farm icon" width="36" height="36">
+        </picture>
         <span>Cozy Farm</span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
@@ -210,7 +214,7 @@
           <span class="badge">100% Offline</span>
           <span class="badge">Zero Ads</span>
           <span class="badge">Zero Permissions</span>
-          <span class="badge">v1.5.0</span>
+          <span class="badge">v1.5.1</span>
         </div>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">Download on GitHub Releases</a>
@@ -218,12 +222,15 @@
         </div>
       </div>
       <div class="banner-card">
-        <img class="pixel" src="assets/feature-graphic-1024x500.png" alt="Cozy Farm pixel-art meadow with house, crops, Sprinkler Lv2, Artisan machines, and Spirit Fox" width="1024" height="500">
+        <picture>
+          <source srcset="assets/feature-graphic-1024x500.webp" type="image/webp">
+          <img class="pixel" src="assets/feature-graphic-1024x500.png" alt="Cozy Farm pixel-art meadow with house, crops, Sprinkler Lv2, Artisan machines, and Spirit Fox" width="1024" height="500">
+        </picture>
       </div>
     </section>
 
     <section id="features">
-      <h2>What's Inside Cozy Farm v1.5.0</h2>
+      <h2>What's Inside Cozy Farm v1.5.1</h2>
       <div class="grid">
         <article class="card">
           <h3>4-Season Farming</h3>
@@ -297,7 +304,7 @@
 
   <footer>
     <div class="wrap foot-row">
-      <span>Cozy Farm v1.5.0 • Built with Godot 4.3 • CC0 Pixel Art</span>
+      <span>Cozy Farm v1.5.1 • Built with Godot 4.3 • CC0 Pixel Art</span>
       <span><a href="privacy.html">Privacy Policy</a> • <a href="id/">Bahasa Indonesia</a></span>
     </div>
   </footer>

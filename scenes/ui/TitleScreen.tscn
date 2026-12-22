@@ -205,6 +205,12 @@ layout_mode = 2
 focus_mode = 0
 text = "Pengaturan"
 
+[node name="AboutButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
+custom_minimum_size = Vector2(220, 26)
+layout_mode = 2
+focus_mode = 0
+text = "Tentang & Lisensi"
+
 [node name="QuitButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
 custom_minimum_size = Vector2(220, 26)
 layout_mode = 2

@@ -10,6 +10,7 @@
   <link rel="alternate" hreflang="id" href="https://nogelic.github.io/cozy-farm/id/">
   <link rel="alternate" hreflang="x-default" href="https://nogelic.github.io/cozy-farm/">
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+  <link rel="manifest" href="../manifest.webmanifest">
   <meta property="og:title" content="Cozy Farm — Game RPG Berkebun Pixel 100% Offline Android">
   <meta property="og:description" content="RPG berkebun pixel 4 musim: tanaman, Spirit Fox, Tambang 15 lantai, Mesin Artisan, Sprinkler Lv2, Heart Event Aria &amp; Bima, dan Ancient Tree. Tanpa iklan.">
   <meta property="og:type" content="website">
@@ -168,7 +169,7 @@
     "@type": "SoftwareApplication",
     "name": "Cozy Farm",
     "operatingSystem": "Android 5.0+",
-    "softwareVersion": "1.5.0",
+    "softwareVersion": "1.5.1",
     "applicationCategory": "GameApplication",
     "permissions": "None",
     "offers": {
@@ -184,7 +185,10 @@
   <header>
     <div class="wrap nav">
       <a class="brand" href="./">
-        <img class="pixel" src="../assets/icon-512.png" alt="Ikon Cozy Farm" width="36" height="36">
+        <picture>
+          <source srcset="../assets/icon-512.webp" type="image/webp">
+          <img class="pixel" src="../assets/icon-512.png" alt="Ikon Cozy Farm" width="36" height="36">
+        </picture>
         <span>Cozy Farm</span>
       </a>
       <nav class="nav-links" aria-label="Navigasi utama">
@@ -209,7 +213,7 @@
           <span class="badge">100% Offline</span>
           <span class="badge">Tanpa Iklan</span>
           <span class="badge">Tanpa Izin Akses</span>
-          <span class="badge">v1.5.0</span>
+          <span class="badge">v1.5.1</span>
         </div>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">Unduh di GitHub Releases</a>
@@ -217,12 +221,15 @@
         </div>
       </div>
       <div class="banner-card">
-        <img class="pixel" src="../assets/feature-graphic-1024x500.png" alt="Lahan Cozy Farm pixel-art dengan rumah, tanaman, Sprinkler Lv2, Mesin Artisan, dan Spirit Fox" width="1024" height="500">
+        <picture>
+          <source srcset="../assets/feature-graphic-1024x500.webp" type="image/webp">
+          <img class="pixel" src="../assets/feature-graphic-1024x500.png" alt="Lahan Cozy Farm pixel-art dengan rumah, tanaman, Sprinkler Lv2, Mesin Artisan, dan Spirit Fox" width="1024" height="500">
+        </picture>
       </div>
     </section>
 
     <section id="fitur">
-      <h2>Fitur Utama Cozy Farm v1.5.0</h2>
+      <h2>Fitur Utama Cozy Farm v1.5.1</h2>
       <div class="grid">
         <article class="card">
           <h3>Pertanian 4 Musim</h3>
@@ -296,7 +303,7 @@
 
   <footer>
     <div class="wrap foot-row">
-      <span>Cozy Farm v1.5.0 • Dibuat dengan Godot 4.3 • Pixel Art CC0</span>
+      <span>Cozy Farm v1.5.1 • Dibuat dengan Godot 4.3 • Pixel Art CC0</span>
       <span><a href="../privacy.html">Kebijakan Privasi</a> • <a href="../">English</a></span>
     </div>
   </footer>
