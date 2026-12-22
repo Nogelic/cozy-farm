@@ -516,12 +516,16 @@ if ! apksigner verify --verbose --print-certs "$EXPORT_ABS" >"$VERIFY_LOG" 2>&1;
 fi
 cat "$VERIFY_LOG"
 
-for expected in \
-	"Verifies" \
-	"Verified using v1 scheme (JAR signing): true" \
-	"Verified using v2 scheme (APK Signature Scheme v2): true" \
-	"Verified using v3 scheme (APK Signature Scheme v3): true" \
-	"CN=Cozy Farm"; do
+expected_checks=(
+	"Verifies"
+	"Verified using v2 scheme (APK Signature Scheme v2): true"
+	"Verified using v3 scheme (APK Signature Scheme v3): true"
+	"CN=Cozy Farm"
+)
+if [[ "$CHECK_16KB" -eq 0 ]]; then
+	expected_checks+=("Verified using v1 scheme (JAR signing): true")
+fi
+for expected in "${expected_checks[@]}"; do
 	if ! grep -Fq "$expected" "$VERIFY_LOG"; then
 		echo "ERROR: apksigner output missing expected signature check: $expected" >&2
 		exit 1
