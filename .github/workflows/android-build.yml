@@ -25,10 +25,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Godot 4.3
+      - name: Setup Godot 4.5.2
         uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
-          version: 4.3.0
+          version: 4.5.2
           use-dotnet: false
           include-templates: true
 
@@ -39,10 +39,10 @@ jobs:
             apt-get install -y --no-install-recommends apksigner adb zipalign libfontconfig1 python3
             rm -rf /var/lib/apt/lists/*
           fi
-          mkdir -p /opt/android-sdk/platform-tools /opt/android-sdk/build-tools/34.0.0 /opt/android-sdk/platforms/android-34
-          ln -sf /usr/bin/adb /opt/android-sdk/platform-tools/adb
-          ln -sf /usr/bin/apksigner /opt/android-sdk/build-tools/34.0.0/apksigner
-          ln -sf /usr/bin/zipalign /opt/android-sdk/build-tools/34.0.0/zipalign
+          mkdir -p /opt/android-sdk/platform-tools /opt/android-sdk/build-tools/35.0.1 /opt/android-sdk/platforms/android-35
+          [ -e /opt/android-sdk/platform-tools/adb ] || ln -sf /usr/bin/adb /opt/android-sdk/platform-tools/adb
+          [ -e /opt/android-sdk/build-tools/35.0.1/apksigner ] || ln -sf /usr/bin/apksigner /opt/android-sdk/build-tools/35.0.1/apksigner
+          [ -e /opt/android-sdk/build-tools/35.0.1/zipalign ] || ln -sf /usr/bin/zipalign /opt/android-sdk/build-tools/35.0.1/zipalign
           echo "ANDROID_HOME=/opt/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=/opt/android-sdk" >> "$GITHUB_ENV"
 
@@ -63,14 +63,14 @@ jobs:
         run: mkdir -p build
 
       - name: Import Godot project
-        run: godot --headless --import
+        run: godot --headless --import --quit
 
       - name: Run Headless Tests
         run: godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
 
       - name: Configure Godot Android Editor Settings
         run: |
-          SETTINGS_FILE="$HOME/.config/godot/editor_settings-4.3.tres"
+          SETTINGS_FILE="$HOME/.config/godot/editor_settings-4.5.tres"
           mkdir -p "$(dirname "$SETTINGS_FILE")"
           if [ ! -f "$SETTINGS_FILE" ]; then
             printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$SETTINGS_FILE"

@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       godot_tag:
-        description: 'Godot source tag matching VPS Godot CLI (4.3.stable)'
+        description: 'Godot source tag matching VPS Godot CLI (4.5.2-stable)'
         required: true
-        default: '4.3-stable'
+        default: '4.5.2-stable'
         type: string
       text_server_mode:
         description: 'Text server module: adv (safe Unicode/emoji + AUTOWRAP_WORD_SMART) or fb (smaller fallback)'
@@ -44,33 +44,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK & NDK r23c
+      - name: Set up Android SDK 35 & NDK r28b
         id: setup-android
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 ndk;23.2.8568313 cmake;3.22.1'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.1 ndk;28.1.13356709 cmake;3.22.1'
 
       - name: Configure Android environment
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          NDK_ROOT="${SDK_ROOT}/ndk/23.2.8568313"
+          NDK_ROOT="${SDK_ROOT}/ndk/28.1.13356709"
           test -d "$SDK_ROOT"
           test -d "$NDK_ROOT"
+          test -x "${SDK_ROOT}/build-tools/35.0.1/zipalign"
           echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=${NDK_ROOT}" >> "$GITHUB_ENV"
+          echo "${SDK_ROOT}/build-tools/35.0.1" >> "$GITHUB_PATH"
 
-      - name: Clone Godot source (pinned SHA for 4.3-stable)
+      - name: Clone Godot source (pinned SHA for 4.5.2-stable)
         env:
           GODOT_TAG: ${{ inputs.godot_tag }}
-          GODOT_PINNED_SHA: 77dcf97d82cbfe4e4615475fa52ca03da645dbd8
+          GODOT_PINNED_SHA: 6ce3de25aa58466e14ef354703ba8d9791a417da
           WORKSPACE: ${{ github.workspace }}
         run: |
           if ! [[ "$GODOT_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-(stable|rc[0-9]+|beta[0-9]+)$ ]]; then
             echo "ERROR: Invalid godot_tag: $GODOT_TAG" >&2
             exit 1
           fi
-          if [ "$GODOT_TAG" = "4.3-stable" ]; then
+          if [ "$GODOT_TAG" = "4.5.2-stable" ]; then
             mkdir -p "${WORKSPACE}/godot"
             cd "${WORKSPACE}/godot"
             git init -q
@@ -101,49 +103,35 @@ jobs:
           # shellcheck disable=SC2086
           scons -j"$(nproc)" platform=android arch=arm64 target=template_release \
             profile="${{ github.workspace }}/repo/build_profiles/android_2d_custom.py" \
+            swappy=no \
             $TS_FLAGS
-          test -s platform/android/java/lib/libs/release/arm64-v8a/libgodot_android.so
-          ls -lh platform/android/java/lib/libs/release/arm64-v8a/libgodot_android.so
+          LIBS_DIR="platform/android/java/lib/libs/release/arm64-v8a"
+          test -s "${LIBS_DIR}/libgodot_android.so"
+          test -s "${LIBS_DIR}/libc++_shared.so"
+          LLVM_STRIP="${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          test -x "$LLVM_STRIP"
+          for so_path in "${LIBS_DIR}/libgodot_android.so" "${LIBS_DIR}/libc++_shared.so"; do
+            if file -b "$so_path" | grep -q "not stripped"; then
+              echo "Stripping unstripped binary before Gradle packaging: $so_path"
+              "$LLVM_STRIP" --strip-unneeded "$so_path"
+            fi
+            file -b "$so_path"
+          done
+          ls -lh "$LIBS_DIR"
 
       - name: Package Android release template via Gradle
         run: |
           cd "${{ github.workspace }}/godot/platform/android/java"
           ./gradlew generateGodotTemplates
+          ls -lh "${{ github.workspace }}/godot/bin/"
 
-      - name: Verify template & compute SHA256
+      - name: Verify 16 KB ELF alignment, stripped binaries, zipalign & compute SHA256
         env:
           GODOT_TAG: ${{ inputs.godot_tag }}
           TEXT_SERVER_MODE: ${{ inputs.text_server_mode }}
-        run: |
-          cd "${{ github.workspace }}/godot"
-          test -s bin/android_release.apk
-          mkdir -p "${{ github.workspace }}/dist"
-          cp bin/android_release.apk "${{ github.workspace }}/dist/android_release_2d.apk"
-          cd "${{ github.workspace }}/dist"
-          sha256sum android_release_2d.apk > SHA256SUMS.txt
-          APK_BYTES="$(wc -c < android_release_2d.apk | tr -d '[:space:]')"
-          APK_MB="$(awk -v b="$APK_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')"
-          APK_SHA256="$(awk '{print $1}' SHA256SUMS.txt)"
-          echo "Template size: ${APK_BYTES} bytes (${APK_MB} MB)"
-          cat SHA256SUMS.txt
-          {
-            echo "### Custom 2D Android Export Template"
-            echo "- Godot tag: \`${GODOT_TAG}\`"
-            echo "- Text server: \`${TEXT_SERVER_MODE}\`"
-            echo "- Size: \`${APK_BYTES}\` bytes (\`${APK_MB} MB\`)"
-            echo "- SHA256: \`${APK_SHA256}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload template to draft GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          GODOT_TAG: ${{ inputs.godot_tag }}
-          TEXT_SERVER_MODE: ${{ inputs.text_server_mode }}
-          GH_RUN_ID: ${{ github.run_id }}
           WORKSPACE: ${{ github.workspace }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
           if ! [[ "$GODOT_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-(stable|rc[0-9]+|beta[0-9]+)$ ]]; then
             echo "ERROR: Invalid godot_tag: $GODOT_TAG" >&2
             exit 1
@@ -152,14 +140,114 @@ jobs:
             echo "ERROR: Invalid text_server_mode: $TEXT_SERVER_MODE" >&2
             exit 1
           fi
+          GODOT_VER="${GODOT_TAG%%-*}"
+          BIN_DIR="${WORKSPACE}/godot/bin"
+          DIST_DIR="${WORKSPACE}/dist"
+          mkdir -p "$DIST_DIR"
+
+          APK_NAME="cozy-farm-${GODOT_VER}-2d-${TEXT_SERVER_MODE}.apk"
+          SRC_NAME="cozy-farm-${GODOT_VER}-2d-android-source.zip"
+          AAR_NAME="cozy-farm-${GODOT_VER}-2d-godot-lib.template_release.aar"
+
+          test -s "${BIN_DIR}/android_release.apk"
+          test -s "${BIN_DIR}/android_source.zip"
+          test -s "${BIN_DIR}/godot-lib.template_release.aar"
+
+          cp "${BIN_DIR}/android_release.apk" "${DIST_DIR}/${APK_NAME}"
+          cp "${BIN_DIR}/android_source.zip" "${DIST_DIR}/${SRC_NAME}"
+          cp "${BIN_DIR}/godot-lib.template_release.aar" "${DIST_DIR}/${AAR_NAME}"
+
+          verify_so_pair() {
+            local dir="$1"
+            local label="$2"
+            local so_file f_out bad_align
+            for name in libgodot_android.so libc++_shared.so; do
+              so_file="${dir}/${name}"
+              test -s "$so_file" || { echo "ERROR: Missing ${name} in ${label}" >&2; exit 1; }
+              f_out="$(file -b "$so_file")"
+              echo "${label}/${name}: ${f_out}"
+              if [[ "$f_out" == *"not stripped"* ]]; then
+                echo "ERROR: ${label}/${name} is NOT stripped!" >&2
+                exit 1
+              fi
+              bad_align="$(readelf -lW "$so_file" | awk '
+                $1 == "LOAD" {
+                  count++
+                  if ($NF != "0x4000") { print "non16k_LOAD=" $NF }
+                }
+                END { if (count == 0) print "no_LOAD_segments" }
+              ')"
+              if [[ -n "$bad_align" ]]; then
+                readelf -lW "$so_file" >&2
+                echo "ERROR: 16 KB ELF LOAD alignment check failed on ${label}/${name} (${bad_align})" >&2
+                exit 1
+              fi
+              readelf -lW "$so_file" | grep -E "LOAD|Align"
+            done
+          }
+
+          STAGE_TMP="$(mktemp -d)"
+          trap 'rm -rf "$STAGE_TMP"' EXIT
+
+          mkdir -p "${STAGE_TMP}/apk" "${STAGE_TMP}/aar"
+          unzip -q -o "${DIST_DIR}/${APK_NAME}" "lib/arm64-v8a/*.so" -d "${STAGE_TMP}/apk"
+          verify_so_pair "${STAGE_TMP}/apk/lib/arm64-v8a" "${APK_NAME}"
+
+          unzip -q -o "${DIST_DIR}/${AAR_NAME}" "jni/arm64-v8a/*.so" -d "${STAGE_TMP}/aar"
+          verify_so_pair "${STAGE_TMP}/aar/jni/arm64-v8a" "${AAR_NAME}"
+
+          echo "Running zipalign -c -P 16 -v 4 on ${APK_NAME}..."
+          "${ANDROID_HOME}/build-tools/35.0.1/zipalign" -c -P 16 -v 4 "${DIST_DIR}/${APK_NAME}"
+
+          cd "$DIST_DIR"
+          sha256sum "$APK_NAME" "$SRC_NAME" "$AAR_NAME" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          APK_BYTES="$(wc -c < "$APK_NAME" | tr -d '[:space:]')"
+          APK_MB="$(awk -v b="$APK_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')"
+          SRC_BYTES="$(wc -c < "$SRC_NAME" | tr -d '[:space:]')"
+          AAR_BYTES="$(wc -c < "$AAR_NAME" | tr -d '[:space:]')"
+          {
+            echo "### Custom 2D Android Export Templates (16 KB Verified)"
+            echo "- Godot tag: \`${GODOT_TAG}\` (\`4.5.2-stable\`, NDK \`28.1.13356709\`, SDK \`35\`)"
+            echo "- Text server: \`${TEXT_SERVER_MODE}\`"
+            echo "- \`${APK_NAME}\`: \`${APK_BYTES}\` bytes (\`${APK_MB} MB\`) — ELF \`0x4000\` + \`zipalign -P 16\` + stripped PASS"
+            echo "- \`${SRC_NAME}\`: \`${SRC_BYTES}\` bytes"
+            echo "- \`${AAR_NAME}\`: \`${AAR_BYTES}\` bytes — ELF \`0x4000\` + stripped PASS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload templates to draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GODOT_TAG: ${{ inputs.godot_tag }}
+          TEXT_SERVER_MODE: ${{ inputs.text_server_mode }}
+          GH_RUN_ID: ${{ github.run_id }}
+          WORKSPACE: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$GODOT_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-(stable|rc[0-9]+|beta[0-9]+)$ ]]; then
+            echo "ERROR: Invalid godot_tag: $GODOT_TAG" >&2
+            exit 1
+          fi
+          if [[ "$TEXT_SERVER_MODE" != "adv" && "$TEXT_SERVER_MODE" != "fb" ]]; then
+            echo "ERROR: Invalid text_server_mode: $TEXT_SERVER_MODE" >&2
+            exit 1
+          fi
+          GODOT_VER="${GODOT_TAG%%-*}"
           TEMPLATE_TITLE="template-godot-${GODOT_TAG}-2d-${TEXT_SERVER_MODE}"
           TEMPLATE_TAG="${TEMPLATE_TITLE}"
-          APK_PATH="${WORKSPACE}/dist/android_release_2d.apk"
-          SHA_PATH="${WORKSPACE}/dist/SHA256SUMS.txt"
+          DIST_DIR="${WORKSPACE}/dist"
+          APK_PATH="${DIST_DIR}/cozy-farm-${GODOT_VER}-2d-${TEXT_SERVER_MODE}.apk"
+          SRC_PATH="${DIST_DIR}/cozy-farm-${GODOT_VER}-2d-android-source.zip"
+          AAR_PATH="${DIST_DIR}/cozy-farm-${GODOT_VER}-2d-godot-lib.template_release.aar"
+          SHA_PATH="${DIST_DIR}/SHA256SUMS.txt"
           test -s "$APK_PATH"
+          test -s "$SRC_PATH"
+          test -s "$AAR_PATH"
           test -s "$SHA_PATH"
 
-          # Remove any previous draft with the same title so drafts never pile up.
+          # Remove any previous draft with the exact same title so drafts never pile up, keeping 4.3 drafts untouched.
           EXISTING_IDS="$(gh api --paginate "/repos/${GH_REPO}/releases" \
             --jq ".[] | select(.draft == true and .name == \"${TEMPLATE_TITLE}\") | .id")"
           for REL_ID in $EXISTING_IDS; do
@@ -169,8 +257,8 @@ jobs:
 
           gh release create "$TEMPLATE_TAG" --draft \
             --title "$TEMPLATE_TITLE" \
-            --notes "Automated 2D-only Android arm64 release template (Godot ${GODOT_TAG}, text_server=${TEXT_SERVER_MODE}, run ${GH_RUN_ID})." \
-            "$APK_PATH" "$SHA_PATH"
+            --notes "Automated 2D-only Android arm64 release templates (Godot ${GODOT_TAG}, 16 KB ELF aligned + stripped libc++_shared.so, text_server=${TEXT_SERVER_MODE}, run ${GH_RUN_ID})." \
+            "$APK_PATH" "$SRC_PATH" "$AAR_PATH" "$SHA_PATH"
 
           RELEASE_ID="$(gh api --paginate "/repos/${GH_REPO}/releases" \
             | jq -r --arg title "${TEMPLATE_TITLE}" 'first(.[] | select(.draft == true and .name == $title) | .id) // empty')"

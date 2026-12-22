@@ -4,16 +4,18 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+GODOT_BIN="${GODOT_BIN:-godot}"
 MODE="test-only"
 EXPORT_PATH=""
 RUNS=3
 ENV_FILE=""
 CUSTOM_TEMPLATE=""
+CHECK_16KB=0
 BASELINE_APK_BYTES=23688815
 
 usage() {
 	cat <<'EOF'
-Usage: verify_release.sh [--test-only] [--export <apk_path>] [--runs <N>] [--env-file <path>] [--custom-template <apk_path>]
+Usage: verify_release.sh [--test-only] [--export <apk_path>] [--runs <N>] [--env-file <path>] [--custom-template <apk_path>] [--check-16kb]
 
 Options:
   --test-only                  Run hygiene, import, GUT runs, and verbose leak checks (default).
@@ -22,6 +24,9 @@ Options:
   --env-file <path>            Optional env file to source keystore vars before export.
   --custom-template <apk_path> Optional custom release template APK injected ONLY into a temporary
                                export project's export_presets.cfg (never mutates tracked config).
+  --check-16kb                 Verify 16 KB ELF alignment (readelf -lW) and 16 KB ZIP alignment
+                               (zipalign -c -P 16 -v 4 or local-header offset check) on exported APK.
+                               Enabled automatically when exporting with Godot 4.5+.
 EOF
 }
 
@@ -53,6 +58,10 @@ while [[ $# -gt 0 ]]; do
 			[[ $# -ge 2 && -n "${2:-}" ]] || { echo "ERROR: --custom-template requires <apk_path>" >&2; exit 2; }
 			CUSTOM_TEMPLATE="$2"
 			shift 2
+			;;
+		--check-16kb)
+			CHECK_16KB=1
+			shift
 			;;
 		-h|--help)
 			usage
@@ -104,12 +113,12 @@ restore_benign_gut_font_imports() {
 	local gut_status non_font_status
 	gut_status="$(git_ro status --porcelain -- addons/gut)"
 	if [[ -n "$gut_status" ]]; then
-		# Godot 4.3 automatically inserts disable_embedded_bitmaps=true into legacy GUT font .import files.
-		# Allow and restore ONLY that exact benign font-importer touch; fail on any other addons/gut change.
+		# Godot 4.3/4.5 may automatically insert benign font importer defaults into GUT font .import files.
+		# Allow and restore ONLY those exact benign font-importer touches; fail on any other addons/gut change.
 		non_font_status="$(printf '%s\n' "$gut_status" | grep -Ev '^ M addons/gut/fonts/[^/]+\.ttf\.import$' || true)"
 		if [[ -z "$non_font_status" ]] && git_ro diff -- addons/gut | awk '
 			/^diff --git / || /^index / || /^--- / || /^\+\+\+ / || /^@@ / || /^ / { next }
-			/^\+disable_embedded_bitmaps=true$/ { next }
+			/^\+(disable_embedded_bitmaps=true|modulate_color_glyphs=false|keep_rounding_remainders=true)$/ { next }
 			{ bad = 1 }
 			END { exit bad }
 		'; then
@@ -201,6 +210,165 @@ verify_custom_apk_manifest() {
 	echo "  Manifest check OK (allowBackup=false, 0 permissions)."
 }
 
+verify_exported_pck_and_uid_leaks() {
+	local apk_path="$1"
+	command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 not found in PATH" >&2; exit 1; }
+	python3 - "$apk_path" <<'PYEOF'
+import re
+import sys
+import zipfile
+
+apk_path = sys.argv[1]
+forbidden = re.compile(r"^assets/(tests|addons/gut|docs|site|scripts|build_profiles)/|^assets/[^/]+\.md$", re.IGNORECASE)
+
+with zipfile.ZipFile(apk_path, "r") as zf:
+    names = zf.namelist()
+
+leaks = [n for n in names if forbidden.search(n)]
+if leaks:
+    print("ERROR: Non-game files/sidecars leaked into exported APK:", file=sys.stderr)
+    for item in leaks[:30]:
+        print(f"  - {item}", file=sys.stderr)
+    sys.exit(1)
+
+has_payload = any(
+    n == "assets/project.binary" or n == "assets/main.pck" or n.startswith("assets/autoload/")
+    for n in names
+)
+if not has_payload:
+    print("ERROR: Exported APK missing Godot game payload under assets/", file=sys.stderr)
+    sys.exit(1)
+
+uid_entries = [n for n in names if n.startswith("assets/") and n.endswith(".uid")]
+print(f"  APK/PCK leak check OK (0 excluded-tree leaks; {len(uid_entries)} game .uid entries).")
+PYEOF
+}
+
+find_zipalign_16kb() {
+	local cand
+	local candidates=()
+	if command -v zipalign >/dev/null 2>&1; then
+		candidates+=("$(command -v zipalign)")
+	fi
+	local sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}"
+	if [[ -d "$sdk_root/build-tools" ]]; then
+		while IFS= read -r cand; do
+			candidates+=("$cand")
+		done < <(find "$sdk_root/build-tools" -maxdepth 2 -type f -name zipalign 2>/dev/null | sort -rV)
+	fi
+	for cand in "${candidates[@]}"; do
+		[[ -x "$cand" ]] || continue
+		local out=""
+		out="$("$cand" 2>&1 || true)"
+		if [[ "$out" != *"Exec format error"* ]] && grep -qE -- '^[[:space:]]*-P[[:space:]]' <<< "$out"; then
+			printf '%s\n' "$cand"
+			return 0
+		fi
+	done
+	return 1
+}
+
+verify_16kb_alignment() {
+	local apk_path="$1"
+	command -v readelf >/dev/null 2>&1 || { echo "ERROR: readelf not found in PATH" >&2; exit 1; }
+	command -v unzip >/dev/null 2>&1 || { echo "ERROR: unzip not found in PATH" >&2; exit 1; }
+	command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 not found in PATH" >&2; exit 1; }
+
+	local libs_dir="$TMP_DIR/apk_libs"
+	rm -rf "$libs_dir"
+	mkdir -p "$libs_dir"
+	unzip -q -o "$apk_path" "lib/*/*.so" -d "$libs_dir"
+
+	local req_so
+	for req_so in "$libs_dir/lib/arm64-v8a/libgodot_android.so" "$libs_dir/lib/arm64-v8a/libc++_shared.so"; do
+		[[ -s "$req_so" ]] || { echo "ERROR: Missing expected native library in APK: ${req_so#$libs_dir/}" >&2; exit 1; }
+	done
+
+	local so_file rel_so bad_align file_info
+	while IFS= read -r so_file; do
+		rel_so="${so_file#$libs_dir/}"
+		bad_align="$(readelf -lW "$so_file" | awk '
+			$1 == "LOAD" {
+				count++
+				align = $NF
+				if (align !~ /^0x[0-9a-fA-F]+$/) { print "invalid_align=" align; next }
+				val = strtonum(align)
+				if (val < 16384 || (val % 16384) != 0) { print "non16k_LOAD=" align }
+			}
+			END { if (count == 0) print "no_LOAD_segments" }
+		')"
+		if [[ -n "$bad_align" ]]; then
+			readelf -lW "$so_file" >&2
+			echo "ERROR: 16 KB ELF alignment check failed for $rel_so ($bad_align)" >&2
+			exit 1
+		fi
+		if command -v file >/dev/null 2>&1; then
+			file_info="$(file -b "$so_file")"
+			echo "  ELF 16 KB OK ($rel_so): $file_info"
+			if [[ "$file_info" == *"not stripped"* ]]; then
+				echo "ERROR: Expected stripped native library in APK: $rel_so" >&2
+				exit 1
+			fi
+		else
+			echo "  ELF 16 KB OK ($rel_so)"
+		fi
+	done < <(find "$libs_dir" -type f -name '*.so' | sort)
+
+	local zipalign_16kb=""
+	if zipalign_16kb="$(find_zipalign_16kb)"; then
+		echo "  Running $zipalign_16kb -c -P 16 -v 4..."
+		if ! "$zipalign_16kb" -c -P 16 -v 4 "$apk_path" >"$TMP_DIR/zipalign_16kb.log" 2>&1; then
+			cat "$TMP_DIR/zipalign_16kb.log" >&2
+			echo "ERROR: zipalign 16 KB check (-P 16) failed" >&2
+			exit 1
+		fi
+		echo "  zipalign -c -P 16 -v 4 OK."
+	else
+		echo "  NOTE: Host lacks runnable zipalign with -P 16 (e.g. aarch64 host); running baseline zipalign + Python 16 KB offset check..."
+		if command -v zipalign >/dev/null 2>&1; then
+			zipalign -c -p -v 4 "$apk_path" >/dev/null 2>&1 || {
+				echo "ERROR: baseline zipalign -c -p -v 4 failed" >&2
+				exit 1
+			}
+		fi
+	fi
+
+	python3 - "$apk_path" <<'PYEOF'
+import struct
+import sys
+import zipfile
+
+apk_path = sys.argv[1]
+so_checked = 0
+with open(apk_path, "rb") as raw, zipfile.ZipFile(apk_path, "r") as zf:
+    for info in zf.infolist():
+        if not info.filename.endswith(".so"):
+            continue
+        raw.seek(info.header_offset)
+        hdr = raw.read(30)
+        sig, _, _, _, _, _, _, _, _, fn_len, ex_len = struct.unpack("<IHHHHHIIIHH", hdr)
+        if sig != 0x04034B50:
+            print(f"ERROR: Invalid ZIP local header signature for {info.filename}", file=sys.stderr)
+            sys.exit(1)
+        data_offset = info.header_offset + 30 + fn_len + ex_len
+        so_checked += 1
+        if info.compress_type == zipfile.ZIP_STORED:
+            if data_offset % 16384 != 0:
+                print(f"ERROR: {info.filename} stored data_offset={data_offset} not 16 KB aligned (mod 16384 = {data_offset % 16384})", file=sys.stderr)
+                sys.exit(1)
+            print(f"  ZIP 16 KB offset OK (stored): {info.filename} (offset={data_offset}, mod16k=0)")
+        elif info.compress_type == zipfile.ZIP_DEFLATED:
+            print(f"  ZIP entry OK (compressed/extractNativeLibs): {info.filename} (offset={data_offset})")
+        else:
+            print(f"ERROR: Unexpected compression method {info.compress_type} for {info.filename}", file=sys.stderr)
+            sys.exit(1)
+
+if so_checked == 0:
+    print("ERROR: No .so entries found in APK for 16 KB verification", file=sys.stderr)
+    sys.exit(1)
+PYEOF
+}
+
 print_size_comparison() {
 	local apk_bytes="$1"
 	awk -v cur="$apk_bytes" -v base="$BASELINE_APK_BYTES" '
@@ -246,13 +414,20 @@ while IFS= read -r pver; do
 done <<< "$PRESET_VERSIONS"
 echo "  Version parity OK: $PROJ_VERSION"
 
-command -v godot >/dev/null 2>&1 || { echo "ERROR: godot binary not found in PATH" >&2; exit 1; }
+command -v "$GODOT_BIN" >/dev/null 2>&1 || { echo "ERROR: $GODOT_BIN binary not found in PATH" >&2; exit 1; }
+GODOT_VERSION="$("$GODOT_BIN" --version 2>/dev/null | head -n 1 || true)"
+echo "  Using Godot ($GODOT_BIN): $GODOT_VERSION"
+if [[ "$CHECK_16KB" -eq 0 ]] && [[ "$GODOT_VERSION" =~ ^([0-9]+)\.([0-9]+) ]]; then
+	if (( BASH_REMATCH[1] > 4 || (BASH_REMATCH[1] == 4 && BASH_REMATCH[2] >= 5) )); then
+		CHECK_16KB=1
+	fi
+fi
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-echo "[4/7] Running godot --headless --import and re-checking addons/gut/..."
-godot --headless --path "$REPO_ROOT" --import
+echo "[4/7] Running $GODOT_BIN --headless --import and re-checking addons/gut/..."
+"$GODOT_BIN" --headless --path "$REPO_ROOT" --import --quit
 restore_benign_gut_font_imports
 
 check_gut_output() {
@@ -274,7 +449,7 @@ echo "[5/7] Running full GUT suite ($RUNS consecutive runs)..."
 for run_idx in $(seq 1 "$RUNS"); do
 	RUN_LOG="$TMP_DIR/gut_run_${run_idx}.log"
 	echo "  GUT run $run_idx/$RUNS..."
-	if ! godot --headless --path "$REPO_ROOT" -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit >"$RUN_LOG" 2>&1; then
+	if ! "$GODOT_BIN" --headless --path "$REPO_ROOT" -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit >"$RUN_LOG" 2>&1; then
 		cat "$RUN_LOG" >&2
 		echo "ERROR: GUT run $run_idx/$RUNS failed (non-zero exit)" >&2
 		exit 1
@@ -285,7 +460,7 @@ done
 
 echo "[6/7] Running 1x verbose GUT leak check..."
 VERBOSE_LOG="$TMP_DIR/gut_verbose.log"
-if ! godot --headless --verbose --path "$REPO_ROOT" -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit >"$VERBOSE_LOG" 2>&1; then
+if ! "$GODOT_BIN" --headless --verbose --path "$REPO_ROOT" -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit >"$VERBOSE_LOG" 2>&1; then
 	cat "$VERBOSE_LOG" >&2
 	echo "ERROR: Verbose GUT run failed" >&2
 	exit 1
@@ -329,7 +504,7 @@ if [[ -n "$CUSTOM_TEMPLATE_ABS" ]]; then
 	EXPORT_PROJECT_DIR="$(prepare_temp_custom_export_project "$CUSTOM_TEMPLATE_ABS")"
 fi
 
-godot --headless --path "$EXPORT_PROJECT_DIR" --export-release "Android APK" "$EXPORT_ABS"
+"$GODOT_BIN" --headless --path "$EXPORT_PROJECT_DIR" --export-release "Android APK" "$EXPORT_ABS"
 restore_benign_gut_font_imports
 [[ -s "$EXPORT_ABS" ]] || { echo "ERROR: Exported APK is missing or empty: $EXPORT_ABS" >&2; exit 1; }
 
@@ -353,8 +528,14 @@ for expected in \
 	fi
 done
 
+verify_exported_pck_and_uid_leaks "$EXPORT_ABS"
+
 if [[ -n "$CUSTOM_TEMPLATE_ABS" ]]; then
 	verify_custom_apk_manifest "$EXPORT_ABS"
+fi
+
+if [[ "$CHECK_16KB" -eq 1 ]]; then
+	verify_16kb_alignment "$EXPORT_ABS"
 fi
 
 APK_BYTES="$(wc -c < "$EXPORT_ABS" | tr -d '[:space:]')"
