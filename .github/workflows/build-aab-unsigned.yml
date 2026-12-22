@@ -49,10 +49,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK 35 & Build Tools 35.0.1
+      - name: Setup Android SDK 35, Build Tools 35.0.1 & NDK 28.1
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.1'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.1 ndk;28.1.13356709'
 
       - name: Configure Android environment
         run: |
@@ -61,6 +61,7 @@ jobs:
           test -d "$SDK_ROOT"
           test -d "${SDK_ROOT}/platforms/android-35"
           test -d "${SDK_ROOT}/build-tools/35.0.1"
+          test -d "${SDK_ROOT}/ndk/28.1.13356709"
           echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "${SDK_ROOT}/build-tools/35.0.1" >> "$GITHUB_PATH"
@@ -102,6 +103,7 @@ jobs:
           mkdir -p android/build/libs/release
           cp -f /tmp/godot-2d-templates/cozy-farm-4.5.2-2d-godot-lib.template_release.aar android/build/libs/release/godot-lib.template_release.aar
           touch android/.gdignore
+          printf '4.5.2.stable\n' > android/.build_version
 
           TEMPLATE_DIR="${HOME}/.local/share/godot/export_templates/4.5.2.stable"
           mkdir -p "$TEMPLATE_DIR"
@@ -137,9 +139,31 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
+          python3 - <<'INNER_PY'
+          from pathlib import Path
+          p = Path("export_presets.cfg")
+          lines = p.read_text().splitlines(keepends=True)
+          in_p1_opts = False
+          changed = False
+          out = []
+          for line in lines:
+              s = line.strip()
+              if s.startswith("["):
+                  in_p1_opts = (s == "[preset.1.options]")
+              elif in_p1_opts and s == "package/signed=true":
+                  line = "package/signed=false\n"
+                  changed = True
+              out.append(line)
+          assert changed, "package/signed=true not found in [preset.1.options]"
+          p.write_text("".join(out))
+          INNER_PY
           godot --headless --import --quit
           godot --headless --verbose --export-release "Android AAB (Play Store)" "build/${AAB_FILENAME}"
           test -s "build/${AAB_FILENAME}"
+
+      - name: Restore export_presets.cfg
+        if: always()
+        run: git checkout -- export_presets.cfg || true
 
       - name: Verify unsigned AAB (16 KB ELF, stripped, manifest, zero leaks)
         run: |
