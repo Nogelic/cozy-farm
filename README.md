@@ -1,18 +1,28 @@
 # Cozy Farm Android
 
-A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and *Harvest Moon*, built with **Godot 4.3 (`GL Compatibility`)** and GDScript.
+A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and *Harvest Moon*, built with **Godot 4.5.2 (`GL Compatibility`)** and GDScript.
 
 ## Tech Specs
 
 | Spec | Value |
 | --- | --- |
-| Engine | Godot 4.3 (`GL Compatibility`, Nearest pixel filtering) |
+| Engine | Godot 4.5.2-stable (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT (`107/107` tests passing across 19 suites, `1,848` asserts, `3/3` zero-flake runs, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
+| Automated Tests | GUT `v9.5.0` (`117/117` tests passing across 21 suites, `2,142` asserts, `3/3` zero-flake runs, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
 | Target ABI | `arm64-v8a` |
-| Android SDK | `minSdk 21` / `targetSdk 34` |
+| Android SDK | `minSdk 24` / `targetSdk 35` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.5.1` (`versionCode 14`) |
+| Version | `1.6.0` (`versionCode 15`) |
+
+---
+
+## Features (`v1.6.0` — Godot 4.5.2, 16 KB ELF, Target API 35 & Living Diorama)
+
+- **Godot `4.5.2-stable` & Play Store Readiness:** Upgraded engine from `4.3` to `4.5.2-stable` (NDK `r28b`, `targetSdk 35`, `minSdk 24`), native **16 KB ELF page alignment (`0x4000`)**, stripped `libc++_shared.so`, custom 2D-only APK shrunk further to **`14.39 MB` (`15,091,950` B, `-36.3%` vs `v1.4.0` `22.59 MB`)**, `0` Android permissions (`allowBackup=false`), `v2+v3` signing, plus SHA-pinned unsigned **AAB** CI workflow (`build-aab-unsigned.yml`) designed for local release signing.
+- **Home Screen Living Diorama:** 3-layer animated `VistaLayer` (parallax clouds, swaying trees, chimney smoke, drifting leaves, wandering animals, pulsing fireflies — `0 PointLight2D`), dominant `Lanjutkan` CTA with live save summary, and `0.8s` BGM fade-in respecting mute state.
+- **Gameplay Feel, Crispness & Battery Saver:** Pixel snapping (`snap_2d_transforms_to_pixel` + `snap_2d_vertices_to_pixel`), `3x3`/`5x5` sprinkler coverage preview (held + placed), micro-squash feedback + artisan steam, tailored SFX pitch jitter, and `FPS: 60 / 30 / Native` Battery Saver cap (`user://settings.json`).
+- **FarmCardExporter Upgrade:** `SubViewport` text/icon PNG card (`640x360`, `TEXTURE_FILTER_NEAREST`, `0 PointLight2D`) with deterministic headless fallback.
+- **Test Baseline:** Upgraded `addons/gut/` to **`v9.5.0`** (Godot `4.5` compatible), passing **`117/117` GUT tests across 21 suites** (`2,142` asserts, `3/3` zero-flake, `0` exit leaks).
 
 ---
 
