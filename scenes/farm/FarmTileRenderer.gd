@@ -3,6 +3,8 @@ extends RefCounted
 const TERRAIN_TEX_PATH := "res://assets/sprites/terrain_tileset.png"
 const CROPS_TEX_PATH := "res://assets/sprites/crops_and_props.png"
 const CURSOR_TEX_PATH := "res://assets/sprites/tile_cursor.png"
+const FARM_MIN_GRID: int = -26
+const FARM_MAX_GRID: int = 26
 
 const CROP_ROW_MAP := {
 	"crop_parsnip": 0,
@@ -17,6 +19,25 @@ static var _coord_cache: Dictionary = {}
 static var _seed_crop_cache: Dictionary = {}
 static var _seed_cache_size: int = -1
 static var _cursor_tex: Texture2D = null
+
+static func is_within_farm_bounds(grid_pos: Vector2i) -> bool:
+	return grid_pos.x >= FARM_MIN_GRID and grid_pos.x <= FARM_MAX_GRID and grid_pos.y >= FARM_MIN_GRID and grid_pos.y <= FARM_MAX_GRID
+
+static func get_sprinkler_preview_offsets(item_id: String) -> Array[Vector2i]:
+	var offsets: Array[Vector2i] = []
+	var radius: int = 0
+	if item_id == "craft_sprinkler":
+		radius = 1
+	elif item_id == "sprinkler_lv2":
+		radius = 2
+	else:
+		return offsets
+	for dx in range(-radius, radius + 1):
+		for dy in range(-radius, radius + 1):
+			if dx == 0 and dy == 0:
+				continue
+			offsets.append(Vector2i(dx, dy))
+	return offsets
 
 static func get_cursor_texture() -> Texture2D:
 	if _cursor_tex == null and ResourceLoader.exists(CURSOR_TEX_PATH):
@@ -52,15 +73,29 @@ static func draw_cursor_overlay(canvas: CanvasItem, tiles: Dictionary, target_gr
 			var r := Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size)
 			if cursor_tex != null:
 				canvas.draw_texture_rect(cursor_tex, r, false, Color(0.55, 0.92, 1.0, 0.65))
-	elif active_id == "craft_sprinkler":
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				var p: Vector2i = target_grid_pos + Vector2i(dx, dy)
-				var r := Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size)
-				if cursor_tex != null:
-					canvas.draw_texture_rect(cursor_tex, r, false, Color(0.55, 0.92, 1.0, 0.45))
+	var target_key_overlay: String = "%d,%d" % [target_grid_pos.x, target_grid_pos.y]
+	var target_state_overlay: Dictionary = tiles.get(target_key_overlay, {})
+	var is_held_sprinkler: bool = active_id == "craft_sprinkler" or active_id == "sprinkler_lv2"
+	var sprinkler_offsets: Array[Vector2i] = []
+	if is_held_sprinkler:
+		sprinkler_offsets = get_sprinkler_preview_offsets(active_id)
+	elif bool(target_state_overlay.get("sprinkler_lv2", false)):
+		sprinkler_offsets = get_sprinkler_preview_offsets("sprinkler_lv2")
+	elif bool(target_state_overlay.get("sprinkler", false)):
+		sprinkler_offsets = get_sprinkler_preview_offsets("craft_sprinkler")
+
+	if not sprinkler_offsets.is_empty() and cursor_tex != null:
+		var ring_col := Color(0.42, 0.90, 1.0, 0.42) if is_held_sprinkler else Color(0.42, 0.90, 1.0, 0.28)
+		for off in sprinkler_offsets:
+			var p: Vector2i = target_grid_pos + off
+			if not is_within_farm_bounds(p):
+				continue
+			var r := Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size)
+			canvas.draw_texture_rect(cursor_tex, r, false, ring_col)
 
 	var cursor_color := Color(1.0, 0.97, 0.80, 0.85)
+	if is_held_sprinkler:
+		cursor_color = Color(0.98, 0.96, 0.65, 0.95)
 	if active_id.begins_with("seed_"):
 		if _seed_cache_size != GameData.crops.size():
 			_seed_crop_cache.clear()

@@ -29,6 +29,7 @@ var _bgm_slider: HSlider
 var _sfx_mute_btn: Button
 var _sfx_slider: HSlider
 var _auto_tool_btn: Button
+var _fps_btn: Button
 var _about_modal: PanelContainer
 var _exit_modal: PanelContainer
 var _import_modal: PanelContainer
@@ -454,7 +455,7 @@ func _open_confirm_delete(slot: int, farm_name: String) -> void:
 	_confirm_delete_modal.visible = true
 
 func _build_settings_modal() -> void:
-	_settings_modal = _make_modal_panel("SettingsModal", 300.0, 178.0)
+	_settings_modal = _make_modal_panel("SettingsModal", 300.0, 224.0)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 
@@ -524,6 +525,17 @@ func _build_settings_modal() -> void:
 	)
 	vb.add_child(_auto_tool_btn)
 
+	_fps_btn = Button.new()
+	_fps_btn.name = "FpsCapButton"
+	_fps_btn.custom_minimum_size = Vector2(0, 44)
+	_fps_btn.focus_mode = Control.FOCUS_NONE
+	_fps_btn.pressed.connect(func():
+		AudioManager.cycle_max_fps()
+		_sync_settings_ui()
+		AudioManager.play_sfx_named("ui_click")
+	)
+	vb.add_child(_fps_btn)
+
 	var close_btn := Button.new()
 	close_btn.text = "Tutup"
 	close_btn.focus_mode = Control.FOCUS_NONE
@@ -540,6 +552,8 @@ func _sync_settings_ui() -> void:
 	_sfx_mute_btn.text = "SFX: OFF" if AudioManager.sfx_muted else "SFX: ON"
 	_sfx_slider.set_value_no_signal(AudioManager.sfx_volume)
 	_auto_tool_btn.text = "Auto-Alat: ON" if InventoryManager.smart_auto_tool else "Auto-Alat: OFF"
+	if _fps_btn != null:
+		_fps_btn.text = AudioManager.get_max_fps_label(AudioManager.max_fps)
 
 func _open_settings_modal() -> void:
 	AudioManager.play_sfx_named("ui_click")

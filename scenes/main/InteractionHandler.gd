@@ -526,7 +526,17 @@ static func _handle_mine(main: Node2D) -> void:
 		main._cached_floor_layout.erase(picked_key)
 		found_ladder = main._cached_floor_layout.is_empty() or randf() < 0.35
 	InventoryManager.add_item(got_item, qty)
-	AudioManager.play_sfx_named("bonus" if bonus_ore else "till")
+	AudioManager.play_sfx_named("bonus" if bonus_ore else "mine_hit")
+	if main.get("player") != null and is_instance_valid(main.player):
+		var pl_sp: Node2D = main.player.get_node_or_null("AnimatedSprite2D") as Node2D
+		if pl_sp != null:
+			var prev_tw: Variant = pl_sp.get_meta("_squash_tween") if pl_sp.has_meta("_squash_tween") else null
+			if prev_tw is Tween and (prev_tw as Tween).is_valid():
+				(prev_tw as Tween).kill()
+			pl_sp.scale = Vector2(1.15, 0.88)
+			var tw := pl_sp.create_tween()
+			tw.tween_property(pl_sp, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			pl_sp.set_meta("_squash_tween", tw)
 	if bonus_ore:
 		EventBus.toast_requested.emit("★ Beliung Lv.3: Bonus Bijih!")
 	var item_def := GameData.get_item(got_item)

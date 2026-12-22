@@ -392,6 +392,10 @@ func interact_machine(grid_pos: Vector2i, item_id: String) -> bool:
 		_machine_dirty = true
 		AudioManager.play_sfx_named("harvest")
 		AudioManager.play_haptic(16)
+		_pulse_player_sprite()
+		var m_holder: Node2D = _machine_sprites.get(k, null) as Node2D
+		if m_holder != null:
+			pulse_node_squash(m_holder, Vector2(1.15, 0.86), 0.12)
 		_spawn_vfx(grid_pos, Color(1.0, 0.88, 0.35))
 		_spawn_floating_text(grid_pos, "+1 %s" % out_name, Color(1.0, 0.94, 0.45))
 		EventBus.toast_requested.emit("Mengambil %s!" % out_name)
@@ -513,6 +517,29 @@ func _sync_machine_visuals() -> void:
 		body.add_child(shape)
 		holder.add_child(body)
 		var out_item: String = str(m.get("output_item", ""))
+		var is_processing: bool = out_item != "" and int(m.get("hours_remaining", 0)) > 0
+		if is_processing:
+			var m_sp: Sprite2D = holder.get_child(0) as Sprite2D if holder.get_child_count() > 0 else null
+			if m_sp != null:
+				var bob_tw := holder.create_tween().set_loops()
+				bob_tw.tween_property(m_sp, "scale", Vector2(1.06, 0.94), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				bob_tw.tween_property(m_sp, "scale", Vector2(0.96, 1.05), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			var steam := CPUParticles2D.new()
+			steam.name = "ProcessingSteam"
+			steam.position = Vector2(0, -8)
+			steam.amount = 4
+			steam.lifetime = 0.9
+			steam.direction = Vector2(0, -1)
+			steam.spread = 22.0
+			steam.initial_velocity_min = 6.0
+			steam.initial_velocity_max = 12.0
+			steam.gravity = Vector2(0, -4)
+			steam.scale_amount_min = 0.5
+			steam.scale_amount_max = 0.9
+			if _particle_tex != null:
+				steam.texture = _particle_tex
+			steam.color = Color(0.96, 0.96, 0.98, 0.45)
+			holder.add_child(steam)
 		var ready_bubble := Sprite2D.new()
 		ready_bubble.name = "ReadyBubble"
 		ready_bubble.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -714,6 +741,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				_spawn_vfx(p, Color(0.55, 0.35, 0.18))
 		_ready_dirty = true
 		AudioManager.play_sfx_named("till")
+		_pulse_player_sprite()
 		EventBus.tutorial_action.emit("tilled")
 	elif item_id == "tool_watering_can":
 		var offsets: Array[Vector2i] = [Vector2i.ZERO]
@@ -765,6 +793,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			InventoryManager.add_item("res_wood", wood_qty)
 			tiles.erase(k)
 			AudioManager.play_sfx_named("till")
+			_pulse_player_sprite()
 			_spawn_vfx(grid_pos, Color(0.45, 0.28, 0.14))
 			_spawn_vfx(grid_pos, Color(0.32, 0.70, 0.28))
 			if is_inside_tree() and get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.has_method("trigger_camera_shake"):
@@ -903,6 +932,7 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 		if not silent:
 			AudioManager.play_sfx_named("harvest")
 			AudioManager.play_haptic(16)
+			_pulse_player_sprite()
 		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
 		var crop_name: String = str(GameData.get_item(harvest_id).get("name", ""))
 		var regrow: int = int(crop_def.get("regrow_days", 0))
@@ -1111,15 +1141,32 @@ func spawn_daily_forageables(target_count: int = 4) -> void:
 			tiles[fk] = { "tilled": false, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false, "forage_id": fid }
 			existing += 1
 
+static func pulse_node_squash(node: Node2D, peak_scale: Vector2 = Vector2(1.15, 0.88), duration: float = 0.12) -> void:
+	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+		return
+	var prev_tw: Variant = node.get_meta("_squash_tween") if node.has_meta("_squash_tween") else null
+	if prev_tw is Tween and (prev_tw as Tween).is_valid():
+		(prev_tw as Tween).kill()
+	node.scale = peak_scale
+	var tw := node.create_tween()
+	tw.tween_property(node, "scale", Vector2.ONE, duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	node.set_meta("_squash_tween", tw)
+
+func _pulse_player_sprite(peak_scale: Vector2 = Vector2(1.15, 0.88), duration: float = 0.12) -> void:
+	var pl: Node2D = _get_player_node()
+	if pl == null or not is_instance_valid(pl):
+		return
+	var sp: Node2D = pl.get_node_or_null("AnimatedSprite2D") as Node2D
+	if sp != null:
+		pulse_node_squash(sp, peak_scale, duration)
+
 func _bounce_prop_sprite(grid_pos: Vector2i) -> void:
 	if not is_inside_tree():
 		return
 	var sp: Sprite2D = _prop_sprites.get(grid_pos, null) as Sprite2D
 	if sp == null or not is_instance_valid(sp):
 		return
-	sp.scale = Vector2(1.22, 0.80)
-	var tw := create_tween()
-	tw.tween_property(sp, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pulse_node_squash(sp, Vector2(1.15, 0.86), 0.12)
 
 func _spawn_vfx(grid_pos: Vector2i, color: Color) -> void:
 	if not is_inside_tree():

@@ -48,6 +48,7 @@ var muted: bool = false
 var bgm_muted: bool = false
 var sfx_muted: bool = false
 var haptics_enabled: bool = true
+var max_fps: int = 60
 
 var _current_bgm_key: String = ""
 var _crossfade_tween: Tween
@@ -71,6 +72,7 @@ func _ready() -> void:
 		_sfx_players.append(p)
 
 	load_audio_settings()
+	Engine.max_fps = max_fps
 	_apply_bus_volumes()
 
 	if EventBus.has_signal("day_started"):
@@ -237,7 +239,7 @@ func play_sfx(stream: AudioStream, pitch_jitter: float = 0.05) -> void:
 		if not p.playing:
 			p.stream = stream
 			p.volume_db = 0.0
-			p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
+			p.pitch_scale = compute_pitched_scale(pitch_jitter)
 			p.play()
 			return
 
@@ -292,6 +294,32 @@ func set_sfx_volume(val: float) -> void:
 	_apply_bus_volumes()
 	audio_settings_changed.emit()
 
+static func sanitize_max_fps(fps: int) -> int:
+	if fps in [0, 30, 60]:
+		return fps
+	return 60
+
+static func get_max_fps_label(fps: int) -> String:
+	match sanitize_max_fps(fps):
+		30:
+			return "FPS: 30 (Hemat Baterai)"
+		0:
+			return "FPS: Native (Maks)"
+		_:
+			return "FPS: 60 (Seimbang)"
+
+func set_max_fps(fps: int, save_now: bool = true) -> int:
+	max_fps = sanitize_max_fps(fps)
+	Engine.max_fps = max_fps
+	if save_now:
+		save_audio_settings()
+	audio_settings_changed.emit()
+	return max_fps
+
+func cycle_max_fps() -> int:
+	var next_fps: int = 30 if max_fps == 60 else (0 if max_fps == 30 else 60)
+	return set_max_fps(next_fps, true)
+
 func save_audio_settings() -> void:
 	SaveManager.save_settings({
 		"bgm_volume": bgm_volume,
@@ -300,7 +328,8 @@ func save_audio_settings() -> void:
 		"sfx_muted": sfx_muted,
 		"muted": muted,
 		"haptics_enabled": haptics_enabled,
-		"smart_auto_tool": InventoryManager.smart_auto_tool
+		"smart_auto_tool": InventoryManager.smart_auto_tool,
+		"max_fps": max_fps
 	})
 
 func load_audio_settings() -> void:
@@ -315,6 +344,12 @@ func load_audio_settings() -> void:
 	haptics_enabled = bool(cfg.get("haptics_enabled", true))
 	if cfg.has("smart_auto_tool"):
 		InventoryManager.smart_auto_tool = bool(cfg.get("smart_auto_tool", true))
+	var raw_fps: Variant = cfg.get("max_fps", 60)
+	if typeof(raw_fps) == TYPE_INT or typeof(raw_fps) == TYPE_FLOAT:
+		max_fps = sanitize_max_fps(int(raw_fps))
+	else:
+		max_fps = 60
+	Engine.max_fps = max_fps
 	_apply_bus_volumes()
 	audio_settings_changed.emit()
 
@@ -345,15 +380,30 @@ func play_tone(freq: float = 440.0, duration: float = 0.08, volume: float = 0.2,
 	var wav := _get_or_bake_tone(freq, duration, volume)
 	play_sfx(wav, pitch_jitter)
 
+func get_pitch_jitter_for_event(event_name: String) -> float:
+	if event_name == "footstep":
+		return 0.08
+	if event_name in ["harvest", "till", "mine_hit", "coin", "gem_found"]:
+		return 0.07
+	if event_name in ["water", "plant", "animal_happy", "deco_place", "water_refill", "cook_done", "eat_food", "gift_love"]:
+		return 0.05
+	if event_name == "ui_click":
+		return 0.03
+	if event_name in ["quest_complete", "bonus", "upgrade", "festival_fanfare", "morning"]:
+		return 0.02
+	return 0.04
+
+func compute_pitched_scale(jitter: float) -> float:
+	var safe_j: float = clampf(jitter, 0.0, 0.15)
+	if safe_j <= 0.0:
+		return 1.0
+	return maxf(0.5, randf_range(1.0 - safe_j, 1.0 + safe_j))
+
 func play_sfx_named(event_name: String) -> void:
+	var jitter: float = get_pitch_jitter_for_event(event_name)
 	if SFX_PATHS.has(event_name):
 		var st: AudioStream = _load_cached_stream(str(SFX_PATHS[event_name]))
 		if st != null:
-			var jitter: float = 0.0
-			if event_name == "footstep":
-				jitter = 0.08
-			elif event_name in ["till", "water", "harvest", "plant", "mine_hit", "coin", "animal_happy", "ui_click", "deco_place"]:
-				jitter = 0.06
 			play_sfx(st, jitter)
 			return
 	match event_name:
@@ -378,7 +428,7 @@ func play_sfx_named(event_name: String) -> void:
 		"upgrade":
 			play_tone(880.0, 0.15, 0.22)
 		"ui_click":
-			play_tone(620.0, 0.04, 0.12, 0.05)
+			play_tone(620.0, 0.04, 0.12, jitter)
 		"morning":
 			play_tone(587.33, 0.14, 0.16)
 		_:

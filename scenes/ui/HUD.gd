@@ -944,11 +944,11 @@ func _setup_pause_panel() -> void:
 	_pause_panel.name = "PausePanel"
 	_pause_panel.visible = false
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_panel.custom_minimum_size = Vector2(260, 290)
+	_pause_panel.custom_minimum_size = Vector2(260, 340)
 	_pause_panel.offset_left = -130.0
-	_pause_panel.offset_top = -145.0
+	_pause_panel.offset_top = -170.0
 	_pause_panel.offset_right = 130.0
-	_pause_panel.offset_bottom = 145.0
+	_pause_panel.offset_bottom = 170.0
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.14, 0.11, 0.08, 0.96)
 	sb.border_color = Color(0.85, 0.68, 0.40, 1.0)
@@ -1065,6 +1065,17 @@ func _setup_pause_panel() -> void:
 		AudioManager.play_sfx_named("ui_click")
 	)
 	vbox.add_child(auto_tool_btn)
+
+	var fps_btn := Button.new()
+	fps_btn.name = "FpsCapButton"
+	fps_btn.custom_minimum_size = Vector2(0, 44)
+	fps_btn.text = AudioManager.get_max_fps_label(AudioManager.max_fps)
+	fps_btn.pressed.connect(func():
+		AudioManager.cycle_max_fps()
+		fps_btn.text = AudioManager.get_max_fps_label(AudioManager.max_fps)
+		AudioManager.play_sfx_named("ui_click")
+	)
+	vbox.add_child(fps_btn)
 
 	var card_btn := Button.new()
 	card_btn.name = "FarmCardButton"
