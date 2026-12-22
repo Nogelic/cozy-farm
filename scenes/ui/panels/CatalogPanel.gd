@@ -55,13 +55,6 @@ static func matches_filter(item_def: Dictionary, filter_name: String) -> bool:
 		_:
 			return true
 
-const MILESTONES: Array[Dictionary] = [
-	{ "pct": 25, "reward": 100, "meta": "catalog_claimed_25" },
-	{ "pct": 50, "reward": 250, "meta": "catalog_claimed_50" },
-	{ "pct": 75, "reward": 500, "meta": "catalog_claimed_75" },
-	{ "pct": 100, "reward": 1000, "meta": "catalog_claimed_100" }
-]
-
 func rebuild() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
@@ -141,34 +134,6 @@ func rebuild() -> void:
 		r_lbl.text = "✓ %s" % out_name if unlocked else "🔒 %s (%s)" % [out_name, unlock_rule]
 		_list.add_child(r_lbl)
 
-	var total: int = GameData.items.size()
-	var found: int = InventoryManager.discovered_items.size()
-	var pct: int = int(floor((float(found) / maxf(1.0, float(total))) * 100.0))
-	var title := Label.new()
-	title.text = "Koleksi Item (%d / %d — %d%%)" % [found, total, pct]
-	_list.add_child(title)
-	for m in MILESTONES:
-		var m_pct: int = int(m["pct"])
-		var m_reward: int = int(m["reward"])
-		var m_key: String = str(m["meta"])
-		var claimed: bool = bool(InventoryManager.get_meta(m_key, false))
-		var m_btn := Button.new()
-		if claimed:
-			m_btn.text = "Milestone %d%% (+%dg) [Sudah Diklaim]" % [m_pct, m_reward]
-			m_btn.disabled = true
-		elif pct >= m_pct:
-			m_btn.text = "Klaim Milestone %d%% (+%dg)!" % [m_pct, m_reward]
-			m_btn.pressed.connect(func():
-				InventoryManager.set_meta(m_key, true)
-				InventoryManager.add_gold(m_reward)
-				AudioManager.play_sfx_named("quest_complete")
-				EventBus.toast_requested.emit("Milestone Koleksi %d%%: +%dg!" % [m_pct, m_reward])
-				rebuild()
-			)
-		else:
-			m_btn.text = "Milestone %d%% (+%dg) [Terkunci]" % [m_pct, m_reward]
-			m_btn.disabled = true
-		_list.add_child(m_btn)
 	var prog: Dictionary = InventoryManager.get_almanac_progress()
 	var next_m: Dictionary = InventoryManager.get_next_almanac_milestone()
 	var milestone_bar := HBoxContainer.new()
@@ -176,8 +141,8 @@ func rebuild() -> void:
 	milestone_bar.add_theme_constant_override("separation", 6)
 	var m_lbl := Label.new()
 	m_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_lbl.theme_type_variation = &"WoodLabel"
 	m_lbl.add_theme_font_size_override("font_size", 9)
-	m_lbl.add_theme_color_override("font_color", Color(0.24, 0.16, 0.10))
 	if next_m.is_empty():
 		m_lbl.text = "Almanac: %d/%d • %d%% (Semua Milestone Terklaim!)" % [int(prog.get("discovered", 0)), int(prog.get("total", 0)), int(prog.get("pct", 0))]
 	else:

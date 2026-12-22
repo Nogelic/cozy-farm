@@ -44,6 +44,10 @@ static func get_theme() -> Theme:
 	t.set_color("font_color", "Label", Color(0.24, 0.14, 0.07))
 	t.set_color("font_shadow_color", "Label", Color(0.98, 0.93, 0.82, 0.5))
 
+	t.set_type_variation("WoodLabel", "Label")
+	t.set_color("font_color", "WoodLabel", Color(0.99, 0.96, 0.88))
+	t.set_color("font_shadow_color", "WoodLabel", Color(0.18, 0.10, 0.05, 0.75))
+
 	var pb_bg := StyleBoxFlat.new()
 	pb_bg.bg_color = Color(0.22, 0.13, 0.07, 0.85)
 	pb_bg.set_corner_radius_all(3)

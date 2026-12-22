@@ -189,7 +189,7 @@ func _setup_hud_extras() -> void:
 	top_bar.add_child(_tree_btn)
 
 	_save_btn = Button.new()
-	_save_btn.text = "Save"
+	_save_btn.text = "Simpan"
 	_save_btn.custom_minimum_size = Vector2(36, 24)
 	_save_btn.pressed.connect(_toggle_save)
 	top_bar.add_child(_save_btn)

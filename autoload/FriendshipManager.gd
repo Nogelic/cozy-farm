@@ -110,6 +110,18 @@ func complete_heart_event(npc_id: String, event_def: Dictionary, choice_index: i
 	var ev_id: String = str(event_def.get("id", ""))
 	if ev_id == "" or has_seen_heart_event(ev_id):
 		return { "ok": false, "reason": "already_seen" }
+	var reward_item: String = str(event_def.get("reward_item", ""))
+	var reward_qty: int = maxi(1, int(event_def.get("reward_qty", 1)))
+	if reward_item != "" and not InventoryManager.can_add_item(reward_item, reward_qty):
+		return {
+			"ok": false,
+			"reason": "bag_full",
+			"event_id": ev_id,
+			"reward_item": reward_item,
+			"reward_qty": reward_qty,
+			"reward_granted": false,
+			"bag_full": true
+		}
 	mark_heart_event_seen(ev_id)
 	var choices: Array = event_def.get("choices", [])
 	var safe_idx: int = clampi(choice_index, 0, maxi(0, choices.size() - 1))
@@ -117,8 +129,6 @@ func complete_heart_event(npc_id: String, event_def: Dictionary, choice_index: i
 	var pts: int = int(chosen.get("points", 10))
 	add_points(npc_id, pts)
 	var reply: String = str(chosen.get("reply", "Terima kasih sudah meluangkan waktu."))
-	var reward_item: String = str(event_def.get("reward_item", ""))
-	var reward_qty: int = maxi(1, int(event_def.get("reward_qty", 1)))
 	var reward_granted: bool = false
 	var bag_full: bool = false
 	if reward_item != "":

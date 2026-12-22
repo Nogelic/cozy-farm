@@ -36,7 +36,7 @@
   { "id": "food_mayo", "name": "Mayones", "category": "food", "sell_price": 65, "stack_max": 99, "edible": true, "energy_restore": 45, "health_restore": 18, "sprite_id": "spr_food_mayo" },
   { "id": "seed_moonberry", "name": "Benih Moonberry", "category": "seed", "sell_price": 75, "buy_price": 150, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_moonberry" },
   { "id": "crop_moonberry", "name": "Moonberry", "category": "crop", "sell_price": 140, "stack_max": 99, "edible": true, "energy_restore": 55, "health_restore": 25, "sprite_id": "spr_crop_moonberry" },
-  { "id": "seed_glowshroom", "name": "Spora Glowshroom", "category": "seed", "sell_price": 55, "buy_price": 110, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_glowshroom" },
+  { "id": "seed_glowshroom", "name": "Spora Glowshroom", "category": "seed", "sell_price": 35, "buy_price": 70, "stack_max": 99, "edible": false, "sprite_id": "spr_seed_glowshroom" },
   { "id": "crop_glowshroom", "name": "Glowshroom", "category": "crop", "sell_price": 95, "stack_max": 99, "edible": true, "energy_restore": 40, "health_restore": 20, "sprite_id": "spr_crop_glowshroom" },
   { "id": "prod_mana_dew", "name": "Embun Mana", "category": "animal_product", "sell_price": 140, "stack_max": 99, "edible": true, "energy_restore": 60, "health_restore": 30, "mana_restore": 40, "sprite_id": "spr_prod_mana_dew" },
   { "id": "prod_slime_jelly", "name": "Jeli Slime", "category": "animal_product", "sell_price": 90, "stack_max": 99, "edible": true, "energy_restore": 35, "health_restore": 15, "sprite_id": "spr_prod_slime_jelly" },

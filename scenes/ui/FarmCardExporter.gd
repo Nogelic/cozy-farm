@@ -22,8 +22,9 @@ static func build_summary_text(slot_idx: int = -1) -> String:
 	var aria_h: int = FriendshipManager.get_hearts("npc_aria") if is_instance_valid(FriendshipManager) else 0
 	var bima_h: int = FriendshipManager.get_hearts("npc_bima") if is_instance_valid(FriendshipManager) else 0
 	var tree_ok: bool = InventoryManager.ancient_tree_restored if is_instance_valid(InventoryManager) else false
-	return "COZY FARM v1.4.0 | %s | Th.%d %s Hr.%d | %dg | Rumah Lv%d | Tambang Lt.%d/15 | Almanac %d/%d (%d%%) | Aria %d♥ Bima %d♥%s" % [
-		farm_name, year_n, season_n, day_n, gold_n, house_lv, mine_fl,
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "1.5.1"))
+	return "COZY FARM v%s | %s | Th.%d %s Hr.%d | %dg | Rumah Lv%d | Tambang Lt.%d/15 | Almanac %d/%d (%d%%) | Aria %d♥ Bima %d♥%s" % [
+		app_ver, farm_name, year_n, season_n, day_n, gold_n, house_lv, mine_fl,
 		int(prog.get("discovered", 0)), int(prog.get("total", 0)), int(prog.get("pct", 0)),
 		aria_h, bima_h, " | Berkah Pohon Kuno ★" if tree_ok else ""
 	]
