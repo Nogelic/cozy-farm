@@ -1,6 +1,11 @@
 name: Build Unsigned Android AAB (2D-only)
 
 on:
+  push:
+    branches:
+      - aegis/v1.6.0-engine
+    paths:
+      - '.github/workflows/build-aab-unsigned.yml'
   workflow_dispatch:
     inputs:
       aab_filename:
