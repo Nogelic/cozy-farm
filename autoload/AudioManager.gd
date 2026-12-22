@@ -223,6 +223,26 @@ func play_bgm(stream: AudioStream, loop: bool = true) -> void:
 	if _lifecycle_paused:
 		_bgm_player.stream_paused = true
 
+func should_fade_in_bgm() -> bool:
+	return not muted and not bgm_muted and bgm_volume > 0.0
+
+func fade_in_bgm(duration: float = 0.8) -> void:
+	if not should_fade_in_bgm():
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	if _bgm_player == null or not _bgm_player.playing or not is_inside_tree():
+		return
+	if _crossfade_tween and _crossfade_tween.is_valid():
+		_crossfade_tween.kill()
+	_bgm_player.volume_db = -36.0
+	_crossfade_tween = create_tween()
+	_crossfade_tween.tween_property(_bgm_player, "volume_db", 0.0, maxf(0.05, duration))
+
+func cancel_bgm_fade() -> void:
+	if _crossfade_tween and _crossfade_tween.is_valid():
+		_crossfade_tween.kill()
+
 func stop_bgm() -> void:
 	_current_bgm_key = ""
 	if _bgm_player:

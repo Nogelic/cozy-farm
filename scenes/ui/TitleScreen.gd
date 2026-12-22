@@ -14,6 +14,25 @@ const MAIN_SCENE_PATH: String = "res://scenes/main/Main.tscn"
 @onready var title_label: Label = $SafeArea/CenterBox/TitleBanner/BannerVBox/TitleLabel
 @onready var subtitle_label: Label = $SafeArea/CenterBox/TitleBanner/BannerVBox/SubtitleLabel
 @onready var backdrop_particles: CPUParticles2D = $VistaLayer/FireflyParticles
+@onready var vista_tree_left: Control = $VistaLayer/VistaTreeLeft
+@onready var vista_tree_right: Control = $VistaLayer/VistaTreeRight
+@onready var vista_chicken: Sprite2D = $VistaLayer/VistaChicken
+@onready var vista_cow: TextureRect = $VistaLayer/VistaCow
+@onready var cloud1: Control = $VistaLayer/Cloud1
+@onready var cloud2: Control = $VistaLayer/Cloud2
+@onready var cloud3: Control = $VistaLayer/Cloud3
+
+var _diorama_time: float = 0.0
+var _title_base_y: float = -1.0
+var _chicken_x: float = 138.0
+var _chicken_dir: float = 1.0
+var _chicken_pause: float = 0.0
+var _chicken_base_y: float = 286.0
+var _cow_x: float = 0.0
+var _cow_dir: float = -1.0
+var _cow_pause: float = 0.0
+var _cow_base_y: float = 0.0
+var _cow_init: bool = false
 
 var _slots_modal: PanelContainer
 var _slots_list: VBoxContainer
@@ -49,6 +68,11 @@ func _ready() -> void:
 	TimeManager.weather_today = "sunny"
 	TimeManager.minute_of_day = TimeManager.START_MINUTE
 	AudioManager.update_bgm_for_context()
+	AudioManager.fade_in_bgm(0.8)
+	if vista_tree_left:
+		vista_tree_left.pivot_offset = Vector2(vista_tree_left.size.x * 0.5, vista_tree_left.size.y)
+	if vista_tree_right:
+		vista_tree_right.pivot_offset = Vector2(vista_tree_right.size.x * 0.5, vista_tree_right.size.y)
 
 	CozyTheme.apply_to_control(self)
 	_parchment_sb = CozyTheme._make_9slice("res://assets/ui/panel_parchment_9slice.png", 5.0, 8.0)
@@ -94,6 +118,81 @@ func _ready() -> void:
 	if get_viewport() and not get_viewport().size_changed.is_connected(_apply_safe_area):
 		get_viewport().size_changed.connect(_apply_safe_area)
 
+func _exit_tree() -> void:
+	if Engine.has_singleton("AudioManager") or get_node_or_null("/root/AudioManager") != null:
+		AudioManager.cancel_bgm_fade()
+
+func _process(delta: float) -> void:
+	var dt: float = minf(maxf(delta, 0.0), 0.1)
+	_diorama_time += dt
+	var vp_w: float = get_viewport_rect().size.x
+	if vp_w <= 0.0:
+		vp_w = 640.0
+
+	if title_label:
+		if _title_base_y < 0.0:
+			_title_base_y = title_label.position.y
+		title_label.position.y = _title_base_y + sin(_diorama_time * 1.8) * 2.5
+
+	_step_cloud(cloud1, 8.5, dt, vp_w)
+	_step_cloud(cloud2, 5.2, dt, vp_w)
+	_step_cloud(cloud3, 11.0, dt, vp_w)
+
+	if vista_tree_left:
+		vista_tree_left.rotation = sin(_diorama_time * 1.1) * 0.025
+	if vista_tree_right:
+		vista_tree_right.rotation = sin(_diorama_time * 0.95 + 1.4) * 0.022
+
+	if vista_chicken:
+		var min_cx: float = 80.0
+		var max_cx: float = maxf(220.0, vp_w - 80.0)
+		if _chicken_pause > 0.0:
+			_chicken_pause -= dt
+		else:
+			_chicken_x += _chicken_dir * 16.0 * dt
+			if _chicken_x >= max_cx:
+				_chicken_x = max_cx
+				_chicken_dir = -1.0
+				_chicken_pause = 1.2
+			elif _chicken_x <= min_cx:
+				_chicken_x = min_cx
+				_chicken_dir = 1.0
+				_chicken_pause = 1.2
+		vista_chicken.position.x = _chicken_x
+		vista_chicken.position.y = _chicken_base_y + absf(sin(_diorama_time * 4.2)) * -2.0
+		vista_chicken.flip_h = _chicken_dir < 0.0
+
+	if vista_cow:
+		if not _cow_init:
+			_cow_init = true
+			_cow_x = vista_cow.position.x
+			_cow_base_y = vista_cow.position.y
+		var min_wx: float = maxf(140.0, vp_w * 0.45)
+		var max_wx: float = maxf(280.0, vp_w - 60.0)
+		if _cow_pause > 0.0:
+			_cow_pause -= dt
+		else:
+			_cow_x += _cow_dir * 10.0 * dt
+			if _cow_x >= max_wx:
+				_cow_x = max_wx
+				_cow_dir = -1.0
+				_cow_pause = 2.0
+			elif _cow_x <= min_wx:
+				_cow_x = min_wx
+				_cow_dir = 1.0
+				_cow_pause = 2.0
+		vista_cow.position.x = _cow_x
+		vista_cow.position.y = _cow_base_y + sin(_diorama_time * 2.1) * 1.2
+		vista_cow.flip_h = _cow_dir < 0.0
+
+func _step_cloud(cloud: Control, speed: float, dt: float, vp_w: float) -> void:
+	if cloud == null:
+		return
+	cloud.position.x += speed * dt
+	var w: float = maxf(40.0, cloud.size.x)
+	if cloud.position.x > vp_w + 40.0:
+		cloud.position.x = -w - 40.0
+
 func _apply_safe_area() -> void:
 	if not is_inside_tree() or get_viewport() == null:
 		return
@@ -108,22 +207,47 @@ func apply_safe_area_margins(m: Dictionary) -> void:
 	safe_area_ctrl.offset_right = -float(m.get("right", 0.0))
 	safe_area_ctrl.offset_bottom = -float(m.get("bottom", 0.0))
 
+static func format_continue_summary(meta: Dictionary) -> String:
+	if meta.is_empty():
+		return ""
+	var slot_num: int = int(meta.get("slot", 0))
+	if slot_num <= 0:
+		return ""
+	var raw_name: String = str(meta.get("farm_name", SaveManager.DEFAULT_FARM_NAME))
+	var fname: String = SaveManager.sanitize_farm_name(raw_name)
+	var season_raw: String = str(meta.get("season", "spring")).to_lower()
+	var season_lbl: String = "Semi"
+	match season_raw:
+		"spring": season_lbl = "Semi"
+		"summer": season_lbl = "Panas"
+		"fall": season_lbl = "Gugur"
+		"winter": season_lbl = "Salju"
+		_: season_lbl = season_raw.capitalize()
+	var day_num: int = maxi(1, int(meta.get("day", 1)))
+	var gold_num: int = maxi(0, int(meta.get("gold", 0)))
+	return "Slot %d • %s • %s Hr %d • %dG" % [slot_num, fname, season_lbl, day_num, gold_num]
+
 func refresh_continue_state() -> void:
 	var has_save: bool = SaveManager.has_any_save()
-	continue_btn.disabled = not has_save
+	continue_btn.disabled = false
+	var hero_sb := StyleBoxFlat.new()
+	hero_sb.bg_color = Color(0.24, 0.50, 0.22, 0.96)
+	hero_sb.border_color = Color(0.88, 0.78, 0.42, 0.95)
+	hero_sb.set_border_width_all(2)
+	hero_sb.set_corner_radius_all(6)
+	continue_btn.add_theme_stylebox_override("normal", hero_sb)
 	if has_save:
 		var last_slot: int = SaveManager.get_last_slot()
 		var info: Dictionary = SaveManager.get_slot_summary(last_slot)
-		var fname: String = str(info.get("farm_name", SaveManager.DEFAULT_FARM_NAME))
-		continue_hint_lbl.text = "Slot %d • %s • %s Hr %d (%dg)" % [
-			last_slot,
-			fname,
-			_season_label(str(info.get("season", "spring"))),
-			int(info.get("day", 1)),
-			int(info.get("gold", 0))
-		]
+		info["slot"] = last_slot
+		continue_btn.text = "Lanjutkan"
+		select_farm_btn.text = "Kebun Baru / Pilih Slot"
+		var summary: String = format_continue_summary(info)
+		continue_hint_lbl.text = summary if summary != "" else "Slot %d" % last_slot
 	else:
-		continue_hint_lbl.text = "Belum ada kebun tersimpan — pilih Pilih Kebun!"
+		continue_btn.text = "Mulai Kebun Baru"
+		select_farm_btn.text = "Pilih Slot"
+		continue_hint_lbl.text = "Belum ada kebun tersimpan — mulai petualangan baru!"
 
 func _season_label(season: String) -> String:
 	match season.to_lower():

@@ -246,7 +246,8 @@ func test_release_metadata_title_screen_and_branding_assets() -> void:
 	var title_inst := title_scene.instantiate()
 	add_child(title_inst)
 	await get_tree().process_frame
-	assert_true(title_inst.continue_btn.disabled, "Lanjutkan must be disabled when 0 saves exist")
+	assert_false(title_inst.continue_btn.disabled, "Primary CTA must be enabled when 0 saves exist")
+	assert_eq(title_inst.continue_btn.text, "Mulai Kebun Baru", "Primary CTA promotes Mulai Kebun Baru when 0 saves exist")
 	assert_true(title_inst.handle_back_request(), "Back on TitleScreen must show exit confirmation instead of quitting")
 	assert_true(title_inst._exit_modal.visible)
 	assert_true(title_inst.handle_back_request(), "Second Back must close exit confirmation")
@@ -266,7 +267,7 @@ func test_release_metadata_title_screen_and_branding_assets() -> void:
 	assert_not_null(confirm_del_btn)
 	confirm_del_btn.pressed.emit()
 	assert_false(bool(SaveManager.get_slot_summary(1).get("exists", false)), "2-step delete must remove Slot 1")
-	assert_true(title_inst.continue_btn.disabled)
+	assert_eq(title_inst.continue_btn.text, "Mulai Kebun Baru")
 	title_inst.free()
 
 	# Verify PausePanel includes ReturnToTitleButton & TutorialCard blocks world touch-through
