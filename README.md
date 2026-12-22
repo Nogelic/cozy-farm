@@ -8,11 +8,11 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | --- | --- |
 | Engine | Godot 4.3 (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT (`102/102` tests passing across 18 suites, `1,810` asserts, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
+| Automated Tests | GUT (`107/107` tests passing across 19 suites, `1,848` asserts, `3/3` zero-flake runs, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 21` / `targetSdk 34` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.5.0` (`versionCode 13`) |
+| Version | `1.5.1` (`versionCode 14`) |
 
 ---
 
@@ -163,6 +163,25 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 
 ---
 
+## Features (`v1.5.1` — "Gameplay Fixes, MIT License Notice & CI Hardening")
+
+### Gameplay & UI Fixes
+- `seed_glowshroom` ROI rebalance (`+25G` base) and a Heart Event full-bag keepsake guard.
+- Single unified Almanac milestone bar, dynamic `FarmCardExporter` version stamp, and `"Simpan"` HUD label.
+- `TreePanel` `SafeAreaHelper` support with AAA `WoodLabel` contrast (`7.92:1`).
+
+### Legal & Compliance
+- Repository `LICENSE` (MIT), `CONTRIBUTING.md`, `SECURITY.md`, and an in-game `Tentang & Lisensi` modal (Godot Engine MIT license + CC0 credits).
+
+### SEO & CI Hardening
+- `<picture>` lossless WebP, COPPA/data-deletion privacy policy, `manifest.webmanifest`, and `404.html`.
+- 40-char SHA-pinned `build-2d-template.yml` and verify-only `android-build.yml` (zero Actions artifact quota usage).
+
+### Release Verification
+- Test baseline: `107/107` GUT tests across 19 suites (`1,848` asserts, `3/3` zero-flake runs, `0` exit leaks).
+
+---
+
 ## Directory Structure
 
 ```text
@@ -171,7 +190,7 @@ cozy-farm-android/
 ├── scenes/         # Farm, player, animals, NPCs, objects, mine, minigames, and UI scenes
 ├── data/           # JSON definitions (crops.json, items.json, npcs.json, recipes.json)
 ├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized Ogg Vorbis/WAV audio
-└── tests/          # 18 GUT test suites (102 tests)
+└── tests/          # 19 GUT test suites (107 tests)
 ```
 
 ---
