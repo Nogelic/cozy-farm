@@ -8,11 +8,19 @@ A top-down 2D cozy farming life-sim for Android inspired by *Stardew Valley* and
 | --- | --- |
 | Engine | Godot 4.5.2-stable (`GL Compatibility`, Nearest pixel filtering) |
 | Language | GDScript |
-| Automated Tests | GUT `v9.5.0` (`117/117` tests passing across 21 suites, `2,142` asserts, `3/3` zero-flake runs, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
+| Automated Tests | GUT `v9.5.0` (`138/138` tests passing across 23 suites, `2,566` asserts, `0` warnings, including `test_data_integrity.gd`, `0` resource/ObjectDB exit leaks, `0 PointLight2D`) |
 | Target ABI | `arm64-v8a` |
 | Android SDK | `minSdk 24` / `targetSdk 35` |
 | Package ID | `com.cozyfarm.android` |
-| Version | `1.6.0` (`versionCode 15`) |
+| Version | `1.6.1` (`versionCode 16`) |
+
+---
+
+## Features (`v1.6.1` — AAA UI Polish, Endgame Fixes, Save-Reactive Diorama & Android 15 Gradle Build)
+
+- **Critical UI, Endgame & Logic Fixes:** Fixed `HUD` `TopBarHBox` button layout, upgraded `panel_wood` / `WoodLabel` / `PausePanel` palette to WCAG **AAA** (`7.49–15.41:1`), wrapped `PausePanel` in a safe-area `ScrollContainer`, unblocked Ancient Tree restoration (`mine_deepest_floor` sync) and Almanac `100%` milestone (`trophy_ancient_tree` catch-22), fixed `MinimapPanel` (`YSortRoot/`), live `FarmCardExporter` stats, mine exit/BGM state leaks, full-bag reward guard, `energy_saver` farm buff, and dangling `EventBus` listeners.
+- **Home Screen, Anti-Stiffness & Mobile UX Polish:** Save-reactive 4-season Living Diorama + pixel-art clouds + 1-tap New Game, `CircleShape2D` corner-sliding collider + integer `2.0x` camera, 0-permission `Efek Dinamis` visual kinesthetics (removed dead `vibrate_handheld`), `AudioEffectLimiter` + SFX voice-stealing, smooth modal transitions, `scroll_deadzone=12` across all 15 `ScrollContainer`s, `>= 40px` touch targets, explicit NPC gift confirmation, 100% Indonesian copy, and balanced artisan/cooking/crop economy.
+- **Android 15 Gradle Build, Performance & Security:** Unified Gradle APK + AAB pipeline (`0` duplicate `android:authorities`, `extractNativeLibs=false`, Android 12+ `dataExtractionRules`, Android 13+ monochrome themed icon, `16 KB` ELF & ZIP alignment, `0` permissions), 17 SFX compressed with IMA-ADPCM (`-72.4%`), mine floor `TileMapLayer`, hardened `SaveManager` Bidi/RLO/DoS protection, and **`138/138` GUT tests across 23 suites** (`2,566` asserts, `0` warnings, `0` exit leaks).
 
 ---
 
@@ -200,7 +208,7 @@ cozy-farm-android/
 ├── scenes/         # Farm, player, animals, NPCs, objects, mine, minigames, and UI scenes
 ├── data/           # JSON definitions (crops.json, items.json, npcs.json, recipes.json)
 ├── assets/         # Generated CC0 pixel-art sprites, UI 9-slice panels, icons, and synthesized Ogg Vorbis/WAV audio
-└── tests/          # 19 GUT test suites (107 tests)
+└── tests/          # 23 GUT test suites (138 tests)
 ```
 
 ---
