@@ -21,7 +21,7 @@
     "total_days": 5,
     "regrow_days": 3,
     "harvest_min": 1,
-    "harvest_max": 2,
+    "harvest_max": 1,
     "requires_trellis": false,
     "scythe_harvest": false
   },

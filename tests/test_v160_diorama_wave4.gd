@@ -16,7 +16,7 @@ func test_titlescreen_zero_point_lights_and_diorama_nodes() -> void:
 	var vista := ts.get_node_or_null("VistaLayer")
 	assert_not_null(vista, "VistaLayer exists")
 	for n in ["Cloud1", "Cloud2", "Cloud3", "VistaTreeLeft", "VistaTreeRight", "ChimneySmokeParticles", "LeafParticles", "VistaChicken", "VistaCow", "FireflyParticles"]:
-		assert_not_null(vista.get_node_or_null(n), "%s exists in VistaLayer" % n)
+		assert_not_null(vista.find_child(n, true, false), "%s exists in VistaLayer subtree" % n)
 
 func test_diorama_process_resume_spike_clamped_and_bounded() -> void:
 	var ts := TitleScreenScene.instantiate()

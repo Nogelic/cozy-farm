@@ -67,7 +67,7 @@ func test_deco_dirty_preserves_nodes_on_unrelated_tile_edits() -> void:
 	assert_true(ft._deco_sprites.has("9,8"), "Remaining decoration visual must stay present")
 	await get_tree().process_frame
 
-func test_magic_chants_harvest_song_mana_guard() -> void:
+func test_magic_chants_bloom_song_mana_guard_and_dead_code_removed() -> void:
 	var main := MAIN_SCENE.instantiate()
 	add_child_autofree(main)
 	await get_tree().process_frame
@@ -80,33 +80,33 @@ func test_magic_chants_harvest_song_mana_guard() -> void:
 
 	var chants: Node = main.hud.call("_ensure_magic_chants")
 	assert_not_null(chants)
+	assert_false(chants.has_method("cast_harvest_song"), "Unused cast_harvest_song dead code must be removed")
 
-	# Zero ready crops -> deduct 0 mana
-	chants.call("cast_harvest_song")
-	assert_eq(InventoryManager.mana, 50, "cast_harvest_song must deduct 0 mana when no ready crops exist")
+	# Zero growing crops -> deduct 0 mana
+	chants.call("cast_bloom_song")
+	assert_eq(InventoryManager.mana, 50, "cast_bloom_song must deduct 0 mana when no growing crops exist")
 
-	# Place a ready crop at player's target tile -> deduct 15 mana and harvest it
+	# Place a growing crop at player's target tile -> deduct 30 mana and advance growth
 	var center: Vector2i = main.player.get_target_grid_pos()
 	var k := "%d,%d" % [center.x, center.y]
 	main.farm_tiles.tiles[k] = {
 		"tilled": true,
 		"watered": true,
 		"crop_id": "crop_parsnip",
-		"days_grown": 4,
+		"days_grown": 2,
 		"withered": false,
-		"ready": true
+		"ready": false
 	}
 	main.farm_tiles.mark_dirty()
 
-	chants.call("cast_harvest_song")
-	assert_eq(InventoryManager.mana, 35, "cast_harvest_song must deduct 15 mana when ready crops exist")
-	assert_false(main.farm_tiles.tiles[k].get("ready", false), "Ready crop must be harvested by harvest song")
-	assert_gte(InventoryManager.count_item("crop_parsnip"), 1, "Harvested crop must enter inventory")
+	chants.call("cast_bloom_song")
+	assert_eq(InventoryManager.mana, 20, "cast_bloom_song must deduct 30 mana when growing crops exist")
+	assert_eq(int(main.farm_tiles.tiles[k].get("days_grown", 0)), 3, "Growing crop must advance by 1 day")
 
 func test_time_manager_festivals_and_save_panel_mute_sync() -> void:
 	for season in TimeManager.SEASONS:
 		var fests: Array[String] = TimeManager.get_season_festivals(season)
-		var expected_harvest := "Hari %d: Festival Panen %s" % [TimeManager.DAYS_PER_SEASON, season.capitalize()]
+		var expected_harvest := "Hari %d: Festival Panen %s" % [TimeManager.DAYS_PER_SEASON, TimeManager.season_label_id(season)]
 		assert_has(fests, expected_harvest, "%s festival list must include Day 28 Festival Panen" % season)
 
 	var main := MAIN_SCENE.instantiate()
@@ -115,7 +115,7 @@ func test_time_manager_festivals_and_save_panel_mute_sync() -> void:
 
 	AudioManager.set_muted(false)
 	AudioManager.save_audio_settings()
-	assert_eq(main.hud._mute_btn.text, "SFX: ON")
+	assert_eq(main.hud._mute_btn.text, "Audio: ON")
 
 	main.hud.call("_toggle_save")
 	var save_panel: PanelContainer = main.hud._save_panel
@@ -128,18 +128,18 @@ func test_time_manager_festivals_and_save_panel_mute_sync() -> void:
 	sp_mute.pressed.emit()
 	assert_true(AudioManager.muted, "SavePanel mute toggle must mute AudioManager")
 	assert_eq(sp_mute.text, "Suara: Off")
-	assert_eq(main.hud._mute_btn.text, "SFX: OFF", "HUD._mute_btn must stay synced with SavePanel mute toggle")
+	assert_eq(main.hud._mute_btn.text, "Audio: OFF", "HUD._mute_btn must stay synced with SavePanel mute toggle")
 	assert_true(bool(SaveManager.load_settings().get("muted", false)), "Mute state must persist via AudioManager.save_audio_settings()")
 
 	# Toggle back via SavePanel
 	sp_mute.pressed.emit()
 	assert_false(AudioManager.muted)
 	assert_eq(sp_mute.text, "Suara: On")
-	assert_eq(main.hud._mute_btn.text, "SFX: ON")
+	assert_eq(main.hud._mute_btn.text, "Audio: ON")
 	assert_false(bool(SaveManager.load_settings().get("muted", true)))
 
 	# Toggle via HUD._mute_btn -> syncs SavePanel button too
 	main.hud._mute_btn.pressed.emit()
 	assert_true(AudioManager.muted)
-	assert_eq(main.hud._mute_btn.text, "SFX: OFF")
+	assert_eq(main.hud._mute_btn.text, "Audio: OFF")
 	assert_eq(sp_mute.text, "Suara: Off", "SavePanel mute button must sync when HUD._mute_btn toggles")

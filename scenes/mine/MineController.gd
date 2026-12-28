@@ -16,6 +16,8 @@ var downward_ladder_pos: Vector2i = Vector2i(-1, -1)
 var exit_ladder_pos: Vector2i = Vector2i(1, 1)
 
 var _floor_layer: Node2D
+var _floor_tilemap: TileMapLayer
+var _mine_tileset: TileSet
 var _props_layer: Node2D
 var _node_sprites: Dictionary = {}
 var _ladder_sprite: Sprite2D
@@ -28,6 +30,7 @@ func _ready() -> void:
 	visible = false
 	y_sort_enabled = true
 	_sheet_tex = load(SHEET_PATH)
+	_mine_tileset = _build_mine_tileset()
 	_floor_layer = Node2D.new()
 	_floor_layer.name = "MineFloorLayer"
 	_floor_layer.z_index = -10
@@ -36,6 +39,21 @@ func _ready() -> void:
 	_props_layer.name = "MinePropsLayer"
 	_props_layer.y_sort_enabled = true
 	add_child(_props_layer)
+
+func _exit_tree() -> void:
+	_mine_tileset = null
+
+func _build_mine_tileset() -> TileSet:
+	var ts := TileSet.new()
+	ts.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
+	if _sheet_tex != null:
+		var src := TileSetAtlasSource.new()
+		src.texture = _sheet_tex
+		src.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
+		src.create_tile(Vector2i(0, 4)) # Floor (0, 64)
+		src.create_tile(Vector2i(1, 4)) # Wall (16, 64)
+		ts.add_source(src, 0)
+	return ts
 
 func _process(delta: float) -> void:
 	if not active:
@@ -81,6 +99,7 @@ func _clear_arena() -> void:
 		c.queue_free()
 	_node_sprites.clear()
 	_torches.clear()
+	_floor_tilemap = null
 	_ladder_sprite = null
 	_exit_sprite = null
 
@@ -90,16 +109,18 @@ func _build_floor(floor_num: int) -> void:
 	downward_ladder_pos = Vector2i(-1, -1)
 	exit_ladder_pos = Vector2i(1, 1)
 
-	# Build cavern floor & border walls (12x10)
+	# Build cavern floor & border walls (12x10) with a single TileMapLayer
+	if _mine_tileset == null:
+		_mine_tileset = _build_mine_tileset()
+	_floor_tilemap = TileMapLayer.new()
+	_floor_tilemap.name = "MineFloorTileMap"
+	_floor_tilemap.tile_set = _mine_tileset
+	_floor_tilemap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for y in range(ARENA_H):
 		for x in range(ARENA_W):
 			var is_wall: bool = (x == 0 or y == 0 or x == ARENA_W - 1 or y == ARENA_H - 1)
-			var tile := Sprite2D.new()
-			tile.texture = _sheet_tex
-			tile.region_enabled = true
-			tile.region_rect = Rect2(16 if is_wall else 0, 64, 16, 16)
-			tile.position = Vector2(float(x * TILE_SIZE + 8), float(y * TILE_SIZE + 8))
-			_floor_layer.add_child(tile)
+			_floor_tilemap.set_cell(Vector2i(x, y), 0, Vector2i(1 if is_wall else 0, 4))
+	_floor_layer.add_child(_floor_tilemap)
 
 	# Perimeter StaticBody2D walls around 12x10 arena
 	var arena_w_px: float = float(ARENA_W * TILE_SIZE)
@@ -269,7 +290,7 @@ func hit_node_at(gpos: Vector2i) -> String:
 		nodes[k] = node_data
 		_flash_mine_node(k)
 		_spawn_rock_burst(rock_world, Color(0.75, 0.72, 0.68), 4)
-		_trigger_main_shake(2.0, 0.10)
+		_trigger_main_shake(1.6, 0.07)
 		return "damaged"
 	# Node will break — Full-Bag Guard BEFORE removing node!
 	var drop: Dictionary = _roll_drop_for_node(str(node_data.get("type", "rock")), current_floor)
@@ -289,8 +310,7 @@ func hit_node_at(gpos: Vector2i) -> String:
 		_node_sprites.erase(k)
 	var is_gem: bool = bool(drop.get("is_gem", false))
 	_spawn_rock_burst(rock_world, Color(0.45, 0.88, 1.0) if is_gem else Color(0.68, 0.65, 0.60), 6)
-	_trigger_main_shake(2.8, 0.12)
-	AudioManager.play_haptic(22)
+	_trigger_main_shake(2.4, 0.08)
 	if is_gem:
 		AudioManager.play_sfx_named("gem_found")
 	var item_name: String = str(GameData.get_item(drop_id).get("name", drop_id))
@@ -311,12 +331,17 @@ func hit_node_at(gpos: Vector2i) -> String:
 func _flash_mine_node(k: String) -> void:
 	if not is_inside_tree() or not _node_sprites.has(k):
 		return
+	if is_instance_valid(AudioManager) and not AudioManager.screen_juice_enabled:
+		return
 	var spr: Sprite2D = _node_sprites[k] as Sprite2D
 	if spr == null or not is_instance_valid(spr) or not spr.is_inside_tree():
 		return
 	spr.modulate = Color(2.2, 2.2, 2.2, 1.0)
+	spr.scale = Vector2(1.14, 0.88)
 	var tw: Tween = spr.create_tween()
-	tw.tween_property(spr, "modulate", Color.WHITE, 0.08)
+	tw.set_parallel(true)
+	tw.tween_property(spr, "modulate", Color.WHITE, 0.03)
+	tw.tween_property(spr, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _spawn_rock_burst(world_pos: Vector2, color: Color, count: int = 5) -> void:
 	if not is_inside_tree() or _props_layer == null or not is_instance_valid(_props_layer):

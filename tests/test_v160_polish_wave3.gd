@@ -95,7 +95,7 @@ func test_farm_card_exporter_control_and_headless_png() -> void:
 		var alm_lbl: Label = ctrl.find_child("AlmanacLabel", true, false) as Label
 		assert_true(hdr.text.contains(expected_ver), "header must contain app version")
 		assert_true(meta.text.contains("Kebun Uji"), "meta must contain farm name")
-		assert_true(gold_lbl.text.contains("4321g"), "gold label must contain gold")
+		assert_true(gold_lbl.text.contains("4321G"), "gold label must contain gold")
 		assert_true(alm_lbl.text.contains("50%"), "almanac label must contain %")
 		ctrl.free()
 

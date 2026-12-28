@@ -28,6 +28,8 @@ var _tile_revision: int = 0
 var _visual_revision: int = -1
 var soil_layer: TileMapLayer = null
 var _prop_sprites: Dictionary = {}
+var _sway_sprites: Array[Sprite2D] = []
+var _ambient_sway_time: float = 0.0
 var _deco_sprites: Dictionary = {}
 var _machine_sprites: Dictionary = {}
 var _lantern_glows: Array[Sprite2D] = []
@@ -174,6 +176,22 @@ func _draw() -> void:
 	var facing: Vector2 = pl.get("facing_dir") if (pl != null and "facing_dir" in pl) else Vector2.DOWN
 	FarmTileRenderer.draw_cursor_overlay(self, tiles, target_grid_pos, TILE_SIZE, facing)
 
+func _process(delta: float) -> void:
+	if _sway_sprites.is_empty():
+		return
+	if TimeManager.is_paused:
+		return
+	var juice_on: bool = (not is_instance_valid(AudioManager)) or AudioManager.screen_juice_enabled
+	if not juice_on:
+		for sp in _sway_sprites:
+			if is_instance_valid(sp) and sp.rotation != 0.0:
+				sp.rotation = 0.0
+		return
+	_ambient_sway_time += minf(delta, 0.05)
+	for sp in _sway_sprites:
+		if is_instance_valid(sp):
+			sp.rotation = sin(_ambient_sway_time * 1.9 + sp.position.x * 0.07 + sp.position.y * 0.05) * 0.045
+
 func _sync_tile_visuals() -> void:
 	if _visual_revision == _tile_revision:
 		return
@@ -181,6 +199,7 @@ func _sync_tile_visuals() -> void:
 	_ensure_visual_layers()
 	if soil_layer != null:
 		soil_layer.clear()
+	_sway_sprites.clear()
 	var active_cells: Dictionary = {}
 	for k in tiles.keys():
 		var parts: PackedStringArray = str(k).split(",")
@@ -232,6 +251,10 @@ func _sync_tile_visuals() -> void:
 					sp.region_enabled = true
 					sp.region_rect = FarmTileRenderer.get_crop_region(crop_id, state)
 					sp.offset = Vector2(0, -2)
+					if not state.get("withered", false):
+						_sway_sprites.append(sp)
+					else:
+						sp.rotation = 0.0
 				elif is_sprinkler and _crops_tex != null:
 					sp.texture = _crops_tex
 					sp.region_enabled = true
@@ -318,6 +341,7 @@ func set_machines_data(data: Dictionary) -> void:
 			"input_item": str(md.get("input_item", "")),
 			"output_item": str(md.get("output_item", "")),
 			"output_quality": clampi(int(md.get("output_quality", 0)), 0, 2),
+			"output_sell_value": maxi(0, int(md.get("output_sell_value", 0))),
 			"hours_remaining": maxi(0, int(md.get("hours_remaining", 0)))
 		}
 	_machine_dirty = true
@@ -345,6 +369,7 @@ func place_machine(grid_pos: Vector2i, machine_id: String, consume_inventory: bo
 		"input_item": "",
 		"output_item": "",
 		"output_quality": 0,
+		"output_sell_value": 0,
 		"hours_remaining": 0
 	}
 	_machine_dirty = true
@@ -367,18 +392,29 @@ func _consume_machine_input(item_id: String) -> Dictionary:
 				return { "ok": false, "quality": 0 }
 	return { "ok": false, "quality": 0 }
 
+static func compute_artisan_sell_value(output_item_id: String, output_quality: int, input_item_id: String, input_quality: int) -> int:
+	var out_base: int = int(GameData.get_item(output_item_id).get("sell_price", 0))
+	var out_q_mult: float = 1.5 if output_quality >= 2 else (1.25 if output_quality == 1 else 1.0)
+	var base_artisan: int = int(floor(float(out_base) * out_q_mult))
+	var in_base: int = int(GameData.get_item(input_item_id).get("sell_price", 0))
+	var in_q_mult: float = 1.5 if input_quality >= 2 else (1.25 if input_quality == 1 else 1.0)
+	var input_sell_value: int = int(floor(float(in_base) * in_q_mult))
+	return maxi(base_artisan, int(floor(float(input_sell_value) * 1.4)))
+
 func _resolve_artisan_recipe(machine_id: String, item_id: String, input_quality: int) -> Dictionary:
 	if machine_id == "artisan_preserves_jar":
 		if item_id.begins_with("crop_") or item_id == "forage_berry":
 			var out_id: String = "artisan_berry_jam" if item_id in PRESERVES_FRUIT_ITEMS else "artisan_pickles"
 			var out_q: int = maxi(input_quality, 2) if item_id in ["crop_melon", "crop_pumpkin"] else input_quality
-			return { "output_item": out_id, "output_quality": out_q, "hours": PRESERVES_HOURS }
+			var sell_val: int = compute_artisan_sell_value(out_id, out_q, item_id, input_quality)
+			return { "output_item": out_id, "output_quality": out_q, "output_sell_value": sell_val, "hours": PRESERVES_HOURS }
 	elif machine_id == "artisan_cheese_press":
 		if item_id in ["prod_milk", "prod_golden_milk", "prod_milk_gold"] or item_id.begins_with("milk_"):
 			var is_gold: bool = (item_id in ["prod_golden_milk", "prod_milk_gold"]) or input_quality > 0
 			var out_id: String = "artisan_golden_cheese" if is_gold else "artisan_aged_cheese"
 			var out_q: int = input_quality if item_id in ["prod_golden_milk", "prod_milk_gold"] else 0
-			return { "output_item": out_id, "output_quality": out_q, "hours": CHEESE_HOURS }
+			var sell_val: int = compute_artisan_sell_value(out_id, out_q, item_id, input_quality)
+			return { "output_item": out_id, "output_quality": out_q, "output_sell_value": sell_val, "hours": CHEESE_HOURS }
 	return {}
 
 func interact_machine(grid_pos: Vector2i, item_id: String) -> bool:
@@ -393,7 +429,12 @@ func interact_machine(grid_pos: Vector2i, item_id: String) -> bool:
 
 	if out_item != "" and hours_rem <= 0:
 		var out_qual: int = clampi(int(m.get("output_quality", 0)), 0, 2)
-		if not InventoryManager.add_item(out_item, 1, out_qual):
+		var out_sell_val: int = maxi(0, int(m.get("output_sell_value", 0)))
+		var out_base: int = int(GameData.get_item(out_item).get("sell_price", 0))
+		var out_q_mult: float = 1.5 if out_qual >= 2 else (1.25 if out_qual == 1 else 1.0)
+		var default_val: int = int(floor(float(out_base) * out_q_mult))
+		var override_price: int = out_sell_val if out_sell_val > default_val else 0
+		if not InventoryManager.add_item(out_item, 1, out_qual, override_price):
 			AudioManager.play_tone(220.0, 0.1)
 			EventBus.toast_requested.emit("Tas penuh!")
 			return false
@@ -403,10 +444,10 @@ func interact_machine(grid_pos: Vector2i, item_id: String) -> bool:
 		m["input_item"] = ""
 		m["output_item"] = ""
 		m["output_quality"] = 0
+		m["output_sell_value"] = 0
 		m["hours_remaining"] = 0
 		_machine_dirty = true
 		AudioManager.play_sfx_named("harvest")
-		AudioManager.play_haptic(16)
 		_pulse_player_sprite()
 		var m_holder: Node2D = _machine_sprites.get(k, null) as Node2D
 		if m_holder != null:
@@ -442,6 +483,7 @@ func interact_machine(grid_pos: Vector2i, item_id: String) -> bool:
 				m["input_item"] = item_id
 				m["output_item"] = str(resolved["output_item"])
 				m["output_quality"] = int(resolved["output_quality"])
+				m["output_sell_value"] = int(resolved.get("output_sell_value", 0))
 				m["hours_remaining"] = int(resolved["hours"])
 				_machine_dirty = true
 				AudioManager.play_sfx_named("deco_place")
@@ -810,10 +852,11 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			tiles.erase(k)
 			AudioManager.play_sfx_named("till")
 			_pulse_player_sprite()
+			_flash_player_sprite()
 			_spawn_vfx(grid_pos, Color(0.45, 0.28, 0.14))
 			_spawn_vfx(grid_pos, Color(0.32, 0.70, 0.28))
 			if is_inside_tree() and get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.has_method("trigger_camera_shake"):
-				get_tree().current_scene.trigger_camera_shake(2.5, 0.12)
+				get_tree().current_scene.trigger_camera_shake(2.2, 0.08)
 			EventBus.toast_requested.emit("+%d Kayu!" % wood_qty)
 		elif state.get("sprinkler", false):
 			if not InventoryManager.add_item("craft_sprinkler", 1):
@@ -863,11 +906,12 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			if crop_id != "":
 				var crop_def := GameData.get_crop(crop_id)
 				var seasons: Array = crop_def.get("seasons", [])
-				if TimeManager.get_season() in seasons:
+				var greenhouse_blessing: bool = is_instance_valid(InventoryManager) and InventoryManager.ancient_tree_restored
+				if (TimeManager.get_season() in seasons) or greenhouse_blessing:
 					var total_days: int = int(crop_def.get("total_days", 4))
 					var remaining_days: int = TimeManager.DAYS_PER_SEASON - TimeManager.day + 1
 					var next_season: String = TimeManager.SEASONS[(TimeManager.season_index + 1) % TimeManager.SEASONS.size()]
-					if remaining_days < total_days and not (next_season in seasons):
+					if not greenhouse_blessing and remaining_days < total_days and not (next_season in seasons):
 						EventBus.toast_requested.emit("Peringatan: sisa %d hari musim ini (< %d hari tumbuh)!" % [remaining_days, total_days])
 					if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
 						state["crop_id"] = crop_id
@@ -947,8 +991,9 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 			InventoryManager.record_almanac(harvest_id, qty)
 		if not silent:
 			AudioManager.play_sfx_named("harvest")
-			AudioManager.play_haptic(16)
 			_pulse_player_sprite()
+			if is_inside_tree() and get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.has_method("trigger_camera_shake"):
+				get_tree().current_scene.trigger_camera_shake(1.5, 0.08)
 		var q_tag: String = "★★" if quality == 2 else ("★" if quality == 1 else "")
 		var crop_name: String = str(GameData.get_item(harvest_id).get("name", ""))
 		var regrow: int = int(crop_def.get("regrow_days", 0))
@@ -956,6 +1001,7 @@ func _harvest_tile(state: Dictionary, grid_pos: Vector2i = Vector2i.ZERO, silent
 			_spawn_vfx(grid_pos, Color(0.98, 0.86, 0.25))
 			if regrow > 0:
 				_bounce_prop_sprite(grid_pos)
+				_flash_prop_sprite(grid_pos)
 			var pop_txt: String = "+%d %s%s" % [qty, crop_name, q_tag] if crop_name != "" else "+%d%s" % [qty, q_tag]
 			_spawn_floating_text(grid_pos, pop_txt, Color(1.0, 0.94, 0.45))
 		if not silent and quality > 0:
@@ -1160,6 +1206,8 @@ func spawn_daily_forageables(target_count: int = 4) -> void:
 static func pulse_node_squash(node: Node2D, peak_scale: Vector2 = Vector2(1.15, 0.88), duration: float = 0.12) -> void:
 	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
 		return
+	if is_instance_valid(AudioManager) and not AudioManager.screen_juice_enabled:
+		return
 	var prev_tw: Variant = node.get_meta("_squash_tween") if node.has_meta("_squash_tween") else null
 	if prev_tw is Tween and (prev_tw as Tween).is_valid():
 		(prev_tw as Tween).kill()
@@ -1167,6 +1215,19 @@ static func pulse_node_squash(node: Node2D, peak_scale: Vector2 = Vector2(1.15, 
 	var tw := node.create_tween()
 	tw.tween_property(node, "scale", Vector2.ONE, duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	node.set_meta("_squash_tween", tw)
+
+static func flash_node_hit(node: CanvasItem, flash_color: Color = Color(1.8, 1.8, 1.8, 1.0), duration: float = 0.03) -> void:
+	if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+		return
+	if is_instance_valid(AudioManager) and not AudioManager.screen_juice_enabled:
+		return
+	var prev_tw: Variant = node.get_meta("_hit_flash_tween") if node.has_meta("_hit_flash_tween") else null
+	if prev_tw is Tween and (prev_tw as Tween).is_valid():
+		(prev_tw as Tween).kill()
+	node.modulate = flash_color
+	var tw := node.create_tween()
+	tw.tween_property(node, "modulate", Color.WHITE, maxf(0.02, duration))
+	node.set_meta("_hit_flash_tween", tw)
 
 func _pulse_player_sprite(peak_scale: Vector2 = Vector2(1.15, 0.88), duration: float = 0.12) -> void:
 	var pl: Node2D = _get_player_node()
@@ -1176,6 +1237,14 @@ func _pulse_player_sprite(peak_scale: Vector2 = Vector2(1.15, 0.88), duration: f
 	if sp != null:
 		pulse_node_squash(sp, peak_scale, duration)
 
+func _flash_player_sprite() -> void:
+	var pl: Node2D = _get_player_node()
+	if pl == null or not is_instance_valid(pl):
+		return
+	var sp: CanvasItem = pl.get_node_or_null("AnimatedSprite2D") as CanvasItem
+	if sp != null:
+		flash_node_hit(sp, Color(1.45, 1.45, 1.35, 1.0), 0.03)
+
 func _bounce_prop_sprite(grid_pos: Vector2i) -> void:
 	if not is_inside_tree():
 		return
@@ -1183,6 +1252,14 @@ func _bounce_prop_sprite(grid_pos: Vector2i) -> void:
 	if sp == null or not is_instance_valid(sp):
 		return
 	pulse_node_squash(sp, Vector2(1.15, 0.86), 0.12)
+
+func _flash_prop_sprite(grid_pos: Vector2i) -> void:
+	if not is_inside_tree():
+		return
+	var sp: Sprite2D = _prop_sprites.get(grid_pos, null) as Sprite2D
+	if sp == null or not is_instance_valid(sp):
+		return
+	flash_node_hit(sp, Color(1.7, 1.65, 1.3, 1.0), 0.03)
 
 func _spawn_vfx(grid_pos: Vector2i, color: Color) -> void:
 	if not is_inside_tree():
@@ -1215,6 +1292,8 @@ func _spawn_floating_text(grid_pos: Vector2i, text: String, color: Color) -> voi
 	lbl.position = Vector2(grid_pos.x * TILE_SIZE, grid_pos.y * TILE_SIZE - 6)
 	lbl.add_theme_font_size_override("font_size", 9)
 	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_color_override("font_outline_color", Color(0.10, 0.06, 0.03, 0.95))
+	lbl.add_theme_constant_override("outline_size", 1)
 	lbl.z_index = 10
 	add_child(lbl)
 	var tw := create_tween()

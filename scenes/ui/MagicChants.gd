@@ -101,7 +101,7 @@ func cast_bloom_song() -> void:
 		farm_tiles.queue_redraw()
 	mana_changed.emit()
 	AudioManager.play_sfx_named("plant")
-	EventBus.toast_requested.emit("Bloom Song! %d tanaman tumbuh lebih cepat (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])
+	EventBus.toast_requested.emit("Lagu Mekar! %d tanaman tumbuh lebih cepat (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])
 
 func cast_forest_return() -> void:
 	if TimeManager.is_paused:
@@ -126,46 +126,4 @@ func cast_forest_return() -> void:
 		player.global_position = target_pos
 	mana_changed.emit()
 	AudioManager.play_sfx_named("ui_click")
-	EventBus.toast_requested.emit("Forest Return! Kembali ke rumah (Mana: %d/%d)" % [InventoryManager.mana, InventoryManager.max_mana])
-
-func cast_harvest_song() -> void:
-	if TimeManager.is_paused:
-		return
-	var scene := _resolve_scene_root()
-	if not scene:
-		return
-	var player := _find_world_node(scene, "Player")
-	var farm_tiles := scene.get_node_or_null("FarmTileManager")
-	if not player or not farm_tiles:
-		return
-	var center: Vector2i = player.get_target_grid_pos()
-	var ready_tiles: Array[Dictionary] = []
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
-			var k := "%d,%d" % [center.x + dx, center.y + dy]
-			if farm_tiles.tiles.has(k):
-				var t: Variant = farm_tiles.tiles[k]
-				if typeof(t) == TYPE_DICTIONARY and t.get("ready", false) and str(t.get("crop_id", "")) != "" and not t.get("withered", false):
-					ready_tiles.append({ "state": t, "pos": Vector2i(center.x + dx, center.y + dy) })
-	if ready_tiles.is_empty():
-		AudioManager.play_tone(220.0, 0.08)
-		EventBus.toast_requested.emit("Tidak ada tanaman siap panen!")
-		return
-	if not InventoryManager.consume_mana(15):
-		AudioManager.play_tone(220.0, 0.1)
-		EventBus.toast_requested.emit("Mana tidak cukup! (%d/%d, butuh 15)" % [InventoryManager.mana, InventoryManager.max_mana])
-		return
-	var count: int = 0
-	for entry in ready_tiles:
-		var t: Dictionary = entry["state"]
-		var gpos: Vector2i = entry["pos"]
-		var got: int = farm_tiles._harvest_tile(t, gpos, true)
-		if got > 0:
-			count += 1
-	if farm_tiles.has_method("mark_dirty"):
-		farm_tiles.mark_dirty()
-	else:
-		farm_tiles.queue_redraw()
-	mana_changed.emit()
-	AudioManager.play_sfx_named("harvest")
-	EventBus.toast_requested.emit("Lagu Panen! %d tanaman dipanen (Mana: %d/%d)" % [count, InventoryManager.mana, InventoryManager.max_mana])
+	EventBus.toast_requested.emit("Pulang ke Rumah! Kembali ke rumah (Mana: %d/%d)" % [InventoryManager.mana, InventoryManager.max_mana])

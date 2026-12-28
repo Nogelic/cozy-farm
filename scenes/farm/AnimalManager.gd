@@ -129,9 +129,7 @@ func update_mood_bubbles() -> void:
 			continue
 		var a: Dictionary = animals[i]
 		var mood: String = ""
-		if bool(a.get("produce_ready", false)):
-			mood = "produce"
-		elif not bool(a.get("fed_today", false)):
+		if not bool(a.get("fed_today", false)):
 			mood = "hungry"
 		elif not bool(a.get("petted_today", false)):
 			mood = "pet"

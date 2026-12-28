@@ -118,7 +118,7 @@ func set_active_slot(index: int) -> void:
 		active_slot = index
 		EventBus.active_hotbar_changed.emit(active_slot)
 
-func can_add_item(item_id: String, qty: int, quality: int = 0) -> bool:
+func can_add_item(item_id: String, qty: int, quality: int = 0, sell_price_override: int = 0) -> bool:
 	var item_def: Dictionary = GameData.get_item(item_id)
 	if item_def.is_empty() or qty <= 0:
 		return false
@@ -127,7 +127,7 @@ func can_add_item(item_id: String, qty: int, quality: int = 0) -> bool:
 	for slot in slots:
 		if slot.is_empty():
 			remaining -= stack_max
-		elif slot.get("item_id", "") == item_id and int(slot.get("quality", 0)) == quality:
+		elif slot.get("item_id", "") == item_id and int(slot.get("quality", 0)) == quality and int(slot.get("sell_price_override", 0)) == sell_price_override:
 			var cur_qty: int = int(slot.get("qty", slot.get("quantity", 0)))
 			if cur_qty < stack_max:
 				remaining -= (stack_max - cur_qty)
@@ -164,8 +164,8 @@ func remove_item(item_id: String, qty: int = 1) -> bool:
 	EventBus.inventory_updated.emit()
 	return remaining <= 0
 
-func add_item(item_id: String, qty: int, quality: int = 0) -> bool:
-	if not can_add_item(item_id, qty, quality):
+func add_item(item_id: String, qty: int, quality: int = 0, sell_price_override: int = 0) -> bool:
+	if not can_add_item(item_id, qty, quality, sell_price_override):
 		return false
 	var item_def: Dictionary = GameData.get_item(item_id)
 	discovered_items[item_id] = true
@@ -173,7 +173,7 @@ func add_item(item_id: String, qty: int, quality: int = 0) -> bool:
 
 	# Stack onto existing slots first
 	for i in range(slots.size()):
-		if slots[i].get("item_id", "") == item_id and slots[i].get("quality", 0) == quality and slots[i].get("qty", 0) < stack_max:
+		if slots[i].get("item_id", "") == item_id and int(slots[i].get("quality", 0)) == quality and int(slots[i].get("sell_price_override", 0)) == sell_price_override and slots[i].get("qty", 0) < stack_max:
 			var space: int = stack_max - slots[i]["qty"]
 			var to_add: int = mini(space, qty)
 			slots[i]["qty"] += to_add
@@ -186,7 +186,10 @@ func add_item(item_id: String, qty: int, quality: int = 0) -> bool:
 	for i in range(slots.size()):
 		if slots[i].is_empty():
 			var to_add: int = mini(stack_max, qty)
-			slots[i] = { "item_id": item_id, "qty": to_add, "quality": quality }
+			var entry: Dictionary = { "item_id": item_id, "qty": to_add, "quality": quality }
+			if sell_price_override > 0:
+				entry["sell_price_override"] = sell_price_override
+			slots[i] = entry
 			qty -= to_add
 			if qty == 0:
 				EventBus.inventory_updated.emit()
