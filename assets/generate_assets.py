@@ -1729,6 +1729,41 @@ def gen_item_icons() -> None:
     c.save("sprites/item_icons.png")
 
 
+def gen_title_clouds() -> None:
+    # Soft layered pixel-art clouds for TitleScreen diorama (TEXTURE_FILTER_NEAREST, 0 PointLight2D)
+    cloud_hi = (255, 251, 240, 232)
+    cloud_mid = (247, 238, 218, 224)
+    cloud_shade = (224, 210, 188, 210)
+    cloud_rim = (255, 253, 246, 245)
+
+    specs = [
+        ("sprites/title_cloud_1.png", 64, 24, [
+            (20, 14, 13.0, 6.5), (34, 11, 14.0, 8.0), (47, 15, 11.0, 5.5), (32, 16, 24.0, 4.5)
+        ]),
+        ("sprites/title_cloud_2.png", 80, 28, [
+            (22, 17, 14.0, 7.0), (39, 13, 17.0, 9.5), (56, 16, 15.0, 7.5), (40, 19, 31.0, 5.0)
+        ]),
+        ("sprites/title_cloud_3.png", 56, 20, [
+            (18, 12, 11.0, 5.2), (30, 10, 12.0, 6.5), (41, 13, 9.5, 4.8), (28, 13, 20.0, 3.8)
+        ]),
+    ]
+    for rel_path, w, h, puffs in specs:
+        c = Canvas(w, h)
+        # Base warm underside
+        for cx, cy, rx, ry in puffs:
+            c.ellipse(cx, cy + 1.4, rx, ry, cloud_shade)
+        # Mid soft puff body
+        for cx, cy, rx, ry in puffs:
+            c.ellipse(cx, cy, rx - 0.6, ry - 0.6, cloud_mid)
+        # Bright top highlight
+        for cx, cy, rx, ry in puffs:
+            c.ellipse(cx - 0.8, cy - 1.5, max(2.0, rx - 2.4), max(1.6, ry - 2.4), cloud_hi)
+        # Crisp sunlit top pixels
+        for cx, cy, rx, ry in puffs[:3]:
+            c.ellipse(cx - 1.2, cy - ry * 0.45, max(1.5, rx * 0.45), max(1.2, ry * 0.30), cloud_rim)
+        c.save(rel_path)
+
+
 if __name__ == "__main__":
     gen_terrain()
     gen_crops_and_props()
@@ -1740,4 +1775,5 @@ if __name__ == "__main__":
     gen_icons_and_splash()
     gen_mine_and_kitchen()
     gen_item_icons()
+    gen_title_clouds()
     print("Generated all cozy pixel-art & 9-slice UI assets successfully.")

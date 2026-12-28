@@ -3,8 +3,8 @@
 [ext_resource type="Script" path="res://scenes/player/PlayerController.gd" id="1_player"]
 [ext_resource type="Texture2D" path="res://assets/sprites/shadow_ellipse.png" id="2_shadow"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
-size = Vector2(12, 10)
+[sub_resource type="CircleShape2D" id="CircleShape2D_1"]
+radius = 5.5
 
 [node name="Player" type="CharacterBody2D"]
 script = ExtResource("1_player")
@@ -18,10 +18,10 @@ texture = ExtResource("2_shadow")
 position = Vector2(0, -8)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-shape = SubResource("RectangleShape2D_1")
+shape = SubResource("CircleShape2D_1")
 
 [node name="Camera2D" type="Camera2D" parent="."]
-zoom = Vector2(2.2, 2.2)
+zoom = Vector2(2, 2)
 limit_left = -416
 limit_top = -416
 limit_right = 416

@@ -3,6 +3,10 @@ extends Node2D
 const InteractionHandler = preload("res://scenes/main/InteractionHandler.gd")
 const WorldTilemapBuilder = preload("res://scenes/farm/WorldTilemapBuilder.gd")
 const FarmPathfinder = preload("res://scenes/farm/FarmPathfinder.gd")
+const POND_WATER_CELLS: Array[Vector2i] = [
+	Vector2i(-9, 3), Vector2i(-8, 3), Vector2i(-7, 3),
+	Vector2i(-9, 4), Vector2i(-8, 4), Vector2i(-7, 4)
+]
 
 @onready var ground_layer: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
 @onready var path_layer: TileMapLayer = get_node_or_null("PathLayer") as TileMapLayer
@@ -44,6 +48,8 @@ var _last_hud_gpos: Vector2i = Vector2i(999999, 999999)
 var _last_hud_slot: int = -1
 var _last_tile_rev: int = -1
 var _last_ctx_pos: Vector2 = Vector2(999999, 999999)
+var _pond_shimmer_accum: float = 0.0
+var _pond_shimmer_frame: int = 0
 @onready var touch_controls: CanvasLayer = get_node_or_null("TouchControls")
 @onready var hud: CanvasLayer = get_node_or_null("HUD")
 
@@ -65,7 +71,6 @@ func _ready() -> void:
 	WorldTilemapBuilder.populate_world_layers(ground_layer, path_layer)
 	apply_seasonal_palette(TimeManager.get_season())
 	_update_weather_particles(TimeManager.weather_today)
-	apply_seasonal_palette(TimeManager.get_season())
 	_update_day_night_lighting(TimeManager.minute_of_day)
 	_spawn_npc_bima()
 	mine_controller = preload("res://scenes/mine/MineController.gd").new()
@@ -80,7 +85,6 @@ func _ready() -> void:
 	if fishing_logic:
 		fishing_logic.fish_caught.connect(func(fid):
 			AudioManager.play_tone(660.0, 0.12)
-			AudioManager.play_haptic(20)
 			var item_def: Dictionary = GameData.get_item(fid)
 			var fish_name: String = str(item_def.get("name", fid))
 			var q: int = fishing_logic.last_catch_quality if "last_catch_quality" in fishing_logic else 0
@@ -101,6 +105,9 @@ func _ready() -> void:
 	_on_house_upgraded(InventoryManager.house_level)
 	update_notice_board_badge()
 	_wire_pathfinder()
+	if SaveManager.has_meta("_pending_scene_fade_in") and bool(SaveManager.get_meta("_pending_scene_fade_in", false)):
+		SaveManager.remove_meta("_pending_scene_fade_in")
+		_play_morning_fade_in(0.26, 1.0)
 
 func _apply_loaded_state(saved: Dictionary) -> void:
 	var tiles_raw: Variant = saved.get("farm_tiles", {})
@@ -234,7 +241,16 @@ func _on_house_upgraded(level: int) -> void:
 		vis.texture = load("res://assets/sprites/landmark_house.png")
 		vis.region_enabled = false
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not TimeManager.is_paused and ground_layer != null and not is_in_mine():
+		if not is_instance_valid(AudioManager) or AudioManager.screen_juice_enabled:
+			_pond_shimmer_accum += minf(delta, 0.05)
+			if _pond_shimmer_accum >= 0.65:
+				_pond_shimmer_accum -= 0.65
+				_pond_shimmer_frame = (_pond_shimmer_frame + 1) % 3
+				for cell in POND_WATER_CELLS:
+					var frame_col: int = (absi(cell.x + cell.y) + _pond_shimmer_frame) % 3
+					ground_layer.set_cell(cell, 0, Vector2i(frame_col, 2))
 	if player and farm_tiles:
 		var gpos: Vector2i = player.get_target_grid_pos()
 		farm_tiles.set_target_grid_pos(gpos)
@@ -350,7 +366,7 @@ func play_fade_transition(mid_callback: Callable = Callable(), duration: float =
 			_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	)
 
-func _play_morning_fade_in(duration: float = 0.22) -> void:
+func _play_morning_fade_in(duration: float = 0.22, start_alpha: float = 0.85) -> void:
 	if _fade_rect == null or not is_inside_tree() or _is_headless_env():
 		if _fade_rect != null:
 			_fade_rect.color.a = 0.0
@@ -358,7 +374,7 @@ func _play_morning_fade_in(duration: float = 0.22) -> void:
 		return
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
-	_fade_rect.color.a = 0.85
+	_fade_rect.color.a = clampf(start_alpha, 0.0, 1.0)
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade_tween = create_tween()
 	_fade_tween.tween_property(_fade_rect, "color:a", 0.0, duration)
@@ -435,7 +451,7 @@ func _on_day_started(_year: int, season: String, _day: int, weather: String) -> 
 		EventBus.toast_requested.emit("★ %s dimulai hari ini!" % fest)
 		EventBus.dialog_requested.emit("Festival", [
 			"Selamat datang di %s!" % fest,
-			"Warga desa memberimu hadiah festival +100g! Kunjungi Stan Festival untuk Pameran Panen!"
+			"Warga desa memberimu hadiah festival +100G! Kunjungi Stan Festival untuk Pameran Panen!"
 		])
 	SaveManager.save_game(farm_tiles.tiles, shipping_bin.queued_items, _get_save_extra())
 

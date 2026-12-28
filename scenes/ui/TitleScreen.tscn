@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scenes/ui/TitleScreen.gd" id="1_title_gd"]
 [ext_resource type="Texture2D" path="res://assets/icons/icon_adaptive_bg_432.png" id="2_bg"]
@@ -7,6 +7,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/animals_and_decor.png" id="5_animals"]
 [ext_resource type="Texture2D" path="res://assets/sprites/particle_firefly.png" id="6_firefly"]
 [ext_resource type="Texture2D" path="res://assets/sprites/particle_leaf.png" id="7_leaf"]
+[ext_resource type="Texture2D" path="res://assets/sprites/title_cloud_1.png" id="8_cloud1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/title_cloud_2.png" id="9_cloud2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/title_cloud_3.png" id="10_cloud3"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_cow"]
 atlas = ExtResource("5_animals")
@@ -47,48 +50,44 @@ texture = ExtResource("2_bg")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="Cloud1" type="ColorRect" parent="VistaLayer"]
+[node name="Cloud1" type="TextureRect" parent="VistaLayer"]
+texture_filter = 1
 layout_mode = 0
-offset_left = 40.0
-offset_top = 28.0
-offset_right = 124.0
+offset_left = 36.0
+offset_top = 22.0
+offset_right = 132.0
+offset_bottom = 58.0
+mouse_filter = 2
+modulate = Color(1, 0.99, 0.94, 0.88)
+texture = ExtResource("8_cloud1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cloud2" type="TextureRect" parent="VistaLayer"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 252.0
+offset_top = 38.0
+offset_right = 372.0
+offset_bottom = 80.0
+mouse_filter = 2
+modulate = Color(1, 0.99, 0.94, 0.8)
+texture = ExtResource("9_cloud2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cloud3" type="TextureRect" parent="VistaLayer"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 476.0
+offset_top = 18.0
+offset_right = 560.0
 offset_bottom = 48.0
 mouse_filter = 2
-color = Color(1, 0.98, 0.92, 0.36)
-
-[node name="Cloud2" type="ColorRect" parent="VistaLayer"]
-layout_mode = 0
-offset_left = 260.0
-offset_top = 46.0
-offset_right = 368.0
-offset_bottom = 68.0
-mouse_filter = 2
-color = Color(1, 0.98, 0.92, 0.28)
-
-[node name="Cloud3" type="ColorRect" parent="VistaLayer"]
-layout_mode = 0
-offset_left = 480.0
-offset_top = 22.0
-offset_right = 564.0
-offset_bottom = 40.0
-mouse_filter = 2
-color = Color(1, 0.98, 0.92, 0.32)
-
-[node name="ChimneySmokeParticles" type="CPUParticles2D" parent="VistaLayer"]
-position = Vector2(114, 198)
-amount = 10
-lifetime = 3.2
-preprocess = 1.5
-emission_shape = 1
-emission_sphere_radius = 3.0
-direction = Vector2(0.2, -1)
-spread = 18.0
-gravity = Vector2(4, -10)
-initial_velocity_min = 6.0
-initial_velocity_max = 12.0
-scale_amount_min = 2.0
-scale_amount_max = 4.5
-color = Color(0.95, 0.92, 0.86, 0.42)
+modulate = Color(1, 0.99, 0.94, 0.84)
+texture = ExtResource("10_cloud3")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="LeafParticles" type="CPUParticles2D" parent="VistaLayer"]
 texture_filter = 1
@@ -124,6 +123,22 @@ grow_vertical = 0
 mouse_filter = 2
 texture = ExtResource("3_house")
 stretch_mode = 5
+
+[node name="ChimneySmokeParticles" type="CPUParticles2D" parent="VistaLayer/VistaHouse"]
+position = Vector2(70, 10)
+amount = 10
+lifetime = 3.2
+preprocess = 1.5
+emission_shape = 1
+emission_sphere_radius = 3.0
+direction = Vector2(0.2, -1)
+spread = 18.0
+gravity = Vector2(4, -10)
+initial_velocity_min = 6.0
+initial_velocity_max = 12.0
+scale_amount_min = 2.0
+scale_amount_max = 4.5
+color = Color(0.95, 0.92, 0.86, 0.42)
 
 [node name="VistaTreeLeft" type="TextureRect" parent="VistaLayer"]
 texture_filter = 1
@@ -211,6 +226,21 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
+[node name="ContrastScrim" type="Panel" parent="SafeArea"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -146.0
+offset_top = -164.0
+offset_right = 146.0
+offset_bottom = 164.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="CenterBox" type="VBoxContainer" parent="SafeArea"]
 layout_mode = 1
 anchors_preset = 8
@@ -219,12 +249,12 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -132.0
-offset_top = -126.0
+offset_top = -152.0
 offset_right = 132.0
-offset_bottom = 126.0
+offset_bottom = 152.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="TitleBanner" type="PanelContainer" parent="SafeArea/CenterBox"]
@@ -241,7 +271,7 @@ horizontal_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="SafeArea/CenterBox/TitleBanner/BannerVBox"]
 layout_mode = 2
-text = "v1.0.0 — Kehidupan Kebun Tenang"
+text = "Kehidupan Kebun Tenang"
 horizontal_alignment = 1
 
 [node name="MenuPanel" type="PanelContainer" parent="SafeArea/CenterBox"]
@@ -249,10 +279,10 @@ layout_mode = 2
 
 [node name="MenuVBox" type="VBoxContainer" parent="SafeArea/CenterBox/MenuPanel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="ContinueButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
-custom_minimum_size = Vector2(220, 48)
+custom_minimum_size = Vector2(220, 44)
 layout_mode = 2
 focus_mode = 0
 text = "Lanjutkan"
@@ -263,25 +293,25 @@ text = "Slot 1"
 horizontal_alignment = 1
 
 [node name="SelectFarmButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
-custom_minimum_size = Vector2(220, 28)
+custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 focus_mode = 0
 text = "Pilih Kebun"
 
 [node name="SettingsButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
-custom_minimum_size = Vector2(220, 26)
+custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 focus_mode = 0
 text = "Pengaturan"
 
 [node name="AboutButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
-custom_minimum_size = Vector2(220, 26)
+custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 focus_mode = 0
 text = "Tentang & Lisensi"
 
 [node name="QuitButton" type="Button" parent="SafeArea/CenterBox/MenuPanel/MenuVBox"]
-custom_minimum_size = Vector2(220, 26)
+custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 focus_mode = 0
 text = "Keluar"

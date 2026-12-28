@@ -21,6 +21,10 @@ var fish_y: float = 100.0
 var fish_target_y: float = 100.0
 var progress: float = 0.35
 var _is_holding: bool = false
+var _hold_touch_ids: Dictionary = {}
+var _mouse_holding: bool = false
+var _key_holding: bool = false
+var _app_paused: bool = false
 var _fish_timer: float = 0.0
 var _base_bar_height: float = 60.0
 var _elapsed_time: float = 0.0
@@ -43,6 +47,20 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_active:
 		cancel_minigame()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		_app_paused = true
+		_reset_hold_state()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		_app_paused = false
+
+func _reset_hold_state() -> void:
+	_hold_touch_ids.clear()
+	_mouse_holding = false
+	_key_holding = false
+	_is_holding = false
+
+func _sync_hold_state() -> void:
+	_is_holding = (not _hold_touch_ids.is_empty()) or _mouse_holding or _key_holding
 
 func _build_ui() -> void:
 	var host: Node = get_parent() if get_parent() else self
@@ -204,7 +222,8 @@ func start_minigame(fish_id: String, extra_bar_height: float = 0.0) -> void:
 	_fish_interval_min = float(profile.get("interval_min", 0.6))
 	_fish_interval_max = float(profile.get("interval_max", 1.4))
 	is_active = true
-	_is_holding = false
+	_app_paused = false
+	_reset_hold_state()
 	_elapsed_time = 0.0
 	_overlap_time = 0.0
 	_fish_timer = 0.0
@@ -222,22 +241,30 @@ func start_minigame(fish_id: String, extra_bar_height: float = 0.0) -> void:
 		_fish_icon.position.y = clampf(fish_y - 11.0, 0.0, track_height - 22.0)
 	if _ui_root:
 		_ui_root.visible = true
-	if AudioManager and AudioManager.has_method("play_haptic"):
-		AudioManager.play_haptic(15)
+		if _panel:
+			CozyTheme.animate_panel_open(_panel)
 
 func _input(event: InputEvent) -> void:
-	if not is_active:
+	if not is_active or _app_paused:
 		return
 	if event is InputEventScreenTouch:
-		_is_holding = (event as InputEventScreenTouch).pressed
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			_hold_touch_ids[touch.index] = true
+		else:
+			_hold_touch_ids.erase(touch.index)
+		_sync_hold_state()
 		var vp_touch: Viewport = get_viewport()
 		if vp_touch:
 			vp_touch.set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
+		if mb.device == InputEvent.DEVICE_ID_EMULATION and not _hold_touch_ids.is_empty():
+			return
 		if not (mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]):
-			_is_holding = mb.pressed
+			_mouse_holding = mb.pressed
+			_sync_hold_state()
 			var vp_mb: Viewport = get_viewport()
 			if vp_mb:
 				vp_mb.set_input_as_handled()
@@ -249,15 +276,28 @@ func _input(event: InputEvent) -> void:
 				vp_echo.set_input_as_handled()
 			return
 		if event.is_action_pressed("ui_accept", false):
-			_is_holding = true
+			_key_holding = true
+			_sync_hold_state()
 		elif event.is_action_released("ui_accept"):
-			_is_holding = false
+			_key_holding = false
+			_sync_hold_state()
 		var vp_key: Viewport = get_viewport()
 		if vp_key:
 			vp_key.set_input_as_handled()
 
+func _is_blocked_by_other_modal() -> bool:
+	if is_inside_tree() and get_tree() != null and get_tree().paused:
+		return true
+	var hud: Node = _find_hud()
+	if hud != null:
+		for pname in ["_pause_panel", "_bag_panel", "_craft_panel", "_catalog_panel", "_tree_panel", "_save_panel", "_elevator_panel", "_cooking_panel", "_house_modal", "_notice_board_panel", "_heart_event_panel", "_recap_panel", "_shipping_panel", "_festival_panel"]:
+			var p: Variant = hud.get(pname)
+			if p is Control and (p as Control).visible:
+				return true
+	return false
+
 func _process(delta: float) -> void:
-	if not is_active:
+	if not is_active or _app_paused or _is_blocked_by_other_modal():
 		return
 	var dt: float = minf(delta, 0.05)
 
@@ -316,7 +356,8 @@ func cancel_minigame() -> void:
 	if not is_active:
 		return
 	is_active = false
-	_is_holding = false
+	_app_paused = false
+	_reset_hold_state()
 	if _ui_root:
 		_ui_root.visible = false
 	var hud: Node = _find_hud()
@@ -328,7 +369,8 @@ func cancel_minigame() -> void:
 
 func _finish(won: bool) -> void:
 	is_active = false
-	_is_holding = false
+	_app_paused = false
+	_reset_hold_state()
 	if _ui_root:
 		_ui_root.visible = false
 	var hud: Node = _find_hud()
@@ -342,8 +384,6 @@ func _finish(won: bool) -> void:
 		if InventoryManager.add_item(target_fish_id, 1, last_catch_quality):
 			if InventoryManager.has_method("record_almanac"):
 				InventoryManager.record_almanac(target_fish_id, 1)
-			if AudioManager and AudioManager.has_method("play_haptic"):
-				AudioManager.play_haptic(22)
 			fish_caught.emit(target_fish_id)
 			fish_caught_quality.emit(target_fish_id, last_catch_quality)
 		else:

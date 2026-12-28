@@ -3,10 +3,10 @@ extends Node
 const SEASONS: Array[String] = ["spring", "summer", "fall", "winter"]
 const DAYS_PER_SEASON: int = 28
 const FESTIVALS: Dictionary = {
-	"spring_13": "Egg Festival",
-	"summer_11": "Luau Festival",
-	"fall_16": "Harvest Festival",
-	"winter_25": "Feast of the Winter Star",
+	"spring_13": "Festival Telur",
+	"summer_11": "Festival Luau",
+	"fall_16": "Festival Panen Raya",
+	"winter_25": "Pesta Bintang Salju",
 }
 const START_MINUTE: int = 360   # 06:00
 const PASS_OUT_MINUTE: int = 1560 # 02:00 next day
@@ -80,12 +80,29 @@ func reset_state() -> void:
 	is_paused = false
 	EventBus.minute_changed.emit(year, get_season(), day, minute_of_day)
 
+static func season_label_id(season: String) -> String:
+	match season.to_lower():
+		"spring": return "Semi"
+		"summer": return "Panas"
+		"fall", "autumn": return "Gugur"
+		"winter": return "Salju"
+		_: return season.capitalize()
+
+static func weather_label_id(weather: String) -> String:
+	match weather.to_lower():
+		"sunny", "clear": return "Cerah"
+		"rain", "rainy": return "Hujan"
+		"storm": return "Badai"
+		"windy": return "Berangin"
+		"snow": return "Salju"
+		_: return weather.capitalize()
+
 func is_end_of_season_festival() -> bool:
 	return day == DAYS_PER_SEASON
 
 func get_today_festival() -> String:
 	if is_end_of_season_festival():
-		return "Festival Panen %s" % get_season().capitalize()
+		return "Festival Panen %s" % season_label_id(get_season())
 	var key: String = "%s_%d" % [get_season(), day]
 	return str(FESTIVALS.get(key, ""))
 
@@ -101,7 +118,7 @@ func get_season_festivals(season: String = "") -> Array[String]:
 				has_harvest_day = true
 			entries.append({ "day": d_num, "label": "Hari %d: %s" % [d_num, str(FESTIVALS[k])] })
 	if not has_harvest_day:
-		entries.append({ "day": DAYS_PER_SEASON, "label": "Hari %d: Festival Panen %s" % [DAYS_PER_SEASON, target.capitalize()] })
+		entries.append({ "day": DAYS_PER_SEASON, "label": "Hari %d: Festival Panen %s" % [DAYS_PER_SEASON, season_label_id(target)] })
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["day"]) < int(b["day"]))
 	var list: Array[String] = []
 	for e in entries:

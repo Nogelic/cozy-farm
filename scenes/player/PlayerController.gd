@@ -6,11 +6,15 @@ const CharacterSpriteHelper = preload("res://scenes/main/CharacterSpriteHelper.g
 const ACCEL_RATE: float = 1350.0
 const DECEL_RATE: float = 1500.0
 
+const SPRITE_REST_POS := Vector2(0.0, -8.0)
+
 var facing_dir: Vector2 = Vector2.DOWN
 var joystick_vector: Vector2 = Vector2.ZERO
 var _walk_time: float = 0.0
 var _footstep_timer: float = 0.0
 var _action_anim_timer: float = 0.0
+var _bump_tween: Tween = null
+var _last_anim_name: String = ""
 var _shake_intensity: float = 0.0
 var _shake_timer: float = 0.0
 var _shake_duration: float = 0.12
@@ -33,6 +37,22 @@ func _ready() -> void:
 		sprite.sprite_frames = CharacterSpriteHelper.build_character_frames("res://assets/sprites/player_sheet.png", true)
 		sprite.play("idle_down")
 
+func _reset_sprite_idle() -> void:
+	if _bump_tween != null and _bump_tween.is_valid():
+		_bump_tween.kill()
+		_bump_tween = null
+	if sprite:
+		sprite.position = SPRITE_REST_POS
+		sprite.scale = Vector2.ONE
+		_play_anim_if_changed("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
+
+func _play_anim_if_changed(anim_name: String) -> void:
+	if sprite == null or anim_name == _last_anim_name:
+		return
+	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(anim_name):
+		_last_anim_name = anim_name
+		sprite.play(anim_name)
+
 func _physics_process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	_update_camera_shake(dt)
@@ -41,10 +61,7 @@ func _physics_process(delta: float) -> void:
 	if TimeManager.is_paused:
 		velocity = Vector2.ZERO
 		_walk_time = 0.0
-		if sprite:
-			sprite.position.y = -8.0
-			sprite.scale = Vector2.ONE
-			sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
+		_reset_sprite_idle()
 		return
 	var input_dir: Vector2 = joystick_vector
 	if input_dir == Vector2.ZERO:
@@ -78,10 +95,7 @@ func _physics_process(delta: float) -> void:
 				cancel_tap_move()
 				velocity = Vector2.ZERO
 				_walk_time = 0.0
-				if sprite:
-					sprite.position.y = -8.0
-					sprite.scale = Vector2.ONE
-					sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
+				_reset_sprite_idle()
 				return
 		else:
 			_tap_last_pos = global_position
@@ -108,19 +122,24 @@ func _physics_process(delta: float) -> void:
 			_footstep_timer = 0.32
 			AudioManager.play_sfx_named("footstep")
 		if sprite:
-			sprite.position.y = -8.0 - abs(sin(_walk_time)) * 1.2
+			var bump_active: bool = _bump_tween != null and _bump_tween.is_valid()
+			if not bump_active:
+				sprite.position.x = SPRITE_REST_POS.x
+				sprite.position.y = SPRITE_REST_POS.y - abs(sin(_walk_time)) * 1.2
 			sprite.scale = Vector2(1.0 + sin(_walk_time) * 0.04, 1.0 - sin(_walk_time) * 0.04)
 			if _action_anim_timer <= 0.0:
-				sprite.play("walk_" + CharacterSpriteHelper.dir_suffix(facing_dir))
+				_play_anim_if_changed("walk_" + CharacterSpriteHelper.dir_suffix(facing_dir))
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, DECEL_RATE * dt)
 		_walk_time = 0.0
 		_footstep_timer = 0.0
 		if sprite:
-			sprite.position.y = -8.0
+			var bump_active_idle: bool = _bump_tween != null and _bump_tween.is_valid()
+			if not bump_active_idle:
+				sprite.position = SPRITE_REST_POS
 			sprite.scale = Vector2.ONE
 			if _action_anim_timer <= 0.0:
-				sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
+				_play_anim_if_changed("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
 
 	move_and_slide()
 	if _has_tap_target and _tap_waypoint_idx >= _tap_waypoints.size() - 1:
@@ -168,10 +187,7 @@ func _finish_tap_move() -> void:
 		facing_dir = (fw - global_position).normalized()
 	velocity = Vector2.ZERO
 	_walk_time = 0.0
-	if sprite:
-		sprite.position.y = -8.0
-		sprite.scale = Vector2.ONE
-		sprite.play("idle_" + CharacterSpriteHelper.dir_suffix(facing_dir))
+	_reset_sprite_idle()
 	if cb.is_valid():
 		cb.call()
 
@@ -180,8 +196,10 @@ func set_joystick_input(vec: Vector2) -> void:
 		cancel_tap_move()
 	joystick_vector = vec
 
-func trigger_camera_shake(intensity: float = 2.5, duration: float = 0.12) -> void:
+func trigger_camera_shake(intensity: float = 2.0, duration: float = 0.08) -> void:
 	if camera == null:
+		return
+	if is_instance_valid(AudioManager) and not AudioManager.screen_juice_enabled:
 		return
 	_shake_intensity = maxf(_shake_intensity, clampf(intensity, 0.5, 4.0))
 	_shake_duration = maxf(0.04, duration)
@@ -210,10 +228,14 @@ func play_action_bump() -> void:
 	_action_anim_timer = 0.22
 	var tool_anim := "tool_" + CharacterSpriteHelper.dir_suffix(dir)
 	if sprite.sprite_frames != null and sprite.sprite_frames.has_animation(tool_anim):
+		_last_anim_name = tool_anim
 		sprite.play(tool_anim)
-	var tw := create_tween()
-	tw.tween_property(sprite, "position", Vector2(0.0, -8.0) + dir * 3.0, 0.06)
-	tw.tween_property(sprite, "position", Vector2(0.0, -8.0), 0.08)
+	if _bump_tween != null and _bump_tween.is_valid():
+		_bump_tween.kill()
+	sprite.position = SPRITE_REST_POS
+	_bump_tween = create_tween()
+	_bump_tween.tween_property(sprite, "position", SPRITE_REST_POS + dir * 3.0, 0.06)
+	_bump_tween.tween_property(sprite, "position", SPRITE_REST_POS, 0.08)
 	_spawn_tool_arc(dir)
 
 func _spawn_tool_arc(dir: Vector2) -> void:

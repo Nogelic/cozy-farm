@@ -27,11 +27,14 @@ var _mouse_origin: Vector2 = Vector2.ZERO
 var _action_held: bool = false
 var _action_repeat_timer: float = 0.0
 var _action_bounce_tween: Tween
+var _label_flash_tween: Tween
 var _safe_margins: Dictionary = { "left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0 }
 
 func _ready() -> void:
 	CozyTheme.apply_to_control(safe_area_ctrl)
 	joystick_base.visible = false
+	if action_btn != null:
+		action_btn.focus_mode = Control.FOCUS_NONE
 	action_btn.button_down.connect(_on_action_button_down)
 	action_btn.button_up.connect(_on_action_button_up)
 	_apply_safe_area()
@@ -73,7 +76,8 @@ func _bounce_action_button() -> void:
 		return
 	if _action_bounce_tween and _action_bounce_tween.is_valid():
 		_action_bounce_tween.kill()
-	action_btn.pivot_offset = action_btn.get_combined_minimum_size() * 0.5
+	var btn_sz: Vector2 = action_btn.size if (action_btn.size.x > 0.0 and action_btn.size.y > 0.0) else action_btn.get_combined_minimum_size()
+	action_btn.pivot_offset = btn_sz * 0.5
 	action_btn.scale = Vector2.ONE
 	_action_bounce_tween = create_tween()
 	_action_bounce_tween.tween_property(action_btn, "scale", Vector2(0.94, 0.94), 0.06)
@@ -257,7 +261,9 @@ func set_action_label(text: String) -> void:
 	if action_btn and action_btn.text != text:
 		action_btn.text = text
 		if is_inside_tree():
+			if _label_flash_tween and _label_flash_tween.is_valid():
+				_label_flash_tween.kill()
 			action_btn.modulate = Color(1.0, 0.92, 0.55)
-			var tw := create_tween()
-			tw.tween_property(action_btn, "modulate", Color.WHITE, 0.2)
+			_label_flash_tween = create_tween()
+			_label_flash_tween.tween_property(action_btn, "modulate", Color.WHITE, 0.2)
 			_bounce_action_button()

@@ -37,6 +37,8 @@ const SFX_PATHS := {
 var _bgm_player: AudioStreamPlayer
 var _bgm_fade_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
+var _sfx_last_seq: Array[int] = []
+var _sfx_play_seq: int = 0
 var _tone_cache: Dictionary = {}
 var _stream_cache: Dictionary = {}
 
@@ -47,7 +49,12 @@ var sfx_volume_db: float = -1.4
 var muted: bool = false
 var bgm_muted: bool = false
 var sfx_muted: bool = false
-var haptics_enabled: bool = true
+var screen_juice_enabled: bool = true
+var haptics_enabled: bool:
+	get:
+		return screen_juice_enabled
+	set(value):
+		screen_juice_enabled = value
 var max_fps: int = 60
 
 var _current_bgm_key: String = ""
@@ -70,6 +77,7 @@ func _ready() -> void:
 		p.bus = BUS_SFX
 		add_child(p)
 		_sfx_players.append(p)
+		_sfx_last_seq.append(0)
 
 	load_audio_settings()
 	Engine.max_fps = max_fps
@@ -89,6 +97,18 @@ func _ensure_audio_buses() -> void:
 			AudioServer.add_bus(idx)
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
+	var sfx_idx: int = AudioServer.get_bus_index(BUS_SFX)
+	if sfx_idx >= 0:
+		var has_limiter: bool = false
+		for ei in range(AudioServer.get_bus_effect_count(sfx_idx)):
+			if AudioServer.get_bus_effect(sfx_idx, ei) is AudioEffectLimiter:
+				has_limiter = true
+				break
+		if not has_limiter:
+			var limiter := AudioEffectLimiter.new()
+			limiter.ceiling_db = -1.0
+			limiter.threshold_db = -3.0
+			AudioServer.add_bus_effect(sfx_idx, limiter)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
@@ -255,18 +275,44 @@ func stop_bgm() -> void:
 	if _bgm_fade_player:
 		_bgm_fade_player.stop()
 
+func select_sfx_player_index(force_all_busy: bool = false) -> int:
+	if _sfx_players.is_empty():
+		return -1
+	while _sfx_last_seq.size() < _sfx_players.size():
+		_sfx_last_seq.append(0)
+	var chosen: int = -1
+	if not force_all_busy:
+		for i in range(_sfx_players.size()):
+			if not _sfx_players[i].playing:
+				chosen = i
+				break
+	if chosen == -1:
+		# All voices busy: steal the oldest voice (minimum sequence number)
+		chosen = 0
+		var oldest_seq: int = _sfx_last_seq[0]
+		for i in range(1, _sfx_players.size()):
+			if _sfx_last_seq[i] < oldest_seq:
+				oldest_seq = _sfx_last_seq[i]
+				chosen = i
+	_sfx_play_seq += 1
+	_sfx_last_seq[chosen] = _sfx_play_seq
+	return chosen
+
 func play_sfx(stream: AudioStream, pitch_jitter: float = 0.05) -> void:
 	if stream == null or muted or sfx_muted or _lifecycle_paused:
 		return
 	if DisplayServer.get_name() == "headless":
 		return
-	for p in _sfx_players:
-		if not p.playing:
-			p.stream = stream
-			p.volume_db = 0.0
-			p.pitch_scale = compute_pitched_scale(pitch_jitter)
-			p.play()
-			return
+	var idx: int = select_sfx_player_index(false)
+	if idx < 0 or idx >= _sfx_players.size():
+		return
+	var p: AudioStreamPlayer = _sfx_players[idx]
+	if p.playing:
+		p.stop()
+	p.stream = stream
+	p.volume_db = 0.0
+	p.pitch_scale = compute_pitched_scale(pitch_jitter)
+	p.play()
 
 func set_muted(value: bool) -> void:
 	muted = value
@@ -280,24 +326,25 @@ func toggle_mute_and_save() -> bool:
 		play_sfx_named("ui_click")
 	return muted
 
-func set_haptics_enabled(value: bool) -> void:
-	haptics_enabled = value
+func set_screen_juice_enabled(value: bool) -> void:
+	screen_juice_enabled = value
 	audio_settings_changed.emit()
 
-func toggle_haptics_and_save() -> bool:
-	set_haptics_enabled(not haptics_enabled)
+func toggle_screen_juice_and_save() -> bool:
+	set_screen_juice_enabled(not screen_juice_enabled)
 	save_audio_settings()
 	play_sfx_named("ui_click")
-	if haptics_enabled:
-		play_haptic(16)
-	return haptics_enabled
+	return screen_juice_enabled
 
-func play_haptic(duration_ms: int = 18) -> void:
-	if not haptics_enabled or _lifecycle_paused:
-		return
-	if DisplayServer.get_name() == "headless":
-		return
-	Input.vibrate_handheld(clampi(duration_ms, 10, 40))
+func set_haptics_enabled(value: bool) -> void:
+	set_screen_juice_enabled(value)
+
+func toggle_haptics_and_save() -> bool:
+	return toggle_screen_juice_and_save()
+
+func play_haptic(_duration_ms: int = 18) -> void:
+	# Intentionally no-op: 0 Android permissions (no VIBRATE permission)
+	return
 
 func set_bgm_muted(value: bool) -> void:
 	bgm_muted = value
@@ -352,7 +399,7 @@ func save_audio_settings() -> void:
 		"bgm_muted": bgm_muted,
 		"sfx_muted": sfx_muted,
 		"muted": muted,
-		"haptics_enabled": haptics_enabled,
+		"screen_juice_enabled": screen_juice_enabled,
 		"smart_auto_tool": InventoryManager.smart_auto_tool,
 		"max_fps": max_fps
 	})
@@ -366,7 +413,12 @@ func load_audio_settings() -> void:
 	bgm_muted = bool(cfg.get("bgm_muted", false))
 	sfx_muted = bool(cfg.get("sfx_muted", false))
 	muted = bool(cfg.get("muted", false))
-	haptics_enabled = bool(cfg.get("haptics_enabled", true))
+	if cfg.has("screen_juice_enabled"):
+		screen_juice_enabled = bool(cfg.get("screen_juice_enabled", true))
+	elif cfg.has("haptics_enabled"):
+		screen_juice_enabled = bool(cfg.get("haptics_enabled", true))
+	else:
+		screen_juice_enabled = true
 	if cfg.has("smart_auto_tool"):
 		InventoryManager.smart_auto_tool = bool(cfg.get("smart_auto_tool", true))
 	var raw_fps: Variant = cfg.get("max_fps", 60)
@@ -488,5 +540,6 @@ func _cleanup_audio_resources() -> void:
 				remove_child(p)
 			p.free()
 	_sfx_players.clear()
+	_sfx_last_seq.clear()
 	_stream_cache.clear()
 	_tone_cache.clear()

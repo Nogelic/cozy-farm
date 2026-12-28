@@ -215,7 +215,8 @@ func _extract_summary_from_save(slot_index: int, parsed: Dictionary) -> Dictiona
 		"livestock_count": maxi(0, animals_count),
 		"last_saved_unix": maxi(0, int(meta.get("last_saved_unix", 0))),
 		"tutorial_step": tut_step,
-		"tutorial_completed": tut_done
+		"tutorial_completed": tut_done,
+		"ancient_tree_restored": bool(p.get("ancient_tree_restored", false))
 	}
 
 func _update_meta_for_slot(slot_index: int, parsed: Dictionary, update_last_slot: bool = true) -> void:
@@ -538,11 +539,15 @@ func load_game(slot_index: int = -1) -> Dictionary:
 			var qty: int = int(slot_data.get("qty", slot_data.get("quantity", 0)))
 			var quality: int = clampi(int(slot_data.get("quality", 0)), 0, 2)
 			if item_id != "" and qty > 0 and not GameData.get_item(item_id).is_empty():
-				InventoryManager.slots[i] = {
+				var loaded_slot: Dictionary = {
 					"item_id": item_id,
 					"qty": qty,
 					"quality": quality
 				}
+				var p_ovr: int = clampi(int(slot_data.get("sell_price_override", 0)), 0, 100000)
+				if p_ovr > 0:
+					loaded_slot["sell_price_override"] = p_ovr
+				InventoryManager.slots[i] = loaded_slot
 	_ensure_starter_tools()
 
 	InventoryManager.discovered_items = {}
@@ -643,7 +648,7 @@ func get_slot_summary(slot_index: int) -> Dictionary:
 	var summary: Dictionary = _extract_summary_from_save(slot, parsed)
 	var meta_doc: Dictionary = _read_meta_file()
 	var slots_dict: Dictionary = meta_doc["slots"]
-	if not slots_dict.has(str(slot)) or int(slots_dict[str(slot)].get("day", -1)) != int(summary["day"]) or int(slots_dict[str(slot)].get("gold", -1)) != int(summary["gold"]):
+	if not slots_dict.has(str(slot)) or int(slots_dict[str(slot)].get("day", -1)) != int(summary["day"]) or int(slots_dict[str(slot)].get("gold", -1)) != int(summary["gold"]) or str(slots_dict[str(slot)].get("season", "")) != str(summary["season"]) or bool(slots_dict[str(slot)].get("ancient_tree_restored", false)) != bool(summary["ancient_tree_restored"]):
 		slots_dict[str(slot)] = summary
 		if int(meta_doc.get("last_slot", 0)) <= 0:
 			meta_doc["last_slot"] = slot
