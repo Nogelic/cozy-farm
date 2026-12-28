@@ -51,6 +51,8 @@ func _process(delta: float) -> void:
 func enter_mine(floor_num: int, player: Node2D = null) -> void:
 	current_floor = clampi(floor_num, 1, MAX_FLOOR)
 	deepest_floor = maxi(deepest_floor, current_floor)
+	if is_instance_valid(InventoryManager):
+		InventoryManager.set_meta("mine_deepest_floor", clampi(maxi(int(InventoryManager.get_meta("mine_deepest_floor", 0)), deepest_floor), 0, MAX_FLOOR))
 	active = true
 	visible = true
 	_build_floor(current_floor)

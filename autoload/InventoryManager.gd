@@ -353,9 +353,13 @@ const ALMANAC_MILESTONES: Array[Dictionary] = [
 ]
 
 func get_almanac_progress() -> Dictionary:
-	var total: int = GameData.items.size()
+	var total: int = 0
 	var discovered: int = 0
 	for item_id in GameData.items.keys():
+		var item_def: Dictionary = GameData.items[item_id]
+		if str(item_def.get("category", "")) == "trophy":
+			continue
+		total += 1
 		if discovered_items.has(item_id):
 			discovered += 1
 	var pct: int = int(floor(float(discovered) * 100.0 / float(maxi(1, total))))
@@ -368,23 +372,44 @@ func get_next_almanac_milestone() -> Dictionary:
 	return {}
 
 func can_fit_items(items: Array) -> bool:
-	var empty_slots: int = 0
-	for s in slots:
-		if s.is_empty():
-			empty_slots += 1
-	var needed_new_slots: int = 0
+	var sim_slots: Array[Dictionary] = []
+	sim_slots.resize(slots.size())
+	for i in range(slots.size()):
+		sim_slots[i] = slots[i].duplicate(true)
 	for it in items:
-		var iid: String = str(it.get("id", ""))
-		if iid == "":
+		if typeof(it) != TYPE_DICTIONARY:
 			continue
-		var has_existing: bool = false
-		for s in slots:
-			if not s.is_empty() and str(s.get("item_id", "")) == iid:
-				has_existing = true
-				break
-		if not has_existing:
-			needed_new_slots += 1
-	return empty_slots >= needed_new_slots
+		var iid: String = str(it.get("id", it.get("item_id", "")))
+		var qty: int = int(it.get("qty", 1))
+		var quality: int = int(it.get("quality", 0))
+		if iid == "" or qty <= 0:
+			continue
+		var item_def: Dictionary = GameData.get_item(iid)
+		if item_def.is_empty():
+			return false
+		var stack_max: int = maxi(1, int(item_def.get("stack_max", 99)))
+		var remaining: int = qty
+		for i in range(sim_slots.size()):
+			var s: Dictionary = sim_slots[i]
+			if not s.is_empty() and str(s.get("item_id", "")) == iid and int(s.get("quality", 0)) == quality:
+				var cur_qty: int = int(s.get("qty", s.get("quantity", 0)))
+				if cur_qty < stack_max:
+					var add_n: int = mini(stack_max - cur_qty, remaining)
+					s["qty"] = cur_qty + add_n
+					remaining -= add_n
+					if remaining <= 0:
+						break
+		if remaining > 0:
+			for i in range(sim_slots.size()):
+				if sim_slots[i].is_empty():
+					var add_n: int = mini(stack_max, remaining)
+					sim_slots[i] = { "item_id": iid, "qty": add_n, "quality": quality }
+					remaining -= add_n
+					if remaining <= 0:
+						break
+		if remaining > 0:
+			return false
+	return true
 
 func claim_almanac_milestone(milestone_id: String) -> Dictionary:
 	var target: Dictionary = {}
@@ -404,9 +429,21 @@ func claim_almanac_milestone(milestone_id: String) -> Dictionary:
 		if is_instance_valid(EventBus):
 			EventBus.toast_requested.emit("Tas penuh! Kosongkan slot untuk klaim hadiah Almanac.")
 		return { "ok": false, "reason": "bag_full" }
-	add_gold(int(target.get("gold", 0)))
+	var added_items: Array[Dictionary] = []
 	for it in items:
-		add_item(str(it.get("id", "")), int(it.get("qty", 1)))
+		var iid: String = str(it.get("id", ""))
+		var iqty: int = int(it.get("qty", 1))
+		var iqual: int = int(it.get("quality", 0))
+		if iid == "" or iqty <= 0:
+			continue
+		if not add_item(iid, iqty, iqual):
+			for prev in added_items:
+				remove_item(str(prev["id"]), int(prev["qty"]))
+			if is_instance_valid(EventBus):
+				EventBus.toast_requested.emit("Tas penuh! Kosongkan slot untuk klaim hadiah Almanac.")
+			return { "ok": false, "reason": "bag_full" }
+		added_items.append({ "id": iid, "qty": iqty })
+	add_gold(int(target.get("gold", 0)))
 	claimed_almanac_rewards.append(milestone_id)
 	if is_instance_valid(EventBus):
 		EventBus.toast_requested.emit("Almanac %s%%: %s!" % [milestone_id, str(target.get("title", ""))])

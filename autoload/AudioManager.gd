@@ -242,6 +242,11 @@ func fade_in_bgm(duration: float = 0.8) -> void:
 func cancel_bgm_fade() -> void:
 	if _crossfade_tween and _crossfade_tween.is_valid():
 		_crossfade_tween.kill()
+	_crossfade_tween = null
+	if _bgm_player != null:
+		_bgm_player.volume_db = 0.0
+	if _bgm_fade_player != null and _bgm_fade_player.playing:
+		_bgm_fade_player.stop()
 
 func stop_bgm() -> void:
 	_current_bgm_key = ""

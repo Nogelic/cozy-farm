@@ -48,9 +48,7 @@ static func _get_shared_lantern_material() -> CanvasItemMaterial:
 	return _shared_lantern_mat
 
 static func get_lv2_area_offsets(facing: Vector2) -> Array[Vector2i]:
-	if absf(facing.x) > absf(facing.y):
-		return [Vector2i(0, -1), Vector2i.ZERO, Vector2i(0, 1)]
-	return [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+	return FarmTileRenderer.get_lv2_area_offsets(facing)
 
 func set_pathfinder(pf: RefCounted) -> void:
 	_pathfinder = pf
@@ -93,11 +91,26 @@ func _ready() -> void:
 	EventBus.day_started.connect(_on_day_started)
 	EventBus.minute_changed.connect(_on_minute_changed_lantern)
 	EventBus.minute_changed.connect(_on_minute_changed_machines)
-	EventBus.active_hotbar_changed.connect(func(_idx: int): queue_redraw())
+	EventBus.active_hotbar_changed.connect(_on_active_hotbar_changed)
 	_last_machine_minute = TimeManager.minute_of_day if is_instance_valid(TimeManager) else 360
 	if tiles.is_empty():
 		_spawn_trees(6)
 	_sync_tile_visuals()
+
+func _exit_tree() -> void:
+	if EventBus.tile_interacted.is_connected(_on_tile_interacted):
+		EventBus.tile_interacted.disconnect(_on_tile_interacted)
+	if EventBus.day_started.is_connected(_on_day_started):
+		EventBus.day_started.disconnect(_on_day_started)
+	if EventBus.minute_changed.is_connected(_on_minute_changed_lantern):
+		EventBus.minute_changed.disconnect(_on_minute_changed_lantern)
+	if EventBus.minute_changed.is_connected(_on_minute_changed_machines):
+		EventBus.minute_changed.disconnect(_on_minute_changed_machines)
+	if EventBus.active_hotbar_changed.is_connected(_on_active_hotbar_changed):
+		EventBus.active_hotbar_changed.disconnect(_on_active_hotbar_changed)
+
+func _on_active_hotbar_changed(_idx: int) -> void:
+	queue_redraw()
 
 func _ensure_visual_layers() -> void:
 	if soil_layer == null:
@@ -157,7 +170,9 @@ func reset_state(spawn_default_trees: bool = true) -> void:
 	mark_dirty()
 
 func _draw() -> void:
-	FarmTileRenderer.draw_cursor_overlay(self, tiles, target_grid_pos, TILE_SIZE)
+	var pl: Node2D = _get_player_node()
+	var facing: Vector2 = pl.get("facing_dir") if (pl != null and "facing_dir" in pl) else Vector2.DOWN
+	FarmTileRenderer.draw_cursor_overlay(self, tiles, target_grid_pos, TILE_SIZE, facing)
 
 func _sync_tile_visuals() -> void:
 	if _visual_revision == _tile_revision:
@@ -729,7 +744,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			if state.get("ready", false) and not state.get("withered", false):
 				_harvest_tile(state, grid_pos)
 			return
-		var hoe_cost: int = 1 if InventoryManager.get_meta("hoe_lv3", false) else 2
+		var hoe_cost: int = InventoryManager.get_effective_stamina_cost(1 if InventoryManager.get_meta("hoe_lv3", false) else 2)
 		if not InventoryManager.consume_stamina(hoe_cost):
 			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 			return
@@ -761,7 +776,7 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 				EventBus.toast_requested.emit("Penyiram kosong — isi ulang di kolam!")
 				_spawn_floating_text(grid_pos, "Kosong!", Color(1.0, 0.55, 0.35))
 				return
-			var water_cost: int = 1 if InventoryManager.get_meta("watering_lv3", false) else 2
+			var water_cost: int = InventoryManager.get_effective_stamina_cost(1 if InventoryManager.get_meta("watering_lv3", false) else 2)
 			if not InventoryManager.consume_stamina(water_cost):
 				EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 				return
@@ -787,7 +802,8 @@ func _on_tile_interacted(grid_pos: Vector2i, item_id: String) -> void:
 			if not InventoryManager.can_add_item("res_wood", wood_qty):
 				EventBus.toast_requested.emit("Tas penuh!")
 				return
-			if not InventoryManager.consume_stamina(3):
+			var axe_cost: int = InventoryManager.get_effective_stamina_cost(3)
+			if not InventoryManager.consume_stamina(axe_cost):
 				EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 				return
 			InventoryManager.add_item("res_wood", wood_qty)

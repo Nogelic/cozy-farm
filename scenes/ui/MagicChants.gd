@@ -115,10 +115,15 @@ func cast_forest_return() -> void:
 	if not player:
 		return
 	var bed_spot := _find_world_node(scene, "Bed")
-	if bed_spot:
-		player.global_position = bed_spot.global_position + Vector2(0, 20)
+	var target_pos: Vector2 = bed_spot.global_position + Vector2(0, 20) if bed_spot else Vector2(160, 120)
+	if scene != null:
+		var mine_ctrl: Variant = scene.get("mine_controller")
+		if mine_ctrl != null and bool(mine_ctrl.get("active")):
+			mine_ctrl.exit_mine(player, target_pos)
+		else:
+			player.global_position = target_pos
 	else:
-		player.global_position = Vector2(160, 120)
+		player.global_position = target_pos
 	mana_changed.emit()
 	AudioManager.play_sfx_named("ui_click")
 	EventBus.toast_requested.emit("Forest Return! Kembali ke rumah (Mana: %d/%d)" % [InventoryManager.mana, InventoryManager.max_mana])

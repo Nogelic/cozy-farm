@@ -395,7 +395,7 @@ static func _handle_pond(main: Node2D) -> void:
 	if not InventoryManager.can_add_item(fish_id, 1):
 		EventBus.toast_requested.emit("Tas penuh! Kosongkan 1 slot untuk memancing.")
 		return
-	var fish_cost: int = 3 if rod_lv3 else (5 if rod_lv2 else 8)
+	var fish_cost: int = InventoryManager.get_effective_stamina_cost(3 if rod_lv3 else (5 if rod_lv2 else 8))
 	if not InventoryManager.consume_stamina(fish_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 		return
@@ -420,7 +420,8 @@ static func _handle_coop(main: Node2D) -> void:
 			if not (a.get("petted_today", false) and a.get("fed_today", false)):
 				has_uncared = true
 				break
-		if has_uncared and not InventoryManager.consume_stamina(2):
+		var coop_cost: int = InventoryManager.get_effective_stamina_cost(2)
+		if has_uncared and not InventoryManager.consume_stamina(coop_cost):
 			EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 			return
 		var names: Array[String] = []
@@ -516,7 +517,7 @@ static func _handle_mine(main: Node2D) -> void:
 	if not InventoryManager.can_add_item(got_item, qty):
 		EventBus.toast_requested.emit("Tas penuh! Hasil tambang tidak muat.")
 		return
-	var mine_cost: int = 1 if pick_lv3 else (2 if pick_lv2 else 4)
+	var mine_cost: int = InventoryManager.get_effective_stamina_cost(1 if pick_lv3 else (2 if pick_lv2 else 4))
 	if not InventoryManager.consume_stamina(mine_cost):
 		EventBus.toast_requested.emit("Stamina habis! Makan atau tidur.")
 		return
@@ -544,6 +545,8 @@ static func _handle_mine(main: Node2D) -> void:
 	if found_ladder:
 		main.current_mine_floor += 1
 		main.max_mine_floor = maxi(main.max_mine_floor, main.current_mine_floor)
+		if is_instance_valid(InventoryManager):
+			InventoryManager.set_meta("mine_deepest_floor", clampi(maxi(int(InventoryManager.get_meta("mine_deepest_floor", 0)), main.max_mine_floor), 0, 15))
 		main._cached_floor_layout.clear()
 		msg += " Menemukan tangga ke lantai %d!" % main.current_mine_floor
 	EventBus.dialog_requested.emit("Tambang", [msg])

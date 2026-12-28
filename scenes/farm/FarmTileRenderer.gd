@@ -64,11 +64,16 @@ static func get_crop_region(crop_id: String, state: Dictionary) -> Rect2:
 			col = 2
 	return Rect2(col * 16, row * 16, 16, 16)
 
-static func draw_cursor_overlay(canvas: CanvasItem, tiles: Dictionary, target_grid_pos: Vector2i, tile_size: int) -> void:
+static func get_lv2_area_offsets(facing: Vector2) -> Array[Vector2i]:
+	if absf(facing.x) > absf(facing.y):
+		return [Vector2i(0, -1), Vector2i.ZERO, Vector2i(0, 1)]
+	return [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+
+static func draw_cursor_overlay(canvas: CanvasItem, tiles: Dictionary, target_grid_pos: Vector2i, tile_size: int, facing_dir: Vector2 = Vector2.DOWN) -> void:
 	var active_id: String = InventoryManager.get_active_item().get("item_id", "")
 	var cursor_tex := get_cursor_texture()
 	if (active_id == "tool_hoe" and InventoryManager.get_meta("hoe_lv2", false)) or (active_id == "tool_watering_can" and InventoryManager.get_meta("watering_lv2", false)):
-		for off in [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]:
+		for off in get_lv2_area_offsets(facing_dir):
 			var p: Vector2i = target_grid_pos + off
 			var r := Rect2(p.x * tile_size, p.y * tile_size, tile_size, tile_size)
 			if cursor_tex != null:
@@ -168,7 +173,12 @@ static func draw_tiles(canvas: Variant, tiles: Dictionary, target_grid_pos: Vect
 				canvas.draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(10, 10)), Color(0.30, 0.82, 0.30))
 
 	if use_tex and canvas is CanvasItem:
-		draw_cursor_overlay(canvas, tiles, target_grid_pos, tile_size)
+		var draw_facing: Vector2 = Vector2.DOWN
+		if canvas.has_method("_get_player_node"):
+			var pl: Variant = canvas.call("_get_player_node")
+			if pl is Node2D and is_instance_valid(pl) and "facing_dir" in pl:
+				draw_facing = pl.get("facing_dir")
+		draw_cursor_overlay(canvas, tiles, target_grid_pos, tile_size, draw_facing)
 	else:
 		# Fallback for headless MockDrawCanvas tests
 		if _seed_cache_size != GameData.crops.size():

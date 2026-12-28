@@ -6,20 +6,32 @@ const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
 const CARD_W: int = 640
 const CARD_H: int = 360
 
-static func _sanitize_text(raw: String, fallback: String = "Kebun Cozy", max_len: int = 28) -> String:
-	var s: String = raw.replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges()
-	if s == "":
-		return fallback
-	if s.length() > max_len:
-		s = s.substr(0, max_len)
-	return s
+static func _sanitize_text(raw: String, fallback: String = "Kebun Cozy", max_len: int = 24) -> String:
+	var s: String = ""
+	if is_instance_valid(SaveManager) and SaveManager.has_method("sanitize_farm_name"):
+		s = SaveManager.sanitize_farm_name(raw, fallback)
+	else:
+		s = raw.replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges()
+		if s == "":
+			s = fallback
+	if max_len > 0 and s.length() > max_len:
+		s = s.substr(0, max_len).strip_edges()
+	return s if s != "" else fallback
 
 static func collect_card_data(slot_idx: int = -1) -> Dictionary:
 	var slot: int = slot_idx if slot_idx > 0 else (SaveManager.active_slot if is_instance_valid(SaveManager) else 1)
 	var farm_name: String = "Kebun Cozy"
-	if is_instance_valid(SaveManager) and SaveManager.has_method("get_slot_meta"):
-		var meta: Dictionary = SaveManager.get_slot_meta(slot)
-		farm_name = _sanitize_text(str(meta.get("farm_name", "")), "Kebun Cozy")
+	if is_instance_valid(SaveManager):
+		var raw_name: String = ""
+		if slot_idx <= 0 or slot == SaveManager.active_slot:
+			raw_name = str(SaveManager.active_farm_name)
+		if raw_name.strip_edges() == "" and SaveManager.has_method("get_slot_summary"):
+			var summary: Dictionary = SaveManager.get_slot_summary(slot)
+			if bool(summary.get("exists", false)):
+				raw_name = str(summary.get("farm_name", ""))
+		if raw_name.strip_edges() == "":
+			raw_name = str(SaveManager.active_farm_name)
+		farm_name = _sanitize_text(raw_name, "Kebun Cozy")
 	var year_n: int = TimeManager.year if is_instance_valid(TimeManager) else 1
 	var season_n: String = TimeManager.get_season().capitalize() if is_instance_valid(TimeManager) else "Spring"
 	var day_n: int = TimeManager.day if is_instance_valid(TimeManager) else 1
@@ -30,10 +42,11 @@ static func collect_card_data(slot_idx: int = -1) -> Dictionary:
 	var aria_h: int = FriendshipManager.get_hearts("npc_aria") if is_instance_valid(FriendshipManager) else 0
 	var bima_h: int = FriendshipManager.get_hearts("npc_bima") if is_instance_valid(FriendshipManager) else 0
 	var tree_ok: bool = InventoryManager.ancient_tree_restored if is_instance_valid(InventoryManager) else false
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "1.6.0"))
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "1.6.1"))
 	var crops_n: int = 0
 	var machines_n: int = 0
 	var animals_n: int = 0
+	var found_animal_mgr: bool = false
 	if Engine.get_main_loop() is SceneTree:
 		var tree := Engine.get_main_loop() as SceneTree
 		var ftm := tree.root.find_child("FarmTileManager", true, false)
@@ -45,10 +58,16 @@ static func collect_card_data(slot_idx: int = -1) -> Dictionary:
 						crops_n += 1
 			if "machines" in ftm and typeof(ftm.machines) == TYPE_DICTIONARY:
 				machines_n = (ftm.machines as Dictionary).size()
-	if is_instance_valid(InventoryManager) and InventoryManager.has_method("get_coop_animal_count"):
-		animals_n = int(InventoryManager.get_coop_animal_count())
-	elif is_instance_valid(InventoryManager):
-		animals_n = int(InventoryManager.get_meta("coop_animals_count", 0))
+		var am: Node = null
+		if tree.current_scene != null:
+			am = tree.current_scene.get_node_or_null("AnimalManager")
+		if am == null:
+			am = tree.root.find_child("AnimalManager", true, false)
+		if am != null and "animals" in am and typeof(am.animals) == TYPE_ARRAY:
+			animals_n = (am.animals as Array).size()
+			found_animal_mgr = true
+	if not found_animal_mgr:
+		animals_n = 0
 	return {
 		"slot": slot,
 		"version": app_ver,
@@ -191,7 +210,7 @@ static func build_card_control(data: Dictionary) -> Control:
 	tree_lbl.name = "AncientTreeLabel"
 	tree_lbl.text = "Pohon Kuno: Pulih ★" if tree_ok else "Pohon Kuno: Dalam Pemulihan"
 	tree_lbl.add_theme_font_size_override("font_size", 13)
-	tree_lbl.add_theme_color_override("font_color", Color(0.20, 0.42, 0.18, 1.0) if tree_ok else Color(0.32, 0.24, 0.16, 1.0))
+	tree_lbl.add_theme_color_override("font_color", Color(0.11, 0.28, 0.09, 1.0) if tree_ok else Color(0.32, 0.24, 0.16, 1.0))
 	tree_row.add_child(tree_lbl)
 	left_vb.add_child(tree_row)
 

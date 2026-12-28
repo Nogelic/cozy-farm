@@ -150,6 +150,8 @@ func _apply_loaded_state(saved: Dictionary) -> void:
 	max_mine_floor = maxi(current_mine_floor, int(saved.get("mine_deepest_floor", saved.get("max_mine_floor", 1))))
 	if mine_controller:
 		mine_controller.deepest_floor = max_mine_floor
+	if is_instance_valid(InventoryManager):
+		InventoryManager.set_meta("mine_deepest_floor", clampi(max_mine_floor, 0, 15))
 	_cached_mine_floor = -1
 	_cached_floor_layout.clear()
 	_update_weather_particles(TimeManager.weather_today)
@@ -192,10 +194,14 @@ func enter_mine(floor_num: int) -> void:
 	_mine_return_pos = get_mine_return_pos() if not is_in_mine() else _mine_return_pos
 	current_mine_floor = clampi(floor_num, 1, 15)
 	max_mine_floor = maxi(max_mine_floor, current_mine_floor)
+	if is_instance_valid(InventoryManager):
+		InventoryManager.set_meta("mine_deepest_floor", clampi(maxi(int(InventoryManager.get_meta("mine_deepest_floor", 0)), max_mine_floor), 0, 15))
 	play_fade_transition(func():
 		if is_instance_valid(mine_controller):
 			mine_controller.enter_mine(current_mine_floor, player)
 			max_mine_floor = maxi(max_mine_floor, mine_controller.deepest_floor)
+			if is_instance_valid(InventoryManager):
+				InventoryManager.set_meta("mine_deepest_floor", clampi(maxi(int(InventoryManager.get_meta("mine_deepest_floor", 0)), max_mine_floor), 0, 15))
 	)
 
 func exit_mine() -> void:
