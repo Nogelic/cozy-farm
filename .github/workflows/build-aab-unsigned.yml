@@ -406,19 +406,34 @@ jobs:
                       stack[-1][1]["attrs"][k] = val
               return nodes
 
-          def find_resource_files(resources_dump, res_suffix):
-              paths = []
-              active = False
+          def parse_resources_dump(resources_dump):
+              by_id = {}
+              by_name = {}
+              cur_id = None
+              cur_name = None
               for line in resources_dump.splitlines():
-                  m_res = re.match(r'^\s*resource\s+0x[0-9a-f]+\s+(\S+)', line, re.I)
-                  if m_res:
-                      active = m_res.group(1).endswith(res_suffix)
+                  if re.match(r'^\s*(?:Package|type)\s+', line):
+                      cur_id = cur_name = None
                       continue
-                  if active:
+                  m_res = re.match(r'^\s*resource\s+(0x[0-9a-f]+)\s+(\S+)', line, re.I)
+                  if m_res:
+                      cur_id = m_res.group(1).lower()
+                      token = m_res.group(2).rstrip(":")
+                      cur_name = token.split(":", 1)[-1]
+                      by_id.setdefault(cur_id, (cur_name, []))
+                      by_name.setdefault(cur_name, [])
+                      continue
+                  if cur_id is not None:
                       m_file = re.search(r'\(file\)\s+(\S+)', line)
                       if m_file:
-                          paths.append(m_file.group(1))
-              return paths
+                          fp = m_file.group(1)
+                          by_id[cur_id][1].append(fp)
+                          by_name[cur_name].append(fp)
+              return by_id, by_name
+
+          def find_resource_files(resources_dump, res_name):
+              _, by_name = parse_resources_dump(resources_dump)
+              return by_name.get(res_name.lstrip(":"), [])
 
           nodes = parse_xmltree(manifest_txt)
           manifest = next(n for n in nodes if n["tag"] == "manifest")
@@ -449,21 +464,38 @@ jobs:
           with zipfile.ZipFile(apk_path, "r") as zf:
               names = set(zf.namelist())
 
-          icon_xml_candidates = [p for p in find_resource_files(res_txt, ":mipmap/icon") if p.endswith(".xml")]
-          assert icon_xml_candidates, "[APK] Could not locate adaptive icon XML in aapt2 resources dump"
+          res_by_id, res_by_name = parse_resources_dump(res_txt)
+          app_icon_attr = app["attrs"].get("icon", "")
+          icon_res_name = None
+          icon_xml_candidates = []
+          if app_icon_attr.startswith("@0x"):
+              rid = app_icon_attr[1:].lower()
+              if rid in res_by_id:
+                  icon_res_name, files = res_by_id[rid]
+                  icon_xml_candidates = [p for p in files if p.endswith(".xml")]
+          if not icon_xml_candidates:
+              for cand in ("mipmap/themed_icon", "mipmap/icon"):
+                  xmls = [p for p in res_by_name.get(cand, []) if p.endswith(".xml")]
+                  if xmls:
+                      icon_res_name = cand
+                      icon_xml_candidates = xmls
+                      break
+          assert icon_xml_candidates, (
+              f"[APK] Could not locate adaptive icon XML in aapt2 resources dump (app icon={app_icon_attr})"
+          )
           icon_xml_path = icon_xml_candidates[0]
           assert icon_xml_path in names, f"[APK] Missing {icon_xml_path} in ZIP"
           icon_txt = subprocess.check_output([aapt2_bin, "dump", "xmltree", apk_path, "--file", icon_xml_path], text=True)
           icon_nodes = parse_xmltree(icon_txt)
           icon_tags = {n["tag"] for n in icon_nodes}
           assert {"adaptive-icon", "background", "foreground", "monochrome"}.issubset(icon_tags), (
-              f"[APK] {icon_xml_path} missing expected tags: {icon_tags}\n{icon_txt}"
+              f"[APK] {icon_xml_path} ({icon_res_name}, app icon={app_icon_attr}) missing expected tags: {icon_tags}\n{icon_txt}"
           )
 
-          mono_pngs = [p for p in find_resource_files(res_txt, ":mipmap/icon_monochrome") if p in names]
+          mono_pngs = [p for p in find_resource_files(res_txt, "mipmap/icon_monochrome") if p in names]
           assert mono_pngs, "[APK] Missing mipmap/icon_monochrome files in APK"
 
-          der_xmls = [p for p in find_resource_files(res_txt, ":xml/data_extraction_rules") if p in names]
+          der_xmls = [p for p in find_resource_files(res_txt, "xml/data_extraction_rules") if p in names]
           assert der_xmls, "[APK] Missing xml/data_extraction_rules in APK"
           der_txt = subprocess.check_output([aapt2_bin, "dump", "xmltree", apk_path, "--file", der_xmls[0]], text=True)
           der_tags = {n["tag"] for n in parse_xmltree(der_txt)}
@@ -471,7 +503,7 @@ jobs:
               f"[APK] Unexpected data_extraction_rules XML tags: {der_tags}"
           )
 
-          print(f"OK: [APK] Manifest, dataExtractionRules ({der_xmls[0]}), adaptive icon ({icon_xml_path} with <monochrome>, {len(mono_pngs)} densities) verified (v{app_ver} code={ver_code}, min=24, target=35, allowBackup=false, debuggable=false, extractNativeLibs=false, 0 perms, providers={prov_map})")
+          print(f"OK: [APK] Manifest, dataExtractionRules ({der_xmls[0]}), adaptive icon ({icon_xml_path} via {icon_res_name} with <monochrome>, {len(mono_pngs)} densities) verified (v{app_ver} code={ver_code}, min=24, target=35, allowBackup=false, debuggable=false, extractNativeLibs=false, 0 perms, providers={prov_map})")
           PYEOF
 
           # --- 4. AAB manifest, dataExtractionRules & monochrome icon verification (actual AAB proto XML + merged manifest) ---
