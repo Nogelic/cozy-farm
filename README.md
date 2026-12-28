@@ -234,7 +234,7 @@ godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs 
 ./scripts/verify_release.sh --test-only --runs 1
 
 # Optional: source keystore env vars and export a signed APK after the gate passes
-./scripts/verify_release.sh --export build/cozy-farm-android-v1.2.0-release.apk --env-file /path/to/release.env
+./scripts/verify_release.sh --export build/cozy-farm-android-v1.6.1-release.apk --env-file /path/to/release.env
 ```
 
 ---
@@ -242,9 +242,9 @@ godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs 
 ## Android Release Build Guide
 
 ### Prerequisites
-- **Godot 4.3** (`stable`) with Android export templates installed.
-- **OpenJDK 21** and Android SDK Build-Tools (`apksigner`, `zipalign`).
-- Target architecture: **ARM64 (`arm64-v8a`)**.
+- **Godot 4.5.2** (`stable`) with 2D-only Android export templates installed.
+- **OpenJDK 17+** (CI uses Temurin 17; local signing works on OpenJDK 17/21) and Android SDK Build-Tools (`apksigner`, `zipalign`).
+- Target platform: **Android 7.0+ (API 24+, `arm64-v8a`)**, `targetSdk 35`, 16 KB ELF page alignment.
 
 ### Signing & Exporting via Environment Variables
 Do not hardcode keystore paths or credentials in `export_presets.cfg`. Provide them through environment variables at export time:
@@ -255,21 +255,23 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_USER="your_key_alias"
 export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="your_keystore_password"
 
 mkdir -p build
-godot --headless --export-release "Android APK" build/cozy-farm-android-v1.2.0-release.apk
-apksigner verify --verbose --print-certs build/cozy-farm-android-v1.2.0-release.apk
+godot --headless --export-release "Android APK" build/cozy-farm-android-v1.6.1-release.apk
+apksigner verify --verbose --print-certs build/cozy-farm-android-v1.6.1-release.apk
 ```
 
 ---
 
 ## Android Installation
 
-1. Download `cozy-farm-android-v1.2.0-release.apk` from the **GitHub Releases** page.
+1. Download `cozy-farm-android-v1.6.1-release.apk` from the **GitHub Releases** page.
 2. Enable **Install unknown apps** for your browser or file manager if prompted.
-3. **Upgrading from `v1.0.0`/`v1.1.0`/`v1.1.1`:** `v1.2.0` is signed with the same release key and supports seamless in-place upgrades — install directly over the existing app and your saves are preserved.
+3. **Upgrading from `v1.0.0`+:** `v1.6.1` is signed with the same release key and supports seamless in-place upgrades — install directly over the existing app and your saves are preserved.
 4. **Important (Upgrading from pre-`v1.0.0` debug builds):** If you previously installed a debug-signed build (`v0.4.0` or earlier), you **must uninstall the old debug APK first** before installing the release-signed APK due to Android signature mismatch rules.
 
 ---
 
-## Credits
+## License & Third-Party Notices
 
-All visual and audio assets in `assets/` are **100% original / procedurally generated in-repository** under **CC0 1.0 Universal (Public Domain Dedication)**. See [assets/CREDITS.md](assets/CREDITS.md) for the full asset breakdown.
+- **Game Source Code:** Licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 Nogelic`).
+- **Third-Party Software & Asset Credits:** See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (Godot Engine MIT, GUT MIT, and CC0 1.0 asset notices).
+- **Original Assets:** All visual and audio assets in `assets/` are **100% original / procedurally generated in-repository** under **CC0 1.0 Universal (Public Domain Dedication)**. See [assets/CREDITS.md](assets/CREDITS.md) for the full asset breakdown.

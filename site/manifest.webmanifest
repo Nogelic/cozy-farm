@@ -1,7 +1,7 @@
 {
   "name": "Cozy Farm — Offline Pixel Farming RPG",
   "short_name": "Cozy Farm",
-  "description": "100% offline 4-season pixel farming RPG for Android built with Godot 4.3.",
+  "description": "100% offline 4-season pixel farming RPG for Android built with Godot 4.5.2.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#1f2d1b",

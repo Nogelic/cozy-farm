@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
+  <meta name="referrer" content="no-referrer">
   <title>Cozy Farm — 100% Offline Pixel Farming RPG for Android</title>
   <meta name="description" content="Cozy Farm is a 100% offline 4-season pixel farming RPG for Android. Grow crops, raise animals &amp; Spirit Fox, mine 15 floors, craft artisan goods. Zero ads.">
   <link rel="canonical" href="https://nogelic.github.io/cozy-farm/">
@@ -169,7 +171,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Cozy Farm",
-    "operatingSystem": "Android 5.0+",
+    "operatingSystem": "Android 7.0+",
     "softwareVersion": "1.6.1",
     "applicationCategory": "GameApplication",
     "permissions": "None",
@@ -217,7 +219,7 @@
           <span class="badge">v1.6.1</span>
         </div>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">Download on GitHub Releases</a>
+          <a class="btn btn-primary" href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener noreferrer">Download on GitHub Releases</a>
           <a class="btn btn-secondary" href="#stores">Play Store &amp; itch.io</a>
         </div>
       </div>
@@ -272,7 +274,7 @@
       <div class="grid">
         <article class="card">
           <h3>GitHub Releases (APK)</h3>
-          <p>Signed Android APK builds &amp; source releases at <a href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener">github.com/Nogelic/cozy-farm/releases</a>.</p>
+          <p>Signed Android APK builds &amp; source releases at <a href="https://github.com/Nogelic/cozy-farm/releases" rel="noopener noreferrer">github.com/Nogelic/cozy-farm/releases</a>.</p>
         </article>
         <article class="card">
           <h3>Google Play Store</h3>
@@ -297,7 +299,7 @@
       </details>
       <details>
         <summary>Which Android devices are supported?</summary>
-        <p>Android 5.0+ (arm64-v8a / armeabi-v7a) with OpenGL ES 3.0 / GL Compatibility support.</p>
+        <p>Android 7.0+ (API 24+, arm64-v8a) with OpenGL ES 3.0 / GL Compatibility support.</p>
       </details>
     </section>
   </main>

@@ -3,7 +3,7 @@
 Thank you for your interest in Cozy Farm Android!
 
 ## Development Setup
-- Engine: **Godot 4.3.stable** (2D-only Android release template for exports).
+- Engine: **Godot 4.5.2-stable** (2D-only Android release template for exports; Android 7.0+ / API 24+, `arm64-v8a`).
 - Test suite: **GUT** (`addons/gut/` — keep `addons/gut/` unmodified).
 - Run the headless test suite locally before opening a PR:
   ```bash

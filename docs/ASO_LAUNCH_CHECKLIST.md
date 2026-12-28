@@ -1,6 +1,6 @@
 # Cozy Farm — Public Launch & ASO Checklist
 
-> **Scope:** Public store & web launch kit for `Nogelic/cozy-farm` (`v1.4.0+`). Keep all links strictly public (GitHub, GitHub Pages, Google Play, itch.io).
+> **Scope:** Public store & web launch kit for `Nogelic/cozy-farm` (`v1.6.1`). Keep all links strictly public (GitHub, GitHub Pages, Google Play, itch.io).
 
 ---
 
@@ -75,7 +75,7 @@ Selesaikan target musiman untuk membangkitkan Ancient Tree, raih Golden Trophy, 
 - **Do you provide a way for users to request that their data is deleted?** N/A (all saves reside locally on-device)
 
 ### AAB Export & Graphic Asset Specs
-- **AAB Export:** Use Godot Android Build (`export_format=1` / `.aab`) signed with release keystore + enroll in Play App Signing; Google Play requires **`targetSdk >= 35`** and **16 KB ELF page alignment** (planned for `v1.6.0` via Godot 4.4+ upgrade).
+- **AAB Export:** Use Godot 4.5.2 Android Gradle Build (`export_format=1` / `.aab`) signed with release keystore + enroll in Play App Signing; configured for **Android 7.0+ (API 24+, `arm64-v8a`)**, **`targetSdk 35`**, **16 KB ELF page alignment**, `allowBackup=false`, and `dataExtractionRules` (`v1.6.1`).
 - **App Icon:** `site/assets/icon-512.png` (`512x512` RGBA, 32-bit PNG).
 - **Feature Graphic:** `site/assets/feature-graphic-1024x500.png` (`1024x500` RGB PNG).
 - **Phone Screenshots:** Capture 4–6 `1280x720` (16:9 landscape) gameplay screenshots (Farm, Mine, Artisan Machines, Heart Event, Farm Card PNG).
@@ -90,14 +90,14 @@ Selesaikan target musiman untuk membangkitkan Ancient Tree, raih Golden Trophy, 
 - **Genre:** Role Playing / Simulation
 - **Tags:** `cozy`, `farming`, `pixel-art`, `android`, `offline`, `godot`
 - **Cover Image:** `site/assets/og-cover-1200x630.png` (or `site/assets/feature-graphic-1024x500.png`)
-- **APK Upload Notes:** Upload signed `cozy-farm-v1.5.1-release.apk` alongside `SHA256SUMS.txt`; note Android 5.0+ and zero permissions required.
+- **APK Upload Notes:** Upload signed `cozy-farm-android-v1.6.1-release.apk` alongside `SHA256SUMS.txt`; note Android 7.0+ (API 24+, `arm64-v8a`) and zero permissions required.
 
 ---
 
 ## 3. GitHub Public Flip Checklist (`Nogelic/cozy-farm`)
 Before switching repository visibility from `private` -> `public`:
 1. **Repository Description:**
-   `100% offline 4-season pixel farming RPG for Android built with Godot 4.3 — crops, livestock, Spirit Fox, 15-floor Mine, Artisan Machines, zero ads.`
+   `100% offline 4-season pixel farming RPG for Android built with Godot 4.5.2 — crops, livestock, Spirit Fox, 15-floor Mine, Artisan Machines, zero ads.`
 2. **Homepage URL:**
    `https://nogelic.github.io/cozy-farm/`
 3. **Topics:**
@@ -105,4 +105,4 @@ Before switching repository visibility from `private` -> `public`:
 4. **`README.md` Pre-Flip Polish:**
    - Add a `## Screenshots` section referencing `site/assets/feature-graphic-1024x500.png` and gameplay captures.
    - Verify `.gitignore` excludes `.env*`, `*.keystore`, `*.jks`, and `build/`.
-   - Enable GitHub Pages from `site/` (via Actions or `gh-pages` branch) so `https://nogelic.github.io/cozy-farm/` resolves live.
+   - Enable GitHub Pages from `site/` via `.github/workflows/deploy-pages.yml` so `https://nogelic.github.io/cozy-farm/` resolves live.
