@@ -69,3 +69,37 @@ static func get_slot_stylebox(selected: bool = false) -> StyleBoxTexture:
 static func apply_to_control(ctrl: Control) -> void:
 	if ctrl != null:
 		ctrl.theme = get_theme()
+
+static func configure_touch_scroll(scroll: ScrollContainer) -> void:
+	if scroll == null:
+		return
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
+
+static func animate_panel_open(panel: Control) -> void:
+	if panel == null or not is_instance_valid(panel):
+		return
+	if panel.has_meta("_panel_tween"):
+		var prev_tw: Variant = panel.get_meta("_panel_tween")
+		if prev_tw is Tween and (prev_tw as Tween).is_valid():
+			(prev_tw as Tween).kill()
+		panel.remove_meta("_panel_tween")
+	panel.visible = true
+	var juice_on: bool = true
+	if Engine.get_main_loop() is SceneTree:
+		var am: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("AudioManager")
+		if am != null and "screen_juice_enabled" in am:
+			juice_on = bool(am.get("screen_juice_enabled"))
+	if DisplayServer.get_name() == "headless" or not juice_on or not panel.is_inside_tree():
+		panel.scale = Vector2.ONE
+		panel.modulate.a = 1.0
+		return
+	var sz: Vector2 = panel.size if panel.size.x > 0.0 and panel.size.y > 0.0 else panel.get_combined_minimum_size()
+	panel.pivot_offset = sz * 0.5
+	panel.scale = Vector2(0.94, 0.94)
+	panel.modulate.a = 0.0
+	var tw: Tween = panel.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	panel.set_meta("_panel_tween", tw)

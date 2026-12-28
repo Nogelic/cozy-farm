@@ -22,7 +22,7 @@ func _ready() -> void:
 	for i in range(InventoryManager.HOTBAR_SIZE):
 		var btn: Button = Button.new()
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(36, 38)
+		btn.custom_minimum_size = Vector2(40, 40)
 		btn.add_theme_font_size_override("font_size", 9)
 		btn.pressed.connect(func():
 			AudioManager.play_sfx_named("ui_click")
@@ -165,12 +165,32 @@ func _apply_safe_area() -> void:
 func apply_safe_area_margins(m: Dictionary) -> void:
 	if container == null:
 		return
+	var left_m: float = float(m.get("left", 0.0))
+	var right_m: float = float(m.get("right", 0.0))
 	var bottom_m: float = float(m.get("bottom", 0.0))
-	container.offset_top = -44.0 - bottom_m
+	var vp_w: float = get_viewport().get_visible_rect().size.x if (is_inside_tree() and get_viewport() != null) else 640.0
+	var shift_x: float = (left_m - right_m) * 0.5
+	var desired_left: float = -284.0 + shift_x
+	var desired_right: float = 218.0 + shift_x
+	var min_left_offset: float = left_m - vp_w * 0.5
+	var max_right_offset: float = vp_w * 0.5 - right_m
+	if desired_left < min_left_offset:
+		var push_r: float = min_left_offset - desired_left
+		desired_left += push_r
+		desired_right += push_r
+	if desired_right > max_right_offset:
+		var push_l: float = desired_right - max_right_offset
+		desired_left -= push_l
+		desired_right -= push_l
+	container.offset_left = desired_left
+	container.offset_right = desired_right
+	container.offset_top = -46.0 - bottom_m
 	container.offset_bottom = -6.0 - bottom_m
 	if _selected_label != null:
-		_selected_label.offset_top = -63.0 - bottom_m
-		_selected_label.offset_bottom = -47.0 - bottom_m
+		_selected_label.offset_left = desired_left + 131.0
+		_selected_label.offset_right = desired_left + 371.0
+		_selected_label.offset_top = -66.0 - bottom_m
+		_selected_label.offset_bottom = -50.0 - bottom_m
 
 func _unhandled_input(event: InputEvent) -> void:
 	if TimeManager.is_paused:

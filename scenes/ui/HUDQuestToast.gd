@@ -19,7 +19,7 @@ func setup(parent: CanvasLayer, quest_label: Label) -> void:
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.visible = false
 	_toast_panel.custom_minimum_size = Vector2(220, 22)
-	_toast_panel.position = Vector2(210, 36)
+	_toast_panel.position = Vector2(210, 50)
 	var pill_sb := StyleBoxFlat.new()
 	pill_sb.bg_color = Color(0.14, 0.10, 0.07, 0.90)
 	pill_sb.border_color = Color(0.86, 0.70, 0.36, 0.90)
@@ -49,7 +49,7 @@ func position_toast(vp_size: Vector2, m: Dictionary) -> void:
 	var usable_w: float = maxf(180.0, vp_size.x - left_m - right_m - 20.0)
 	var pill_w: float = minf(260.0, usable_w)
 	_toast_panel.custom_minimum_size = Vector2(pill_w, 22.0)
-	_toast_panel.position = Vector2(left_m + (vp_size.x - left_m - right_m - pill_w) * 0.5, 36.0 + top_m)
+	_toast_panel.position = Vector2(left_m + (vp_size.x - left_m - right_m - pill_w) * 0.5, 50.0 + top_m)
 
 func show_toast(msg: String) -> void:
 	if _toast_label == null or _toast_panel == null:
@@ -93,9 +93,9 @@ func update_quest_text() -> void:
 	if _quest_label == null:
 		return
 	if _quest_done:
-		_quest_label.text = "Quest Harian: Selesai! (+%dg)" % QUEST_REWARD
+		_quest_label.text = "Quest Harian: Selesai! (+%dG)" % QUEST_REWARD
 	else:
-		_quest_label.text = "Quest: Kirim %d/%d hasil (+%dg)" % [_quest_progress, QUEST_TARGET, QUEST_REWARD]
+		_quest_label.text = "Quest: Kirim %d/%d hasil (+%dG)" % [_quest_progress, QUEST_TARGET, QUEST_REWARD]
 
 func is_daily_reward_claimed() -> bool:
 	var today_key: String = "%d_%s_%d" % [TimeManager.year, TimeManager.get_season(), TimeManager.day]
@@ -127,5 +127,5 @@ func claim_daily_reward() -> Dictionary:
 			InventoryManager.restore_stamina(20)
 			extra_msg = " + 20 Stamina"
 	AudioManager.play_sfx_named("bonus")
-	EventBus.toast_requested.emit("Bekal Pagi (Hari #%d): +%dg%s!" % [streak, gold_bonus, extra_msg])
+	EventBus.toast_requested.emit("Bekal Pagi (Hari #%d): +%dG%s!" % [streak, gold_bonus, extra_msg])
 	return { "claimed": true, "streak": streak, "gold": gold_bonus }

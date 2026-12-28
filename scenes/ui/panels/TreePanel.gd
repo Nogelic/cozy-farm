@@ -16,17 +16,20 @@ func _ready() -> void:
 	SafeAreaHelper.center_panel_in_viewport(self, Vector2(300.0, 230.0), m, vp_size)
 	var vbox := VBoxContainer.new()
 	var title := Label.new()
-	title.text = "Pohon Induk (Ancient Tree)"
+	title.text = "Pohon Induk Kuno"
 	title.theme_type_variation = &"WoodLabel"
 	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	vbox.add_child(title)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(280, 165)
+	CozyTheme.configure_touch_scroll(scroll)
+	scroll.custom_minimum_size = Vector2(280, 152)
 	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	vbox.add_child(scroll)
 	var close_btn := Button.new()
 	close_btn.text = "Tutup"
+	close_btn.custom_minimum_size = Vector2(0, 40)
 	close_btn.pressed.connect(func():
 		AudioManager.play_sfx_named("ui_click")
 		visible = false
@@ -73,11 +76,12 @@ func rebuild() -> void:
 		var m_ok: bool = int(InventoryManager.get_meta("mine_deepest_floor", 0)) >= 15
 		var g_ok: bool = InventoryManager.gold >= 5000
 		var i_ok: bool = InventoryManager.count_item("artisan_berry_jam") >= 1 and InventoryManager.count_item("artisan_aged_cheese") >= 1 and InventoryManager.count_item("gem_emerald") >= 1
-		finale_lbl.text = "Kebangkitan Pohon Kuno: Rumah Lv3 (%s), Tambang Lt.15 (%s), 5000g (%s), Selai Beri+Keju Tua+Zamrud (%s)" % ["OK" if h_ok else "Belum", "OK" if m_ok else "Belum", "OK" if g_ok else "Belum", "OK" if i_ok else "Belum"]
+		finale_lbl.text = "Kebangkitan Pohon Kuno: Rumah Lv3 (%s), Tambang Lt.15 (%s), 5000G (%s), Selai Beri+Keju Tua+Zamrud (%s)" % ["OK" if h_ok else "Belum", "OK" if m_ok else "Belum", "OK" if g_ok else "Belum", "OK" if i_ok else "Belum"]
 		_list.add_child(finale_lbl)
 		var restore_btn := Button.new()
 		restore_btn.name = "AncientTreeRestoreBtn"
 		restore_btn.text = "Bangkitkan Pohon Kuno"
+		restore_btn.custom_minimum_size = Vector2(0, 40)
 		restore_btn.disabled = not (h_ok and m_ok and g_ok and i_ok)
 		restore_btn.pressed.connect(func():
 			var res: Dictionary = try_restore_ancient_tree()
@@ -91,9 +95,9 @@ func rebuild() -> void:
 	var info := Label.new()
 	info.theme_type_variation = &"WoodLabel"
 	if lvl >= 5:
-		info.text = "Level %d (MAKS) | Max Mana: %d" % [lvl, InventoryManager.max_mana]
+		info.text = "Level %d (MAKS) | Mana Maks: %d" % [lvl, InventoryManager.max_mana]
 	else:
-		info.text = "Level %d (XP: %d/%d) | Max Mana: %d" % [lvl, xp, req, InventoryManager.max_mana]
+		info.text = "Level %d (XP: %d/%d) | Mana Maks: %d" % [lvl, xp, req, InventoryManager.max_mana]
 	_list.add_child(info)
 	if lvl >= 5:
 		var max_lbl := Label.new()

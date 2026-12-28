@@ -2,28 +2,33 @@ extends PanelContainer
 
 signal closed
 
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
+
 var _list: VBoxContainer
 var _craft_filter: String = "all"
 
 func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(340, 220)
+	custom_minimum_size = Vector2(340, 226)
 	offset_left = -170.0
-	offset_top = -110.0
+	offset_top = -113.0
 	offset_right = 170.0
-	offset_bottom = 110.0
+	offset_bottom = 113.0
 	var wrapper := VBoxContainer.new()
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Craft (X)"
+	close_btn.custom_minimum_size = Vector2(0, 40)
 	close_btn.pressed.connect(func():
 		visible = false
 		closed.emit()
 	)
 	wrapper.add_child(close_btn)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(320, 185)
+	CozyTheme.configure_touch_scroll(scroll)
+	scroll.custom_minimum_size = Vector2(320, 170)
 	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	wrapper.add_child(scroll)
 	add_child(wrapper)
@@ -42,6 +47,7 @@ func rebuild() -> void:
 	for tab_info in [["Semua", "all"], ["Alat", "craft"], ["Lebur", "smelt"]]:
 		var tbtn := Button.new()
 		tbtn.text = tab_info[0]
+		tbtn.custom_minimum_size = Vector2(68, 36)
 		tbtn.disabled = (_craft_filter == tab_info[1])
 		var f_key: String = tab_info[1]
 		tbtn.pressed.connect(func():
@@ -67,6 +73,7 @@ func rebuild() -> void:
 		var btn := Button.new()
 		var can_make: bool = crafter.can_craft(recipe)
 		btn.text = "%s (%s)" % [out_def.get("name", out_id), ", ".join(ing_parts)]
+		btn.custom_minimum_size.y = 38.0
 		btn.disabled = not can_make
 		var r: Dictionary = recipe
 		btn.pressed.connect(func():

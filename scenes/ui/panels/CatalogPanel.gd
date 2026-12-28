@@ -21,15 +21,16 @@ func _ready() -> void:
 	wrapper.add_theme_constant_override("separation", 4)
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Koleksi (X)"
+	close_btn.custom_minimum_size = Vector2(0, 40)
 	close_btn.pressed.connect(func():
 		visible = false
 		closed.emit()
 	)
 	wrapper.add_child(close_btn)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(300, 175)
+	CozyTheme.configure_touch_scroll(scroll)
+	scroll.custom_minimum_size = Vector2(300, 165)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
@@ -76,7 +77,7 @@ func rebuild() -> void:
 			btn.text = "✓ %s (%s) [Selesai]" % [str(o.get("item_name", iid)), npc_label]
 			btn.disabled = true
 		else:
-			btn.text = "Kirim %dx %s (%d/%d) → +%dg +❤️%s" % [req, str(o.get("item_name", iid)), mini(have, req), req, int(o.get("reward_gold", 0)), npc_label]
+			btn.text = "Kirim %dx %s (%d/%d) → +%dG +❤️%s" % [req, str(o.get("item_name", iid)), mini(have, req), req, int(o.get("reward_gold", 0)), npc_label]
 			btn.disabled = (have < req)
 			var idx: int = i
 			btn.pressed.connect(func():
@@ -103,7 +104,7 @@ func rebuild() -> void:
 		if wq_done:
 			wq_lbl.text = "✓ %s: %dx %s [Selesai]" % [nlabel, wq_qty, wq_name]
 		else:
-			wq_lbl.text = "• %s butuh %dx %s (+%dg)" % [nlabel, wq_qty, wq_name, int(wq.get("gold", 0))]
+			wq_lbl.text = "• %s butuh %dx %s (+%dG)" % [nlabel, wq_qty, wq_name, int(wq.get("gold", 0))]
 		_list.add_child(wq_lbl)
 
 	var trophy_hdr := Label.new()
@@ -121,7 +122,7 @@ func rebuild() -> void:
 			var tr: Dictionary = InventoryManager.festival_trophies[tk]
 			var t_lbl := Label.new()
 			t_lbl.theme_type_variation = &"WoodLabel"
-			t_lbl.text = "★ %s Y%d: %s (%s)" % [str(tr.get("season", "")).capitalize(), int(tr.get("year", 1)), str(tr.get("rank", "Bronze")), str(tr.get("item_name", ""))]
+			t_lbl.text = "★ %s Th%d: %s (%s)" % [TimeManager.season_label_id(str(tr.get("season", ""))), int(tr.get("year", 1)), str(tr.get("rank", "Perunggu")), str(tr.get("item_name", ""))]
 			_list.add_child(t_lbl)
 
 	var rec_hdr := Label.new()
@@ -137,9 +138,10 @@ func rebuild() -> void:
 		var out_name: String = str(GameData.get_item(out_id).get("name", out_id))
 		var unlock_rule: String = str(rec.get("unlock", "starter"))
 		var unlocked: bool = InventoryManager.house_level >= 2 and InventoryManager.is_recipe_unlocked(rid, unlock_rule)
+		var unlock_label: String = "Toko" if unlock_rule == "shop" else ("Aria ♥2" if unlock_rule == "npc_aria" else ("Bima ♥2" if unlock_rule == "npc_bima" else "Rumah Lv.2"))
 		var r_lbl := Label.new()
 		r_lbl.theme_type_variation = &"WoodLabel"
-		r_lbl.text = "✓ %s" % out_name if unlocked else "🔒 %s (%s)" % [out_name, unlock_rule]
+		r_lbl.text = "✓ %s" % out_name if unlocked else "🔒 %s (%s)" % [out_name, unlock_label]
 		_list.add_child(r_lbl)
 
 	var prog: Dictionary = InventoryManager.get_almanac_progress()

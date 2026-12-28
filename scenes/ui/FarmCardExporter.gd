@@ -33,7 +33,7 @@ static func collect_card_data(slot_idx: int = -1) -> Dictionary:
 			raw_name = str(SaveManager.active_farm_name)
 		farm_name = _sanitize_text(raw_name, "Kebun Cozy")
 	var year_n: int = TimeManager.year if is_instance_valid(TimeManager) else 1
-	var season_n: String = TimeManager.get_season().capitalize() if is_instance_valid(TimeManager) else "Spring"
+	var season_n: String = TimeManager.season_label_id(TimeManager.get_season()) if is_instance_valid(TimeManager) else "Semi"
 	var day_n: int = TimeManager.day if is_instance_valid(TimeManager) else 1
 	var gold_n: int = InventoryManager.gold if is_instance_valid(InventoryManager) else 0
 	var house_lv: int = InventoryManager.house_level if is_instance_valid(InventoryManager) else 1
@@ -100,10 +100,10 @@ static func _make_icon_rect(item_id: String, icon_size: Vector2 = Vector2(20, 20
 	return tr
 
 static func build_card_control(data: Dictionary) -> Control:
-	var ver: String = str(data.get("version", ProjectSettings.get_setting("application/config/version", "1.6.0")))
+	var ver: String = str(data.get("version", ProjectSettings.get_setting("application/config/version", "1.6.1")))
 	var farm_name: String = _sanitize_text(str(data.get("farm_name", "Kebun Cozy")))
 	var year_n: int = int(data.get("year", 1))
-	var season_n: String = str(data.get("season", "Spring"))
+	var season_n: String = TimeManager.season_label_id(str(data.get("season", "spring")))
 	var day_n: int = int(data.get("day", 1))
 	var gold_n: int = int(data.get("gold", 0))
 	var house_lv: int = int(data.get("house_level", 1))
@@ -167,7 +167,7 @@ static func build_card_control(data: Dictionary) -> Control:
 
 	var gold_lbl := Label.new()
 	gold_lbl.name = "GoldLabel"
-	gold_lbl.text = "%dg" % gold_n
+	gold_lbl.text = "%dG" % gold_n
 	gold_lbl.add_theme_font_size_override("font_size", 18)
 	gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
 	hdr_hb.add_child(gold_lbl)
@@ -282,7 +282,7 @@ static func build_card_control(data: Dictionary) -> Control:
 
 static func build_summary_text(slot_idx: int = -1) -> String:
 	var d: Dictionary = collect_card_data(slot_idx)
-	return "COZY FARM v%s | %s | Th.%d %s Hr.%d | %dg | Rumah Lv%d | Tambang Lt.%d/15 | Almanac %d/%d (%d%%) | Aria %d♥ Bima %d♥%s" % [
+	return "COZY FARM v%s | %s | Th.%d %s Hr.%d | %dG | Rumah Lv%d | Tambang Lt.%d/15 | Almanac %d/%d (%d%%) | Aria %d♥ Bima %d♥%s" % [
 		str(d["version"]), str(d["farm_name"]), int(d["year"]), str(d["season"]), int(d["day"]),
 		int(d["gold"]), int(d["house_level"]), int(d["mine_floor"]),
 		int(d["almanac_discovered"]), int(d["almanac_total"]), int(d["almanac_pct"]),

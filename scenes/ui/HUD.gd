@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const SafeAreaHelper = preload("res://scenes/ui/SafeAreaHelper.gd")
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
 
 @onready var top_bar: Control = $TopBar
 @onready var date_label: Label = $TopBar/TopBarHBox/DateLabel
@@ -48,7 +49,12 @@ var _cooking_panel: PanelContainer
 var _house_modal: PanelContainer
 var _notice_board_panel: PanelContainer
 var _heart_event_panel: PanelContainer
-var _onboarding_banner: PanelContainer
+var _npc_gift_modal: PanelContainer
+var _npc_gift_label: Label
+var _npc_gift_give_btn: Button
+var _pending_gift_npc: Node = null
+var _pending_gift_item_id: String = ""
+var _pending_gift_slot: int = -1
 var _tutorial_card: PanelContainer
 var _tutorial_title_lbl: Label
 var _tutorial_desc_lbl: Label
@@ -98,7 +104,7 @@ func _on_tutorial_updated(_s: int = 0, _c: bool = false) -> void:
 
 func sync_audio_controls() -> void:
 	if _mute_btn != null:
-		_mute_btn.text = "SFX: OFF" if AudioManager.muted else "SFX: ON"
+		_mute_btn.text = "Audio: OFF" if AudioManager.muted else "Audio: ON"
 	if _save_panel != null and _save_panel.has_method("sync_mute_button"):
 		_save_panel.sync_mute_button()
 	if _pause_panel != null:
@@ -169,16 +175,19 @@ func _apply_style() -> void:
 		top_bar.add_theme_stylebox_override("panel", sb)
 
 func _on_minute_changed(year: int, season: String, day: int, _minute: int) -> void:
+	var s_lbl: String = TimeManager.season_label_id(season)
+	var w_today: String = TimeManager.weather_label_id(TimeManager.weather_today)
+	var w_tom: String = TimeManager.weather_label_id(TimeManager.weather_tomorrow)
 	var fest: String = TimeManager.get_today_festival()
 	if fest != "":
-		var short_fest: String = fest if fest.length() <= 16 else (fest.substr(0, 15) + "…")
-		date_label.text = "%s %d, Y%d (%s) ★ %s" % [season.capitalize(), day, year, TimeManager.weather_today, short_fest]
+		var short_fest: String = fest if fest.length() <= 14 else (fest.substr(0, 13) + "…")
+		date_label.text = "%s %d, Th%d (%s) ★ %s" % [s_lbl, day, year, w_today, short_fest]
 	else:
-		date_label.text = "%s %d, Y%d (%s | Besok:%s)" % [season.capitalize(), day, year, TimeManager.weather_today, TimeManager.weather_tomorrow]
+		date_label.text = "%s %d, Th%d (%s | Besok:%s)" % [s_lbl, day, year, w_today, w_tom]
 	time_label.text = TimeManager.format_time()
 
 func _on_gold_changed(new_gold: int, _delta: int) -> void:
-	gold_label.text = "%dg" % new_gold
+	gold_label.text = "%dG" % new_gold
 
 func _make_compact_btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -198,44 +207,44 @@ func _setup_hud_extras() -> void:
 		top_hbox = top_bar as Container
 
 	_mute_btn = Button.new()
-	_mute_btn.custom_minimum_size = Vector2(40, 22)
+	_mute_btn.custom_minimum_size = Vector2(44, 34)
 	_mute_btn.pressed.connect(AudioManager.toggle_mute_and_save)
 	top_hbox.add_child(_mute_btn)
 	sync_audio_controls()
 
 	_bag_btn = Button.new()
 	_bag_btn.text = "Tas"
-	_bag_btn.custom_minimum_size = Vector2(26, 22)
+	_bag_btn.custom_minimum_size = Vector2(28, 34)
 	_bag_btn.pressed.connect(_toggle_bag)
 	top_hbox.add_child(_bag_btn)
 
 	_craft_btn = Button.new()
 	_craft_btn.text = "Craft"
-	_craft_btn.custom_minimum_size = Vector2(32, 22)
+	_craft_btn.custom_minimum_size = Vector2(34, 34)
 	_craft_btn.pressed.connect(_toggle_craft)
 	top_hbox.add_child(_craft_btn)
 
 	_catalog_btn = Button.new()
 	_catalog_btn.text = "Koleksi"
-	_catalog_btn.custom_minimum_size = Vector2(40, 22)
+	_catalog_btn.custom_minimum_size = Vector2(42, 34)
 	_catalog_btn.pressed.connect(_toggle_catalog)
 	top_hbox.add_child(_catalog_btn)
 
 	_tree_btn = Button.new()
 	_tree_btn.text = "Pohon"
-	_tree_btn.custom_minimum_size = Vector2(36, 22)
+	_tree_btn.custom_minimum_size = Vector2(36, 34)
 	_tree_btn.pressed.connect(_toggle_tree)
 	top_hbox.add_child(_tree_btn)
 
 	_save_btn = Button.new()
 	_save_btn.text = "Simpan"
-	_save_btn.custom_minimum_size = Vector2(38, 22)
+	_save_btn.custom_minimum_size = Vector2(40, 34)
 	_save_btn.pressed.connect(_toggle_save)
 	top_hbox.add_child(_save_btn)
 
 	_cal_btn = Button.new()
 	_cal_btn.text = "Kalender"
-	_cal_btn.custom_minimum_size = Vector2(44, 22)
+	_cal_btn.custom_minimum_size = Vector2(46, 34)
 	_cal_btn.pressed.connect(_show_calendar)
 	top_hbox.add_child(_cal_btn)
 	_setup_onboarding_banner()
@@ -250,34 +259,35 @@ func _setup_hud_extras() -> void:
 	_setup_house_modal()
 	_setup_notice_board_panel()
 	_setup_heart_event_panel()
+	_setup_npc_gift_modal()
 	_setup_shipping_bin_panel()
 	_setup_sleep_recap_ui()
 	_setup_pause_panel()
 	_setup_minimap()
 
 	_quest_label = Label.new()
-	_quest_label.position = Vector2(10, 40)
+	_quest_label.position = Vector2(10, 50)
 	_quest_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quest_label.add_theme_font_size_override("font_size", 11)
+	_quest_label.add_theme_font_size_override("font_size", 10)
 	_quest_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
 	add_child(_quest_label)
 
 	_stamina_bar = ProgressBar.new()
-	_stamina_bar.position = Vector2(10, 58)
+	_stamina_bar.position = Vector2(10, 68)
 	_stamina_bar.custom_minimum_size = Vector2(120, 14)
 	_stamina_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stamina_bar.show_percentage = false
 	add_child(_stamina_bar)
 
 	_stamina_label = Label.new()
-	_stamina_label.position = Vector2(136, 57)
+	_stamina_label.position = Vector2(136, 67)
 	_stamina_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stamina_label.add_theme_font_size_override("font_size", 10)
 	_stamina_label.add_theme_color_override("font_color", Color(0.75, 0.98, 0.72))
 	add_child(_stamina_label)
 
 	_mana_bar = ProgressBar.new()
-	_mana_bar.position = Vector2(10, 76)
+	_mana_bar.position = Vector2(10, 86)
 	_mana_bar.custom_minimum_size = Vector2(120, 12)
 	_mana_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mana_bar.show_percentage = false
@@ -285,7 +295,7 @@ func _setup_hud_extras() -> void:
 	add_child(_mana_bar)
 
 	_mana_label = Label.new()
-	_mana_label.position = Vector2(136, 74)
+	_mana_label.position = Vector2(136, 84)
 	_mana_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mana_label.add_theme_font_size_override("font_size", 10)
 	_mana_label.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
@@ -293,7 +303,7 @@ func _setup_hud_extras() -> void:
 
 	_buff_label = Label.new()
 	_buff_label.name = "BuffBadge"
-	_buff_label.position = Vector2(206, 58)
+	_buff_label.position = Vector2(206, 76)
 	_buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buff_label.add_theme_font_size_override("font_size", 10)
 	_buff_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.55))
@@ -312,25 +322,25 @@ func _setup_hud_extras() -> void:
 
 	_chant_bar = HBoxContainer.new()
 	_chant_bar.name = "ChantBar"
-	_chant_bar.position = Vector2(10, 93)
+	_chant_bar.position = Vector2(10, 102)
 	_chant_bar.add_theme_constant_override("separation", 4)
 	add_child(_chant_bar)
 
 	_rain_btn = Button.new()
 	_rain_btn.text = "Hujan"
-	_rain_btn.custom_minimum_size = Vector2(44, 22)
+	_rain_btn.custom_minimum_size = Vector2(46, 34)
 	_rain_btn.pressed.connect(_cast_rain_chant)
 	_chant_bar.add_child(_rain_btn)
 
 	_bloom_btn = Button.new()
 	_bloom_btn.text = "Mekar"
-	_bloom_btn.custom_minimum_size = Vector2(44, 22)
+	_bloom_btn.custom_minimum_size = Vector2(46, 34)
 	_bloom_btn.pressed.connect(_cast_bloom_song)
 	_chant_bar.add_child(_bloom_btn)
 
 	_return_btn = Button.new()
 	_return_btn.text = "Pulang"
-	_return_btn.custom_minimum_size = Vector2(48, 22)
+	_return_btn.custom_minimum_size = Vector2(50, 34)
 	_return_btn.pressed.connect(_cast_forest_return)
 	_chant_bar.add_child(_return_btn)
 
@@ -359,23 +369,25 @@ func _setup_hud_extras() -> void:
 			top_btn.add_theme_stylebox_override("pressed", top_sb_hover)
 
 	_tile_info_label = Label.new()
-	_tile_info_label.position = Vector2(215, 40)
+	_tile_info_label.position = Vector2(10, 142)
 	_tile_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tile_info_label.add_theme_font_size_override("font_size", 10)
-	_tile_info_label.add_theme_color_override("font_color", Color(0.88, 0.98, 0.82))
+	_tile_info_label.add_theme_color_override("font_color", Color(0.92, 0.98, 0.84))
+	_tile_info_label.add_theme_color_override("font_outline_color", Color(0.10, 0.06, 0.03, 0.95))
+	_tile_info_label.add_theme_constant_override("outline_size", 1)
 	add_child(_tile_info_label)
 
 	_harvest_all_btn = Button.new()
 	_harvest_all_btn.text = "Panen Semua"
-	_harvest_all_btn.position = Vector2(546, 104)
-	_harvest_all_btn.custom_minimum_size = Vector2(84, 26)
+	_harvest_all_btn.position = Vector2(546, 106)
+	_harvest_all_btn.custom_minimum_size = Vector2(84, 34)
 	_harvest_all_btn.add_theme_font_size_override("font_size", 10)
 	_harvest_all_btn.pressed.connect(_on_harvest_all_pressed)
 	add_child(_harvest_all_btn)
 
 	_daily_btn = Button.new()
-	_daily_btn.position = Vector2(546, 134)
-	_daily_btn.custom_minimum_size = Vector2(84, 24)
+	_daily_btn.position = Vector2(546, 144)
+	_daily_btn.custom_minimum_size = Vector2(84, 34)
 	_daily_btn.add_theme_font_size_override("font_size", 10)
 	_daily_btn.pressed.connect(_on_daily_reward_pressed)
 	add_child(_daily_btn)
@@ -554,11 +566,11 @@ func is_modal_open() -> bool:
 		var fsh_ui: Variant = fsh.get("_ui_root")
 		if fsh.get("is_active") == true or (fsh_ui is Control and (fsh_ui as Control).visible):
 			return true
-	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_notice_board_panel != null and _notice_board_panel.visible) or (_heart_event_panel != null and _heart_event_panel.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible) or (_festival_panel != null and _festival_panel.visible)
+	return (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_notice_board_panel != null and _notice_board_panel.visible) or (_heart_event_panel != null and _heart_event_panel.visible) or (_npc_gift_modal != null and _npc_gift_modal.visible) or (_recap_panel != null and _recap_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_pause_panel != null and _pause_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 
 func get_interactive_controls() -> Array[Control]:
 	var ctrls: Array[Control] = []
-	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _cooking_panel, _house_modal, _notice_board_panel, _heart_event_panel, _recap_panel, _shipping_panel, _pause_panel, _festival_panel]:
+	for c in [top_bar, _chant_bar, _harvest_all_btn, _daily_btn, _minimap_panel, _tutorial_card, _bag_panel, _craft_panel, _catalog_panel, _tree_panel, _save_panel, _elevator_panel, _cooking_panel, _house_modal, _notice_board_panel, _heart_event_panel, _npc_gift_modal, _recap_panel, _shipping_panel, _pause_panel, _festival_panel]:
 		if c is Control:
 			ctrls.append(c as Control)
 	return ctrls
@@ -587,6 +599,11 @@ func _close_all_panels() -> void:
 		_notice_board_panel.visible = false
 	if _heart_event_panel:
 		_heart_event_panel.visible = false
+	if _npc_gift_modal:
+		_npc_gift_modal.visible = false
+		_pending_gift_npc = null
+		_pending_gift_item_id = ""
+		_pending_gift_slot = -1
 	if _shipping_panel:
 		_shipping_panel.visible = false
 	if _pause_panel:
@@ -637,16 +654,20 @@ func handle_back_request() -> bool:
 		_sync_pause_state()
 		return true
 
-	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_notice_board_panel != null and _notice_board_panel.visible) or (_heart_event_panel != null and _heart_event_panel.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_festival_panel != null and _festival_panel.visible)
+	var has_hud_modal: bool = (_bag_panel != null and _bag_panel.visible) or (_craft_panel != null and _craft_panel.visible) or (_catalog_panel != null and _catalog_panel.visible) or (_tree_panel != null and _tree_panel.visible) or (_save_panel != null and _save_panel.visible) or (_elevator_panel != null and _elevator_panel.visible) or (_cooking_panel != null and _cooking_panel.visible) or (_house_modal != null and _house_modal.visible) or (_notice_board_panel != null and _notice_board_panel.visible) or (_heart_event_panel != null and _heart_event_panel.visible) or (_npc_gift_modal != null and _npc_gift_modal.visible) or (_shipping_panel != null and _shipping_panel.visible) or (_festival_panel != null and _festival_panel.visible)
 	if has_hud_modal:
 		_close_all_panels()
 		_sync_pause_state()
 		return true
 
 	if _pause_panel != null:
-		_pause_panel.visible = not _pause_panel.visible
-		if _pause_panel.visible and is_inside_tree() and get_viewport() != null:
-			SafeAreaHelper.center_panel_in_viewport(_pause_panel, Vector2(260.0, 250.0), _safe_margins, get_viewport().get_visible_rect().size)
+		var will_show: bool = not _pause_panel.visible
+		if will_show:
+			if is_inside_tree() and get_viewport() != null:
+				SafeAreaHelper.center_panel_in_viewport(_pause_panel, Vector2(260.0, 250.0), _safe_margins, get_viewport().get_visible_rect().size)
+			CozyTheme.animate_panel_open(_pause_panel)
+		else:
+			_pause_panel.visible = false
 		_sync_pause_state()
 		return true
 	return false
@@ -662,9 +683,11 @@ func _toggle_bag() -> void:
 	AudioManager.play_sfx_named("ui_click")
 	var show: bool = not _bag_panel.visible
 	_close_all_panels()
-	_bag_panel.visible = show
-	if _bag_panel.visible:
+	if show:
 		_bag_panel.rebuild()
+		CozyTheme.animate_panel_open(_bag_panel)
+	else:
+		_bag_panel.visible = false
 	_sync_pause_state()
 
 func _cast_rain_chant() -> void:
@@ -692,11 +715,13 @@ func _toggle_tree() -> void:
 	AudioManager.play_sfx_named("ui_click")
 	var show: bool = not _tree_panel.visible
 	_close_all_panels()
-	_tree_panel.visible = show
-	if _tree_panel.visible:
+	if show:
 		_tree_panel.rebuild()
 		if get_viewport() != null:
 			SafeAreaHelper.center_panel_in_viewport(_tree_panel, Vector2(300.0, 230.0), _safe_margins, get_viewport().get_visible_rect().size)
+		CozyTheme.animate_panel_open(_tree_panel)
+	else:
+		_tree_panel.visible = false
 	_sync_pause_state()
 
 func _setup_minimap() -> void:
@@ -712,9 +737,11 @@ func _toggle_craft() -> void:
 	AudioManager.play_sfx_named("ui_click")
 	var show: bool = not _craft_panel.visible
 	_close_all_panels()
-	_craft_panel.visible = show
-	if _craft_panel.visible:
+	if show:
 		_craft_panel.rebuild()
+		CozyTheme.animate_panel_open(_craft_panel)
+	else:
+		_craft_panel.visible = false
 	_sync_pause_state()
 
 func _setup_catalog_panel() -> void:
@@ -726,9 +753,11 @@ func _toggle_catalog() -> void:
 	AudioManager.play_sfx_named("ui_click")
 	var show: bool = not _catalog_panel.visible
 	_close_all_panels()
-	_catalog_panel.visible = show
-	if _catalog_panel.visible:
+	if show:
 		_catalog_panel.rebuild()
+		CozyTheme.animate_panel_open(_catalog_panel)
+	else:
+		_catalog_panel.visible = false
 	_sync_pause_state()
 
 func _setup_sleep_recap_ui() -> void:
@@ -769,9 +798,11 @@ func _toggle_save() -> void:
 	AudioManager.play_sfx_named("ui_click")
 	var show: bool = not _save_panel.visible
 	_close_all_panels()
-	_save_panel.visible = show
-	if _save_panel.visible:
+	if show:
 		_save_panel.rebuild()
+		CozyTheme.animate_panel_open(_save_panel)
+	else:
+		_save_panel.visible = false
 	_sync_pause_state()
 
 func _setup_elevator_panel() -> void:
@@ -795,11 +826,10 @@ func show_cooking_panel() -> void:
 	_sync_pause_state()
 
 func _setup_house_modal() -> void:
-	var cozy_theme = load("res://scenes/ui/CozyTheme.gd")
 	_house_modal = PanelContainer.new()
 	_house_modal.visible = false
-	_house_modal.custom_minimum_size = Vector2(230, 125)
-	cozy_theme.apply_to_control(_house_modal)
+	_house_modal.custom_minimum_size = Vector2(240, 178)
+	CozyTheme.apply_to_control(_house_modal)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	var title := Label.new()
@@ -810,6 +840,7 @@ func _setup_house_modal() -> void:
 	vb.add_child(title)
 	var cook_btn := Button.new()
 	cook_btn.text = "Masak di Dapur"
+	cook_btn.custom_minimum_size = Vector2(0, 40)
 	cook_btn.pressed.connect(func():
 		_house_modal.visible = false
 		show_cooking_panel()
@@ -817,6 +848,7 @@ func _setup_house_modal() -> void:
 	vb.add_child(cook_btn)
 	var sleep_btn := Button.new()
 	sleep_btn.text = "Tidur"
+	sleep_btn.custom_minimum_size = Vector2(0, 40)
 	sleep_btn.pressed.connect(func():
 		_house_modal.visible = false
 		_sync_pause_state()
@@ -825,6 +857,7 @@ func _setup_house_modal() -> void:
 	vb.add_child(sleep_btn)
 	var cancel_btn := Button.new()
 	cancel_btn.text = "Batal"
+	cancel_btn.custom_minimum_size = Vector2(0, 40)
 	cancel_btn.pressed.connect(func():
 		_house_modal.visible = false
 		_sync_pause_state()
@@ -838,10 +871,79 @@ func show_house_choice_modal() -> void:
 		EventBus.sleep_requested.emit()
 		return
 	_close_all_panels()
-	_house_modal.visible = true
 	if is_inside_tree() and get_viewport() != null:
 		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
-		SafeAreaHelper.center_panel_in_viewport(_house_modal, Vector2(230.0, 125.0), m, get_viewport().get_visible_rect().size)
+		SafeAreaHelper.center_panel_in_viewport(_house_modal, Vector2(240.0, 178.0), m, get_viewport().get_visible_rect().size)
+	CozyTheme.animate_panel_open(_house_modal)
+	_sync_pause_state()
+
+func _setup_npc_gift_modal() -> void:
+	_npc_gift_modal = PanelContainer.new()
+	_npc_gift_modal.name = "NpcGiftPromptModal"
+	_npc_gift_modal.visible = false
+	_npc_gift_modal.custom_minimum_size = Vector2(280, 168)
+	CozyTheme.apply_to_control(_npc_gift_modal)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	_npc_gift_label = Label.new()
+	_npc_gift_label.name = "NpcGiftPromptLabel"
+	_npc_gift_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_npc_gift_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_npc_gift_label.theme_type_variation = &"WoodLabel"
+	_npc_gift_label.add_theme_color_override("font_color", Color(0.99, 0.96, 0.88))
+	vb.add_child(_npc_gift_label)
+	_npc_gift_give_btn = Button.new()
+	_npc_gift_give_btn.name = "ConfirmGiveGiftButton"
+	_npc_gift_give_btn.text = "Berikan Hadiah"
+	_npc_gift_give_btn.custom_minimum_size = Vector2(0, 40)
+	_npc_gift_give_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		var npc_ref: Node = _pending_gift_npc
+		var item_ref: String = _pending_gift_item_id
+		var slot_ref: int = _pending_gift_slot
+		_npc_gift_modal.visible = false
+		_pending_gift_npc = null
+		_pending_gift_item_id = ""
+		_pending_gift_slot = -1
+		_sync_pause_state()
+		if npc_ref != null and is_instance_valid(npc_ref) and npc_ref.has_method("confirm_give_gift"):
+			npc_ref.confirm_give_gift(item_ref, slot_ref)
+	)
+	vb.add_child(_npc_gift_give_btn)
+	var talk_btn := Button.new()
+	talk_btn.name = "TalkOnlyButton"
+	talk_btn.text = "Hanya Mengobrol"
+	talk_btn.custom_minimum_size = Vector2(0, 40)
+	talk_btn.pressed.connect(func():
+		AudioManager.play_sfx_named("ui_click")
+		var npc_ref: Node = _pending_gift_npc
+		_npc_gift_modal.visible = false
+		_pending_gift_npc = null
+		_pending_gift_item_id = ""
+		_pending_gift_slot = -1
+		_sync_pause_state()
+		if npc_ref != null and is_instance_valid(npc_ref) and npc_ref.has_method("talk_only"):
+			npc_ref.talk_only()
+	)
+	vb.add_child(talk_btn)
+	_npc_gift_modal.add_child(vb)
+	add_child(_npc_gift_modal)
+
+func show_npc_gift_prompt(npc: Node, item_id: String, slot_index: int) -> void:
+	if _npc_gift_modal == null or npc == null:
+		return
+	_close_all_panels()
+	_pending_gift_npc = npc
+	_pending_gift_item_id = item_id
+	_pending_gift_slot = slot_index
+	var npc_name: String = str(GameData.get_npc(str(npc.get("npc_id"))).get("name", "Warga"))
+	var item_name: String = str(GameData.get_item(item_id).get("name", item_id))
+	_npc_gift_label.text = "Berikan %s sebagai hadiah untuk %s?" % [item_name, npc_name]
+	_npc_gift_give_btn.text = "Berikan Hadiah (%s)" % item_name
+	if is_inside_tree() and get_viewport() != null:
+		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+		SafeAreaHelper.center_panel_in_viewport(_npc_gift_modal, Vector2(280.0, 168.0), m, get_viewport().get_visible_rect().size)
+	CozyTheme.animate_panel_open(_npc_gift_modal)
 	_sync_pause_state()
 
 func _setup_shipping_bin_panel() -> void:
@@ -908,12 +1010,15 @@ func show_festival_modal() -> void:
 		hdr.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 		vb.add_child(hdr)
 		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(280, 140)
+		CozyTheme.configure_touch_scroll(scroll)
+		scroll.custom_minimum_size = Vector2(280, 130)
 		_festival_list = VBoxContainer.new()
+		_festival_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(_festival_list)
 		vb.add_child(scroll)
 		var close_btn := Button.new()
 		close_btn.text = "Tutup"
+		close_btn.custom_minimum_size = Vector2(0, 40)
 		close_btn.pressed.connect(func():
 			_festival_panel.visible = false
 			_sync_pause_state()
@@ -945,7 +1050,8 @@ func show_festival_modal() -> void:
 				shown_any = true
 				var q_tag: String = " ★★" if qual == 2 else (" ★" if qual == 1 else "")
 				var b := Button.new()
-				b.text = "Kirim %s%s (Nilai %dg)" % [str(def.get("name", iid)), q_tag, int(def.get("sell_price", 0))]
+				b.text = "Kirim %s%s (Nilai %dG)" % [str(def.get("name", iid)), q_tag, int(def.get("sell_price", 0))]
+				b.custom_minimum_size.y = 40.0
 				var s_idx: int = slot_idx
 				b.pressed.connect(func():
 					var res: Dictionary = InventoryManager.submit_festival_entry(iid, qual, s_idx)
@@ -953,31 +1059,32 @@ func show_festival_modal() -> void:
 						_festival_panel.visible = false
 						_sync_pause_state()
 						EventBus.dialog_requested.emit("Hasil Pameran Panen", [
-							"Selamat! Kamu meraih Trofi %s!" % str(res.get("rank", "Bronze")),
-							"Hadiah: +%dg & +40 Persahabatan Aria & Bima!" % int(res.get("gold", 75))
+							"Selamat! Kamu meraih Trofi %s!" % str(res.get("rank", "Perunggu")),
+							"Hadiah: +%dG & +40 Persahabatan Aria & Bima!" % int(res.get("gold", 75))
 						])
 				)
 				_festival_list.add_child(b)
 		if not shown_any:
 			var none_lbl := Label.new()
 			none_lbl.theme_type_variation = &"WoodLabel"
-			none_lbl.text = "Tas tidak punya hasil panen, ternak, ikan, atau forage."
+			none_lbl.text = "Tas tidak punya hasil panen, ternak, ikan, atau hasil hutan."
 			_festival_list.add_child(none_lbl)
-	_festival_panel.visible = true
+	CozyTheme.animate_panel_open(_festival_panel)
 	_sync_pause_state()
 
 func _show_calendar() -> void:
 	_close_all_panels()
 	var season: String = TimeManager.get_season()
+	var s_lbl: String = TimeManager.season_label_id(season)
 	var lines: Array[String] = [
-		"%s Hari %d, Tahun %d" % [season.capitalize(), TimeManager.day, TimeManager.year],
-		"Cuaca hari ini: %s | Ramalan besok: %s" % [TimeManager.weather_today, TimeManager.weather_tomorrow]
+		"%s Hari %d, Tahun %d" % [s_lbl, TimeManager.day, TimeManager.year],
+		"Cuaca hari ini: %s | Ramalan besok: %s" % [TimeManager.weather_label_id(TimeManager.weather_today), TimeManager.weather_label_id(TimeManager.weather_tomorrow)]
 	]
 	var fests: Array[String] = TimeManager.get_season_festivals(season)
 	if fests.is_empty():
 		lines.append("Tidak ada festival di musim ini.")
 	else:
-		lines.append("Festival musim %s: %s" % [season.capitalize(), ", ".join(fests)])
+		lines.append("Festival musim %s: %s" % [s_lbl, ", ".join(fests)])
 	EventBus.dialog_requested.emit("Kalender & Cuaca", lines)
 
 func _save_active_game() -> bool:
@@ -1006,8 +1113,7 @@ func _setup_pause_panel() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.name = "PauseScroll"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.scroll_deadzone = 12
+	CozyTheme.configure_touch_scroll(scroll)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size = Vector2(236, 226)
@@ -1027,6 +1133,7 @@ func _setup_pause_panel() -> void:
 	var resume_btn := Button.new()
 	resume_btn.name = "ResumeButton"
 	resume_btn.text = "Lanjutkan"
+	resume_btn.custom_minimum_size = Vector2(0, 40)
 	resume_btn.pressed.connect(func():
 		AudioManager.play_sfx_named("ui_click")
 		_pause_panel.visible = false
@@ -1037,6 +1144,7 @@ func _setup_pause_panel() -> void:
 	var save_now_btn := Button.new()
 	save_now_btn.name = "SaveNowButton"
 	save_now_btn.text = "Simpan Game"
+	save_now_btn.custom_minimum_size = Vector2(0, 40)
 	save_now_btn.pressed.connect(func():
 		AudioManager.play_sfx_named("ui_click")
 		_save_active_game()
@@ -1047,6 +1155,7 @@ func _setup_pause_panel() -> void:
 	var copy_bak_btn := Button.new()
 	copy_bak_btn.name = "CopyBackupButton"
 	copy_bak_btn.text = "Salin Backup"
+	copy_bak_btn.custom_minimum_size = Vector2(0, 40)
 	copy_bak_btn.pressed.connect(func():
 		AudioManager.play_sfx_named("ui_click")
 		_save_active_game()
@@ -1064,7 +1173,7 @@ func _setup_pause_panel() -> void:
 	var bgm_mute_btn := Button.new()
 	bgm_mute_btn.name = "BgmMuteButton"
 	bgm_mute_btn.text = "BGM: OFF" if AudioManager.bgm_muted else "BGM: ON"
-	bgm_mute_btn.custom_minimum_size = Vector2(68, 22)
+	bgm_mute_btn.custom_minimum_size = Vector2(72, 40)
 	var bgm_slider := HSlider.new()
 	bgm_slider.name = "BgmSlider"
 	bgm_slider.min_value = 0.0
@@ -1080,6 +1189,8 @@ func _setup_pause_panel() -> void:
 	)
 	bgm_slider.value_changed.connect(func(v: float):
 		AudioManager.set_bgm_volume(v)
+	)
+	bgm_slider.drag_ended.connect(func(_changed: bool):
 		AudioManager.save_audio_settings()
 	)
 	bgm_row.add_child(bgm_mute_btn)
@@ -1091,7 +1202,7 @@ func _setup_pause_panel() -> void:
 	var sfx_mute_btn := Button.new()
 	sfx_mute_btn.name = "SfxMuteButton"
 	sfx_mute_btn.text = "SFX: OFF" if AudioManager.sfx_muted else "SFX: ON"
-	sfx_mute_btn.custom_minimum_size = Vector2(68, 22)
+	sfx_mute_btn.custom_minimum_size = Vector2(72, 40)
 	var sfx_slider := HSlider.new()
 	sfx_slider.name = "SfxSlider"
 	sfx_slider.min_value = 0.0
@@ -1108,6 +1219,8 @@ func _setup_pause_panel() -> void:
 	)
 	sfx_slider.value_changed.connect(func(v: float):
 		AudioManager.set_sfx_volume(v)
+	)
+	sfx_slider.drag_ended.connect(func(_changed: bool):
 		AudioManager.save_audio_settings()
 	)
 	sfx_row.add_child(sfx_mute_btn)
@@ -1117,6 +1230,7 @@ func _setup_pause_panel() -> void:
 	var auto_tool_btn := Button.new()
 	auto_tool_btn.name = "SmartAutoToolButton"
 	auto_tool_btn.text = "Auto-Alat: ON" if InventoryManager.smart_auto_tool else "Auto-Alat: OFF"
+	auto_tool_btn.custom_minimum_size = Vector2(0, 40)
 	auto_tool_btn.pressed.connect(func():
 		InventoryManager.smart_auto_tool = not InventoryManager.smart_auto_tool
 		AudioManager.save_audio_settings()
@@ -1139,6 +1253,7 @@ func _setup_pause_panel() -> void:
 	var card_btn := Button.new()
 	card_btn.name = "FarmCardButton"
 	card_btn.text = "Kartu Kebun (PNG)"
+	card_btn.custom_minimum_size = Vector2(0, 40)
 	card_btn.pressed.connect(func():
 		AudioManager.play_sfx_named("ui_click")
 		FarmCardExporter.export_and_notify()
@@ -1148,6 +1263,7 @@ func _setup_pause_panel() -> void:
 	var return_title_btn := Button.new()
 	return_title_btn.name = "ReturnToTitleButton"
 	return_title_btn.text = "Simpan & Ke Menu Utama"
+	return_title_btn.custom_minimum_size = Vector2(0, 40)
 	return_title_btn.pressed.connect(func():
 		AudioManager.play_sfx_named("ui_click")
 		_save_active_game()
@@ -1168,6 +1284,7 @@ func _setup_pause_panel() -> void:
 	var quit_btn := Button.new()
 	quit_btn.name = "QuitButton"
 	quit_btn.text = "Keluar Game"
+	quit_btn.custom_minimum_size = Vector2(0, 40)
 	quit_btn.pressed.connect(func():
 		_save_active_game()
 		if is_inside_tree() and get_tree():
@@ -1195,57 +1312,53 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 		top_bar.offset_left = 14.0 + left_m
 		top_bar.offset_top = 6.0 + top_m
 		top_bar.offset_right = -14.0 - right_m
-		top_bar.offset_bottom = 34.0 + top_m
+		top_bar.offset_bottom = 46.0 + top_m
 	if _quest_label:
-		_quest_label.position = Vector2(10.0 + left_m, 40.0 + top_m)
+		_quest_label.position = Vector2(10.0 + left_m, 50.0 + top_m)
 	if _stamina_bar:
-		_stamina_bar.position = Vector2(10.0 + left_m, 58.0 + top_m)
+		_stamina_bar.position = Vector2(10.0 + left_m, 68.0 + top_m)
 	if _stamina_label:
-		_stamina_label.position = Vector2(136.0 + left_m, 57.0 + top_m)
+		_stamina_label.position = Vector2(136.0 + left_m, 67.0 + top_m)
 	if _mana_bar:
-		_mana_bar.position = Vector2(10.0 + left_m, 76.0 + top_m)
+		_mana_bar.position = Vector2(10.0 + left_m, 86.0 + top_m)
 	if _mana_label:
-		_mana_label.position = Vector2(136.0 + left_m, 74.0 + top_m)
+		_mana_label.position = Vector2(136.0 + left_m, 84.0 + top_m)
 	if _buff_label:
-		_buff_label.position = Vector2(206.0 + left_m, 64.0 + top_m)
+		_buff_label.position = Vector2(206.0 + left_m, 76.0 + top_m)
 	if _chant_bar:
-		_chant_bar.position = Vector2(10.0 + left_m, 93.0 + top_m)
+		_chant_bar.position = Vector2(10.0 + left_m, 102.0 + top_m)
 	if _tile_info_label:
-		_tile_info_label.position = Vector2(215.0 + left_m, 40.0 + top_m)
+		_tile_info_label.position = Vector2(10.0 + left_m, 142.0 + top_m)
 	var right_edge: float = maxf(320.0, vp_size.x - right_m)
 	if _minimap_panel:
-		_minimap_panel.position = Vector2(right_edge - 80.0, 44.0 + top_m)
+		_minimap_panel.position = Vector2(right_edge - 80.0, 50.0 + top_m)
 	if _harvest_all_btn:
-		_harvest_all_btn.position = Vector2(right_edge - 94.0, 104.0 + top_m)
+		_harvest_all_btn.position = Vector2(right_edge - 94.0, 106.0 + top_m)
 	if _daily_btn:
-		_daily_btn.position = Vector2(right_edge - 94.0, 134.0 + top_m)
+		_daily_btn.position = Vector2(right_edge - 94.0, 144.0 + top_m)
 	if _tutorial_card and is_instance_valid(_tutorial_card):
 		_tutorial_card.position = Vector2(maxf(212.0 + left_m, right_edge - 328.0), 78.0 + top_m)
-	SafeAreaHelper.center_panel_in_viewport(_bag_panel, Vector2(340.0, 220.0), m, vp_size)
-	SafeAreaHelper.center_panel_in_viewport(_craft_panel, Vector2(340.0, 220.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_bag_panel, Vector2(340.0, 226.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_craft_panel, Vector2(340.0, 226.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_catalog_panel, Vector2(320.0, 220.0), m, vp_size)
-	SafeAreaHelper.center_panel_in_viewport(_save_panel, Vector2(360.0, 210.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_save_panel, Vector2(390.0, 224.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_shipping_panel, Vector2(340.0, 240.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_notice_board_panel, Vector2(360.0, 230.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_heart_event_panel, Vector2(360.0, 240.0), m, vp_size)
-	SafeAreaHelper.center_panel_in_viewport(_recap_panel, Vector2(300.0, 200.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_npc_gift_modal, Vector2(280.0, 168.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_recap_panel, Vector2(300.0, 210.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_festival_panel, Vector2(300.0, 210.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_tree_panel, Vector2(300.0, 230.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_cooking_panel, Vector2(360.0, 240.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_elevator_panel, Vector2(260.0, 200.0), m, vp_size)
-	SafeAreaHelper.center_panel_in_viewport(_house_modal, Vector2(230.0, 125.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_house_modal, Vector2(240.0, 178.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_pause_panel, Vector2(260.0, 250.0), m, vp_size)
-	if _onboarding_banner and is_instance_valid(_onboarding_banner):
-		_onboarding_banner.offset_left = 100.0 + left_m
-		_onboarding_banner.offset_right = -100.0 - right_m
-		_onboarding_banner.offset_top = -74.0 - bottom_m
-		_onboarding_banner.offset_bottom = -48.0 - bottom_m
 	if _quest_toast and _quest_toast.has_method("position_toast"):
 		_quest_toast.position_toast(vp_size, m)
 	elif _quest_toast and _quest_toast.get("_toast_label") != null:
 		var tl: Label = _quest_toast.get("_toast_label") as Label
 		if tl:
-			tl.position = Vector2(maxf(140.0 + left_m, vp_size.x * 0.5 - 140.0), 36.0 + top_m)
+			tl.position = Vector2(maxf(140.0 + left_m, vp_size.x * 0.5 - 140.0), 48.0 + top_m)
 
 func _setup_onboarding_banner() -> void:
 	_tutorial_card = PanelContainer.new()

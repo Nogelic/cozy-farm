@@ -33,6 +33,7 @@ func _ready() -> void:
 	var close_btn := Button.new()
 	close_btn.name = "CloseButton"
 	close_btn.text = "Tutup"
+	close_btn.custom_minimum_size = Vector2(68, 40)
 	close_btn.pressed.connect(func():
 		visible = false
 		closed.emit()
@@ -47,6 +48,7 @@ func _ready() -> void:
 	_daily_tab_btn = Button.new()
 	_daily_tab_btn.name = "DailyTabButton"
 	_daily_tab_btn.text = "Pesanan Harian"
+	_daily_tab_btn.custom_minimum_size = Vector2(0, 40)
 	_daily_tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_daily_tab_btn.pressed.connect(func(): set_tab("daily"))
 	tabs.add_child(_daily_tab_btn)
@@ -54,13 +56,15 @@ func _ready() -> void:
 	_weekly_tab_btn = Button.new()
 	_weekly_tab_btn.name = "WeeklyTabButton"
 	_weekly_tab_btn.text = "Misi Mingguan"
+	_weekly_tab_btn.custom_minimum_size = Vector2(0, 40)
 	_weekly_tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_weekly_tab_btn.pressed.connect(func(): set_tab("weekly"))
 	tabs.add_child(_weekly_tab_btn)
 	wrapper.add_child(tabs)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(336, 148)
+	CozyTheme.configure_touch_scroll(scroll)
+	scroll.custom_minimum_size = Vector2(336, 130)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list = VBoxContainer.new()
@@ -74,10 +78,10 @@ func open_board(tab_key: String = "") -> void:
 	if tab_key == "daily" or tab_key == "weekly":
 		_active_tab = tab_key
 	rebuild()
-	visible = true
 	if is_inside_tree() and get_viewport() != null:
 		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
 		SafeAreaHelper.center_panel_in_viewport(self, BASE_SIZE, m, get_viewport().get_visible_rect().size)
+	CozyTheme.animate_panel_open(self)
 
 func set_tab(tab_key: String) -> void:
 	_active_tab = "weekly" if tab_key == "weekly" else "daily"
@@ -139,11 +143,11 @@ func _build_daily_tab() -> void:
 		info.theme_type_variation = &"WoodLabel"
 		info.add_theme_font_size_override("font_size", 10)
 		var reward_pts_daily: int = reward_h * 25
-		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +%d Pts ♥" % [npc_label, item_name, have, req, reward_g, reward_pts_daily]
+		info.text = "%s • %s\nMilik: %d/%d  |  +%dG +%d Poin ♥" % [npc_label, item_name, have, req, reward_g, reward_pts_daily]
 		row.add_child(info)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(76, 24)
+		btn.custom_minimum_size = Vector2(82, 40)
 		btn.add_theme_font_size_override("font_size", 10)
 		if done:
 			btn.text = "✓ Selesai"
@@ -181,11 +185,11 @@ func _build_weekly_tab() -> void:
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.theme_type_variation = &"WoodLabel"
 		info.add_theme_font_size_override("font_size", 10)
-		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +%d Pts ♥" % [npc_label, item_name, have, req, reward_g, reward_pts]
+		info.text = "%s • %s\nMilik: %d/%d  |  +%dG +%d Poin ♥" % [npc_label, item_name, have, req, reward_g, reward_pts]
 		row.add_child(info)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(76, 24)
+		btn.custom_minimum_size = Vector2(82, 40)
 		btn.add_theme_font_size_override("font_size", 10)
 		if done:
 			btn.text = "✓ Selesai"

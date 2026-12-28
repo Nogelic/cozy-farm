@@ -2,6 +2,8 @@ extends PanelContainer
 
 signal closed
 
+const CozyTheme = preload("res://scenes/ui/CozyTheme.gd")
+
 var _list: VBoxContainer
 var _confirm_panel: PanelContainer
 var _confirm_label: Label
@@ -10,29 +12,33 @@ var _pending_sell: Dictionary = {}
 func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(340, 220)
+	custom_minimum_size = Vector2(340, 226)
 	offset_left = -170.0
-	offset_top = -110.0
+	offset_top = -113.0
 	offset_right = 170.0
-	offset_bottom = 110.0
+	offset_bottom = 113.0
 	var wrapper := VBoxContainer.new()
 	wrapper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var top_row := HBoxContainer.new()
 	var close_btn := Button.new()
 	close_btn.text = "Tutup Tas (X)"
+	close_btn.custom_minimum_size = Vector2(0, 40)
 	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_btn.pressed.connect(func():
+		_reset_confirm_state()
 		visible = false
 		closed.emit()
 	)
 	top_row.add_child(close_btn)
 	var sort_btn := Button.new()
 	sort_btn.text = "Rapikan"
+	sort_btn.custom_minimum_size = Vector2(78, 40)
 	sort_btn.pressed.connect(_sort_inventory)
 	top_row.add_child(sort_btn)
 	wrapper.add_child(top_row)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(320, 175)
+	CozyTheme.configure_touch_scroll(scroll)
+	scroll.custom_minimum_size = Vector2(320, 170)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list = VBoxContainer.new()
@@ -41,6 +47,16 @@ func _ready() -> void:
 	wrapper.add_child(scroll)
 	add_child(wrapper)
 	_setup_confirm_panel()
+	visibility_changed.connect(_on_visibility_changed)
+
+func _on_visibility_changed() -> void:
+	if not visible:
+		_reset_confirm_state()
+
+func _reset_confirm_state() -> void:
+	_pending_sell.clear()
+	if _confirm_panel != null:
+		_confirm_panel.visible = false
 
 func _setup_confirm_panel() -> void:
 	_confirm_panel = PanelContainer.new()
@@ -69,16 +85,17 @@ func _setup_confirm_panel() -> void:
 	var yes_btn := Button.new()
 	yes_btn.name = "ConfirmSellButton"
 	yes_btn.text = "Ya, Jual"
+	yes_btn.custom_minimum_size = Vector2(88, 40)
 	yes_btn.add_theme_font_size_override("font_size", 10)
 	yes_btn.pressed.connect(_on_confirm_sell_yes)
 	hb.add_child(yes_btn)
 	var no_btn := Button.new()
 	no_btn.name = "CancelSellButton"
 	no_btn.text = "Batal"
+	no_btn.custom_minimum_size = Vector2(82, 40)
 	no_btn.add_theme_font_size_override("font_size", 10)
 	no_btn.pressed.connect(func():
-		_pending_sell.clear()
-		_confirm_panel.visible = false
+		_reset_confirm_state()
 	)
 	hb.add_child(no_btn)
 	vb.add_child(hb)
@@ -116,19 +133,26 @@ func rebuild() -> void:
 	title.theme_type_variation = &"WoodLabel"
 	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	_list.add_child(title)
+	var shown_any: bool = false
 	for i in range(InventoryManager.slots.size()):
 		var slot: Dictionary = InventoryManager.slots[i]
 		var item_id: String = slot.get("item_id", "")
 		var qty: int = slot.get("qty", slot.get("quantity", 0))
 		if item_id == "" or qty <= 0:
 			continue
+		shown_any = true
 		var item_def := GameData.get_item(item_id)
 		var q: int = slot.get("quality", 0)
 		var q_tag: String = " ★★" if q == 2 else (" ★" if q == 1 else "")
-		var base_price: int = item_def.get("sell_price", 0)
-		var mult: float = 1.5 if q == 2 else (1.25 if q == 1 else 1.0)
 		var sell_bonus: float = InventoryManager.get_sell_price_multiplier() if is_instance_valid(InventoryManager) else 1.0
-		var sell_price: int = int(floor(base_price * mult * sell_bonus))
+		var price_ovr: int = maxi(0, int(slot.get("sell_price_override", 0)))
+		var sell_price: int = 0
+		if price_ovr > 0:
+			sell_price = int(floor(float(price_ovr) * sell_bonus))
+		else:
+			var base_price: int = item_def.get("sell_price", 0)
+			var mult: float = 1.5 if q == 2 else (1.25 if q == 1 else 1.0)
+			sell_price = int(floor(base_price * mult * sell_bonus))
 		var quick_sell_price: int = maxi(1, int(floor(sell_price * 0.9)))
 		var btn := Button.new()
 		btn.add_theme_font_size_override("font_size", 10)
@@ -154,14 +178,14 @@ func rebuild() -> void:
 			var row1 := HBoxContainer.new()
 			row1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row1.add_child(ItemIconAtlas.create_icon_rect(item_id, 16))
-			btn.text = "Jual %s%s x%d (+%dg)" % [item_def.get("name", item_id), q_tag, qty, quick_sell_price]
+			btn.text = "Jual %s%s x%d (+%dG)" % [item_def.get("name", item_id), q_tag, qty, quick_sell_price]
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var idx := i
 			btn.pressed.connect(func(): _sell_from_slot(idx, item_id, q, quick_sell_price, false))
 			row1.add_child(btn)
 			if qty > 1:
 				var sell_all_btn := Button.new()
-				sell_all_btn.text = "Semua (+%dg)" % (quick_sell_price * qty)
+				sell_all_btn.text = "Semua (+%dG)" % (quick_sell_price * qty)
 				sell_all_btn.add_theme_font_size_override("font_size", 10)
 				sell_all_btn.pressed.connect(func(): _sell_from_slot(idx, item_id, q, quick_sell_price, true))
 				row1.add_child(sell_all_btn)
@@ -190,6 +214,14 @@ func rebuild() -> void:
 					row2.add_child(hotbar_btn)
 				item_box.add_child(row2)
 			_list.add_child(item_box)
+	if not shown_any:
+		var empty_lbl := Label.new()
+		empty_lbl.name = "EmptyStateLabel"
+		empty_lbl.text = "Tas masih kosong — cangkul, tanam, atau panen di kebun!"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.theme_type_variation = &"WoodLabel"
+		empty_lbl.add_theme_font_size_override("font_size", 10)
+		_list.add_child(empty_lbl)
 
 func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality: int, unit_price: int, sell_all: bool, confirmed: bool = false) -> void:
 	if unit_price <= 0 or slot_index < 0 or slot_index >= InventoryManager.slots.size():
@@ -214,7 +246,7 @@ func _sell_from_slot(slot_index: int, expected_item_id: String, expected_quality
 		if _confirm_label and _confirm_panel:
 			var item_name: String = str(GameData.get_item(expected_item_id).get("name", expected_item_id))
 			var q_tag: String = " ★★" if expected_quality == 2 else (" ★" if expected_quality == 1 else "")
-			_confirm_label.text = "Yakin jual %s%s x%d (+%dg)?" % [item_name, q_tag, sell_qty, unit_price * sell_qty]
+			_confirm_label.text = "Yakin jual %s%s x%d (+%dG)?" % [item_name, q_tag, sell_qty, unit_price * sell_qty]
 			_confirm_panel.visible = true
 		return
 	if InventoryManager.remove_item_at(slot_index, sell_qty):
@@ -252,8 +284,9 @@ func _sort_inventory() -> void:
 			pinned_indices[i] = true
 			continue
 		var stack_max: int = int(GameData.get_item(item_id).get("stack_max", 99))
+		var p_ovr: int = maxi(0, int(slot.get("sell_price_override", 0)))
 		for m in merged:
-			if m["item_id"] == item_id and m["quality"] == q and m["qty"] < stack_max:
+			if m["item_id"] == item_id and m["quality"] == q and int(m.get("sell_price_override", 0)) == p_ovr and m["qty"] < stack_max:
 				var add: int = mini(stack_max - m["qty"], qty)
 				m["qty"] += add
 				qty -= add
@@ -261,7 +294,10 @@ func _sort_inventory() -> void:
 					break
 		while qty > 0:
 			var chunk: int = mini(stack_max, qty)
-			merged.append({ "item_id": item_id, "qty": chunk, "quality": q })
+			var entry: Dictionary = { "item_id": item_id, "qty": chunk, "quality": q }
+			if p_ovr > 0:
+				entry["sell_price_override"] = p_ovr
+			merged.append(entry)
 			qty -= chunk
 	var m_idx: int = 0
 	for i in range(InventoryManager.slots.size()):
@@ -272,8 +308,6 @@ func _sort_inventory() -> void:
 			m_idx += 1
 		else:
 			InventoryManager.slots[i] = {}
-	EventBus.inventory_updated.emit()
-	rebuild()
 	AudioManager.play_sfx_named("ui_click")
 	EventBus.inventory_updated.emit()
 	EventBus.toast_requested.emit("Tas dirapikan!")

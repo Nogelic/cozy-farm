@@ -68,7 +68,7 @@ static func get_context_action_label(main: Node2D) -> String:
 			return "Cek"
 		if ft.get("decorations") != null and ft.decorations.has(k) and active_id in ["tool_hoe", "tool_axe", "tool_pickaxe"]:
 			return "Ambil"
-		if active_id.begins_with("deco_") or active_id in ["artisan_preserves_jar", "artisan_cheese_press", "sprinkler_lv2"]:
+		if active_id.begins_with("deco_") or active_id in ["craft_sprinkler", "craft_scarecrow", "artisan_preserves_jar", "artisan_cheese_press", "sprinkler_lv2"]:
 			return "Pasang"
 		if active_id.begins_with("seed_") and state.get("tilled", false) and state.get("crop_id", "") == "" and not state.get("tree", false):
 			return "Tanam"
@@ -303,9 +303,13 @@ static func _ship_active_item_to_bin(item_id: String) -> void:
 		if int(item_def.get("sell_price", 0)) <= 0:
 			EventBus.toast_requested.emit("%s tidak bisa dijual ke kotak." % item_name)
 			return
-		var quality: int = InventoryManager.get_active_item().get("quality", 0)
+		var active_slot_dict: Dictionary = InventoryManager.get_active_item()
+		var quality: int = active_slot_dict.get("quality", 0)
+		var p_ovr: int = maxi(0, int(active_slot_dict.get("sell_price_override", 0)))
 		if InventoryManager.remove_item_at(InventoryManager.active_slot, 1):
 			InventoryManager.set_meta("daily_action_done", true)
+			if p_ovr > 0:
+				InventoryManager.set_meta("_pending_ship_price_override", p_ovr)
 			EventBus.item_shipped.emit(item_id, 1, quality)
 			AudioManager.play_tone(580.0, 0.08, 0.16)
 			EventBus.toast_requested.emit("Dijual ke kotak: %s" % item_name)
@@ -375,7 +379,7 @@ static func _handle_pond(main: Node2D) -> void:
 			if main.farm_tiles.has_method("_spawn_vfx"):
 				main.farm_tiles._spawn_vfx(gpos, Color(0.35, 0.78, 1.0))
 			if main.farm_tiles.has_method("_spawn_floating_text"):
-				main.farm_tiles._spawn_floating_text(gpos, "Refilled!", Color(0.55, 0.90, 1.0))
+				main.farm_tiles._spawn_floating_text(gpos, "Terisi Penuh!", Color(0.55, 0.90, 1.0))
 		EventBus.toast_requested.emit("Penyiram terisi penuh! (%d/%d)" % [InventoryManager.get_watering_can_charge(), InventoryManager.get_watering_can_max()])
 		return
 	var rod_lv2: bool = InventoryManager.get_meta("rod_lv2", false)
@@ -449,12 +453,12 @@ static func _handle_coop(main: Node2D) -> void:
 		if main.animal_manager.has_method("_update_trough_visual"):
 			main.animal_manager._update_trough_visual()
 		if missing_hay:
-			EventBus.toast_requested.emit("Tambahkan Hay di palung!")
+			EventBus.toast_requested.emit("Tambahkan Jerami di palung!")
 		AudioManager.play_tone(520.0, 0.08, 0.18)
 		var summary: String = ", ".join(names)
 		if main.animal_manager.animals.size() > 4:
 			summary += " +%d lainnya" % (main.animal_manager.animals.size() - 4)
-		var msg: String = "Hewan disayang! Tambahkan Hay di palung untuk memberi makan saat hujan/salju." if missing_hay else ("Semua %d hewan sudah diberi makan & disayang! Besok pagi ada hasil ternak." % main.animal_manager.animals.size() if newly_cared > 0 else "Semua %d hewan sudah dirawat hari ini." % main.animal_manager.animals.size())
+		var msg: String = "Hewan disayang! Tambahkan Jerami di palung untuk memberi makan saat hujan/salju." if missing_hay else ("Semua %d hewan sudah diberi makan & disayang! Besok pagi ada hasil ternak." % main.animal_manager.animals.size() if newly_cared > 0 else "Semua %d hewan sudah dirawat hari ini." % main.animal_manager.animals.size())
 		EventBus.dialog_requested.emit("Kandang", [
 			msg,
 			summary

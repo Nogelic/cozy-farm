@@ -24,6 +24,7 @@ func _ready() -> void:
 
 	var close_btn := Button.new()
 	close_btn.text = "Tutup"
+	close_btn.custom_minimum_size = Vector2(68, 40)
 	close_btn.pressed.connect(func():
 		visible = false
 		closed.emit()
@@ -32,7 +33,8 @@ func _ready() -> void:
 	wrapper.add_child(header)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(340, 195)
+	CozyTheme.configure_touch_scroll(scroll)
+	scroll.custom_minimum_size = Vector2(340, 180)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
@@ -41,10 +43,10 @@ func _ready() -> void:
 
 func open_kitchen() -> void:
 	rebuild()
-	visible = true
 	if is_inside_tree() and get_viewport() != null:
 		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
 		SafeAreaHelper.center_panel_in_viewport(self, Vector2(360.0, 240.0), m, get_viewport().get_visible_rect().size)
+	CozyTheme.animate_panel_open(self)
 
 func rebuild() -> void:
 	for c in _list.get_children():
@@ -82,6 +84,7 @@ func rebuild() -> void:
 		row.add_child(info)
 
 		var cook_btn := Button.new()
+		cook_btn.custom_minimum_size = Vector2(72, 40)
 		if not unlocked:
 			cook_btn.text = "Terkunci"
 			cook_btn.disabled = true

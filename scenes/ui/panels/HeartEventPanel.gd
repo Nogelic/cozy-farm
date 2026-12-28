@@ -51,10 +51,10 @@ func _ready() -> void:
 	root_vbox.add_child(header)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(320, 88)
+	CozyTheme.configure_touch_scroll(scroll)
+	scroll.custom_minimum_size = Vector2(320, 84)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 	_story_lbl = Label.new()
 	_story_lbl.name = "StoryTextLabel"
@@ -126,7 +126,7 @@ func open_event(npc_id: String, event_data: Dictionary) -> void:
 			continue
 		var btn := Button.new()
 		btn.name = "ChoiceButton%d" % idx
-		btn.custom_minimum_size = Vector2(310, 36)
+		btn.custom_minimum_size = Vector2(310, 40)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.add_theme_font_size_override("font_size", 9)
@@ -135,10 +135,10 @@ func open_event(npc_id: String, event_data: Dictionary) -> void:
 		btn.pressed.connect(func(): _on_choice_selected(chosen_idx))
 		_choices_box.add_child(btn)
 
-	visible = true
 	if is_inside_tree() and get_viewport() != null:
 		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
 		SafeAreaHelper.center_panel_in_viewport(self, Vector2(360.0, 240.0), m, get_viewport().get_visible_rect().size)
+	CozyTheme.animate_panel_open(self)
 
 func _on_choice_selected(choice_index: int) -> void:
 	var res: Dictionary = FriendshipManager.complete_heart_event(_npc_id, _event_data, choice_index)
