@@ -1,8 +1,10 @@
-name: Build Android APK
+name: Android CI (Headless Verify)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -13,97 +15,149 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  export-android:
-    runs-on: self-hosted
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GODOT_VERSION: "4.5.2-stable"
+      GODOT_ZIP_NAME: "Godot_v4.5.2-stable_linux.x86_64.zip"
+      GODOT_BIN_NAME: "Godot_v4.5.2-stable_linux.x86_64"
+      GODOT_ZIP_SHA256: "87f6e6be292929e363d15ed9052f277b2ba4e95ed994e1e099048097be2dfd03"
+      GODOT_ZIP_SHA512: "e3ce6194b6d4d2dcef5e5b5136752c084d9d8b9071c10bc2d2011b947ec7439a257c8d23c541cb30699f16d9edea6dff36e6e84d2bec14a8fe9b4e9aacbe5a8d"
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Java 17
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Godot 4.5.2
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
-        with:
-          version: 4.5.2
-          use-dotnet: false
-          include-templates: true
-
-      - name: Setup Android SDK tools (ARM64-compatible)
+      - name: Validate workflow YAML, runner policy & SHA pinning
         run: |
-          if ! command -v apksigner >/dev/null 2>&1 || ! command -v adb >/dev/null 2>&1 || ! command -v zipalign >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
-            apt-get update
-            apt-get install -y --no-install-recommends apksigner adb zipalign libfontconfig1 python3
-            rm -rf /var/lib/apt/lists/*
+          set -euo pipefail
+          if ! python3 -c "import yaml" 2>/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends python3-yaml
           fi
-          mkdir -p /opt/android-sdk/platform-tools /opt/android-sdk/build-tools/35.0.1 /opt/android-sdk/platforms/android-35
-          [ -e /opt/android-sdk/platform-tools/adb ] || ln -sf /usr/bin/adb /opt/android-sdk/platform-tools/adb
-          [ -e /opt/android-sdk/build-tools/35.0.1/apksigner ] || ln -sf /usr/bin/apksigner /opt/android-sdk/build-tools/35.0.1/apksigner
-          [ -e /opt/android-sdk/build-tools/35.0.1/zipalign ] || ln -sf /usr/bin/zipalign /opt/android-sdk/build-tools/35.0.1/zipalign
-          echo "ANDROID_HOME=/opt/android-sdk" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=/opt/android-sdk" >> "$GITHUB_ENV"
+          python3 - <<'PYEOF'
+          import re
+          from pathlib import Path
+          import yaml
+
+          wf_dir = Path(".github/workflows")
+          files = sorted(list(wf_dir.glob("*.yml")) + list(wf_dir.glob("*.yaml")))
+          assert files, "No workflow files found under .github/workflows/"
+
+          sha_re = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+          for wf in files:
+              data = yaml.safe_load(wf.read_text(encoding="utf-8"))
+              assert isinstance(data, dict), f"{wf}: invalid YAML root"
+              jobs = data.get("jobs") or {}
+              assert jobs, f"{wf}: no jobs defined"
+              for jname, job in jobs.items():
+                  runs_on = job.get("runs-on")
+                  assert runs_on == "ubuntu-latest", f"{wf} job '{jname}' must run on ubuntu-latest, got {runs_on!r}"
+                  for step in job.get("steps") or []:
+                      uses = step.get("uses")
+                      if uses and not uses.startswith("./"):
+                          assert sha_re.match(uses), f"{wf} job '{jname}' unpinned action: {uses}"
+              print(f"OK YAML + ubuntu-latest + 40-char SHA pins: {wf}")
+          PYEOF
+
+      - name: Verify static gates (0 PointLight2D & 0 Android permissions)
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import re
+          from pathlib import Path
+
+          # 1. Zero PointLight2D nodes in scenes or runtime GDScript (excluding tests/ and addons/)
+          tscn_hits = []
+          for p in sorted(Path(".").rglob("*.tscn")):
+              parts = set(p.parts)
+              if "addons" in parts or "tests" in parts or ".godot" in parts:
+                  continue
+              text = p.read_text(encoding="utf-8", errors="replace")
+              if re.search(r'\bPointLight2D\b', text):
+                  tscn_hits.append(str(p))
+          assert not tscn_hits, f"PointLight2D found in .tscn scenes: {tscn_hits}"
+
+          gd_hits = []
+          for base in ("autoload", "scenes", "scripts"):
+              bpath = Path(base)
+              if not bpath.exists():
+                  continue
+              for p in sorted(bpath.rglob("*.gd")):
+                  for lineno, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                      code = line.split("#", 1)[0]
+                      if re.search(r'\bPointLight2D\b', code):
+                          gd_hits.append(f"{p}:{lineno}: {code.strip()}")
+          assert not gd_hits, f"PointLight2D found in runtime GDScript: {gd_hits}"
+          print("OK: 0 PointLight2D nodes/references across scenes and runtime scripts.")
+
+          # 2. Zero Android permissions, allowBackup=false, arm64-v8a only, zero hardcoded keystores
+          cfg_text = Path("export_presets.cfg").read_text(encoding="utf-8")
+          sections = {}
+          cur = None
+          for raw in cfg_text.splitlines():
+              s = raw.strip()
+              if s.startswith("[") and s.endswith("]"):
+                  cur = s[1:-1]
+                  sections[cur] = {}
+              elif cur and "=" in s:
+                  k, v = s.split("=", 1)
+                  sections[cur][k.strip()] = v.strip()
+
+          for opt_sec in ("preset.0.options", "preset.1.options"):
+              opts = sections.get(opt_sec)
+              assert opts is not None, f"Missing [{opt_sec}] in export_presets.cfg"
+              enabled_perms = [
+                  f"{k}={v}" for k, v in opts.items()
+                  if k.startswith("permissions/") and v.lower() not in ("false", '""', "[]", "packedstringarray()")
+              ]
+              assert not enabled_perms, f"[{opt_sec}] unexpected Android permissions enabled: {enabled_perms}"
+              assert opts.get("user_data_backup/allow") == "false", f"[{opt_sec}] user_data_backup/allow must be false"
+              assert opts.get("architectures/arm64-v8a") == "true", f"[{opt_sec}] arm64-v8a must be true"
+              assert opts.get("architectures/armeabi-v7a") == "false", f"[{opt_sec}] armeabi-v7a must be false"
+              for ks_key in ("keystore/release", "keystore/release_user", "keystore/release_password"):
+                  assert opts.get(ks_key, '""') in ('""', ""), f"[{opt_sec}] hardcoded {ks_key} detected"
+
+          assert sections["preset.1.options"].get("gradle_build/min_sdk") == '"24"', "preset.1 min_sdk must be 24"
+          assert sections["preset.1.options"].get("gradle_build/target_sdk") == '"35"', "preset.1 target_sdk must be 35"
+          print("OK: export_presets.cfg verified (0 Android permissions, allowBackup=false, arm64-v8a only, minSdk 24, targetSdk 35, 0 secrets).")
+          PYEOF
 
       - name: Verify SEO site & zero-leak checks
         run: python3 scripts/verify_seo_site.py
 
-      - name: Ensure Android debug keystore
+      - name: Download & SHA256-verify Godot 4.5.2-stable Linux x86_64 headless binary
         run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkey -v -keystore ~/.android/debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          set -euo pipefail
+          DL_DIR="/tmp/godot-dl"
+          BIN_DIR="/tmp/godot-4.5.2"
+          rm -rf "$DL_DIR" "$BIN_DIR"
+          mkdir -p "$DL_DIR" "$BIN_DIR"
 
-      - name: Prepare build directory
-        run: mkdir -p build
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${GODOT_ZIP_NAME}"
+          curl -fsSL --retry 3 --retry-delay 5 -o "${DL_DIR}/${GODOT_ZIP_NAME}" "$URL"
 
-      - name: Import Godot project
-        run: godot --headless --import --quit
+          echo "${GODOT_ZIP_SHA256}  ${DL_DIR}/${GODOT_ZIP_NAME}" | sha256sum -c -
+          echo "${GODOT_ZIP_SHA512}  ${DL_DIR}/${GODOT_ZIP_NAME}" | sha512sum -c -
 
-      - name: Run Headless Tests
-        run: godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+          unzip -q -o "${DL_DIR}/${GODOT_ZIP_NAME}" -d "$BIN_DIR"
+          GODOT_PATH="${BIN_DIR}/${GODOT_BIN_NAME}"
+          test -s "$GODOT_PATH"
+          chmod +x "$GODOT_PATH"
+          "$GODOT_PATH" --version
+          rm -rf "$DL_DIR"
 
-      - name: Configure Godot Android Editor Settings
+          echo "GODOT_BIN=${GODOT_PATH}" >> "$GITHUB_ENV"
+
+      - name: Run full headless verification gate (GUT + leak check)
         run: |
-          SETTINGS_FILE="$HOME/.config/godot/editor_settings-4.5.tres"
-          mkdir -p "$(dirname "$SETTINGS_FILE")"
-          if [ ! -f "$SETTINGS_FILE" ]; then
-            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$SETTINGS_FILE"
-          fi
-          grep -v -E '^export/android/(android_sdk_path|java_sdk_path|debug_keystore|debug_keystore_user|debug_keystore_pass) =' "$SETTINGS_FILE" > "${SETTINGS_FILE}.tmp" || true
-          cat <<EOF >> "${SETTINGS_FILE}.tmp"
-          export/android/android_sdk_path = "/opt/android-sdk"
-          export/android/java_sdk_path = "${JAVA_HOME}"
-          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          EOF
-          mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
-
-      - name: Export Android APK
-        run: godot --headless --verbose --export-debug "Android APK" build/cozy-farm-android.apk
-
-      - name: Verify exported debug APK & publish step summary
-        run: |
-          test -s build/cozy-farm-android.apk
-          APK_SIZE_BYTES=$(stat -c%s build/cozy-farm-android.apk)
-          APK_SHA256=$(sha256sum build/cozy-farm-android.apk | cut -d' ' -f1)
+          set -euo pipefail
+          ./scripts/verify_release.sh --test-only --runs 1
           {
-            echo "## Android debug APK verified"
-            echo ""
-            echo "| Metric | Value |"
-            echo "| --- | --- |"
-            echo "| Size | ${APK_SIZE_BYTES} bytes |"
-            echo "| SHA256 | \`${APK_SHA256}\` |"
+            echo "## Cozy Farm Headless CI Verified (\`ubuntu-latest\`)"
+            echo "- Godot: \`${GODOT_VERSION}\` (SHA256 + SHA512 verified)"
+            echo "- Gate: \`./scripts/verify_release.sh --test-only --runs 1\` PASS"
+            echo "- SEO & Zero-Leak: \`python3 scripts/verify_seo_site.py\` PASS"
+            echo "- Static Gates: \`0 PointLight2D\`, \`0\` Android permissions, \`allowBackup=false\`, \`arm64-v8a\`, YAML + 40-char SHA pins PASS"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Cleanup build artifacts
-        if: always()
-        run: |
-          rm -f build/cozy-farm-android.apk
-          rm -f build/cozy-farm-android.apk.idsig
