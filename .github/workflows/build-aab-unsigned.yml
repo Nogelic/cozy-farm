@@ -1,13 +1,7 @@
-name: Build Unsigned Android AAB (2D-only)
+name: Build Unsigned Android APK & AAB (2D-only Gradle)
 
 on:
   workflow_dispatch:
-    inputs:
-      aab_filename:
-        description: "Output unsigned AAB filename inside build/"
-        required: false
-        default: "cozy-farm-android-v1.6.0-unsigned.aab"
-        type: string
 
 permissions:
   contents: read
@@ -17,26 +11,72 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-aab:
+  build-android-unsigned:
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      AAB_FILENAME: ${{ inputs.aab_filename || 'cozy-farm-android-v1.6.0-unsigned.aab' }}
       TEMPLATE_DRAFT_TITLE: "template-godot-4.5.2-stable-2d-adv"
-      STAGING_DRAFT_TAG: "aab-staging-v1.6.0"
 
     steps:
-      - name: Validate workflow inputs
-        run: |
-          set -euo pipefail
-          if ! [[ "$AAB_FILENAME" =~ ^[A-Za-z0-9._-]+\.aab$ ]]; then
-            echo "ERROR: Invalid aab_filename: $AAB_FILENAME" >&2
-            exit 1
-          fi
-
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Resolve version & release metadata from project.godot and export_presets.cfg
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import os
+          import re
+          from pathlib import Path
+
+          proj = Path("project.godot").read_text(encoding="utf-8")
+          m_ver = re.search(r'^config/version="([^"]+)"$', proj, re.M)
+          assert m_ver, "config/version not found in project.godot"
+          app_version = m_ver.group(1).strip()
+          assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[A-Za-z0-9._-]*)?", app_version), f"Invalid version: {app_version}"
+
+          cfg = Path("export_presets.cfg").read_text(encoding="utf-8")
+          sections = {}
+          cur = None
+          for line in cfg.splitlines():
+              s = line.strip()
+              if s.startswith("[") and s.endswith("]"):
+                  cur = s[1:-1]
+                  sections[cur] = {}
+              elif cur and "=" in s:
+                  k, v = s.split("=", 1)
+                  sections[cur][k.strip()] = v.strip()
+
+          apk_preset_name = sections["preset.0"]["name"].strip('"')
+          aab_preset_name = sections["preset.1"]["name"].strip('"')
+          p0_ver = sections["preset.0.options"]["version/name"].strip('"')
+          p1_ver = sections["preset.1.options"]["version/name"].strip('"')
+          p0_code = sections["preset.0.options"]["version/code"].strip()
+          p1_code = sections["preset.1.options"]["version/code"].strip()
+
+          assert p0_ver == app_version and p1_ver == app_version, (
+              f"Version mismatch: project={app_version}, preset.0={p0_ver}, preset.1={p1_ver}"
+          )
+          assert p0_code == p1_code and re.fullmatch(r"[1-9][0-9]*", p0_code), (
+              f"Invalid or mismatched version/code: preset.0={p0_code}, preset.1={p1_code}"
+          )
+
+          env_lines = [
+              f"APP_VERSION={app_version}",
+              f"VERSION_CODE={p0_code}",
+              f"APK_PRESET_NAME={apk_preset_name}",
+              f"AAB_PRESET_NAME={aab_preset_name}",
+              f"APK_RAW_FILENAME=cozy-farm-android-v{app_version}-raw-unsigned.apk",
+              f"APK_FILENAME=cozy-farm-android-v{app_version}-unsigned.apk",
+              f"AAB_FILENAME=cozy-farm-android-v{app_version}-unsigned.aab",
+              f"STAGING_DRAFT_TAG=staging-v{app_version}",
+          ]
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(env_lines) + "\n")
+          for line in env_lines:
+              print(line)
+          PYEOF
 
       - name: Setup Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -68,7 +108,7 @@ jobs:
           use-dotnet: false
           include-templates: false
 
-      - name: Fetch & verify 2D-only 4.5.2 templates from draft release
+      - name: Fetch & verify 2D-only 4.5.2 templates & apply Android 12-15 overlay
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -100,6 +140,54 @@ jobs:
           touch android/.gdignore
           printf '4.5.2.stable\n' > android/.build_version
 
+          # Copy Android 12+ dataExtractionRules overlay & patch AndroidManifest.xml idempotently
+          test -s android_overlay/res/xml/data_extraction_rules.xml
+          mkdir -p android/build/res/xml
+          cp -f android_overlay/res/xml/data_extraction_rules.xml android/build/res/xml/data_extraction_rules.xml
+
+          python3 - <<'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest_path = Path("android/build/AndroidManifest.xml")
+          text = manifest_path.read_text(encoding="utf-8")
+
+          m = re.search(r"<application\b([^>]*)>", text, re.S)
+          assert m, "<application> tag not found in android/build/AndroidManifest.xml"
+          attrs = m.group(1)
+
+          desired = [
+              ("android:allowBackup", "false"),
+              ("android:dataExtractionRules", "@xml/data_extraction_rules"),
+              ("android:extractNativeLibs", "false"),
+          ]
+          for attr_name, attr_val in desired:
+              pat = re.compile(rf'\b{re.escape(attr_name)}="[^"]*"')
+              if pat.search(attrs):
+                  attrs = pat.sub(f'{attr_name}="{attr_val}"', attrs, count=1)
+              else:
+                  attrs = attrs.rstrip() + f'\n        {attr_name}="{attr_val}" '
+
+          patched = text[:m.start()] + f"<application{attrs}>" + text[m.end():]
+          manifest_path.write_text(patched, encoding="utf-8")
+
+          # Validate well-formed XML & exact attribute values
+          root = ET.fromstring(patched)
+          ns = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          assert app is not None
+          assert app.attrib.get(f"{ns}allowBackup") == "false", app.attrib
+          assert app.attrib.get(f"{ns}dataExtractionRules") == "@xml/data_extraction_rules", app.attrib
+          assert app.attrib.get(f"{ns}extractNativeLibs") == "false", app.attrib
+          print("OK: Patched android/build/AndroidManifest.xml (allowBackup=false, dataExtractionRules, extractNativeLibs=false)")
+          PYEOF
+
+          # Ensure AGP keeps native .so libraries uncompressed for 16 KB page alignment
+          if ! grep -q '^compress_native_libraries=' android/build/gradle.properties; then
+            printf '\ncompress_native_libraries=false\n' >> android/build/gradle.properties
+          fi
+
           TEMPLATE_DIR="${HOME}/.local/share/godot/export_templates/4.5.2.stable"
           mkdir -p "$TEMPLATE_DIR"
           cp -f /tmp/godot-2d-templates/cozy-farm-4.5.2-2d-android-source.zip "${TEMPLATE_DIR}/android_source.zip"
@@ -130,123 +218,472 @@ jobs:
           SETTINGS
           mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
 
-      - name: Import Godot project & export unsigned release AAB
+      - name: Import Godot project & export unsigned Gradle APK + AAB
         run: |
           set -euo pipefail
           mkdir -p build
+
+          # Transient CI preset prep (never committed; restored in subsequent always() step)
           python3 - <<'INNER_PY'
           from pathlib import Path
+
           p = Path("export_presets.cfg")
-          lines = p.read_text().splitlines(keepends=True)
-          in_p1_opts = False
-          changed = False
+          lines = p.read_text(encoding="utf-8").splitlines(keepends=True)
+
+          overrides = {
+              "gradle_build/use_gradle_build": "true",
+              "gradle_build/min_sdk": '"24"',
+              "gradle_build/target_sdk": '"35"',
+              "gradle_build/compress_native_libraries": "false",
+              "package/signed": "false",
+          }
+          target_sections = {"[preset.0.options]", "[preset.1.options]"}
+
           out = []
+          cur_sec = None
+          seen_keys = set()
+
+          def flush_missing():
+              if cur_sec in target_sections:
+                  for k, v in overrides.items():
+                      if k not in seen_keys:
+                          out.append(f"{k}={v}\n")
+
           for line in lines:
               s = line.strip()
-              if s.startswith("["):
-                  in_p1_opts = (s == "[preset.1.options]")
-              elif in_p1_opts and s == "package/signed=true":
-                  line = "package/signed=false\n"
-                  changed = True
+              if s.startswith("[") and s.endswith("]"):
+                  flush_missing()
+                  cur_sec = s
+                  seen_keys = set()
+                  out.append(line)
+                  continue
+              if cur_sec in target_sections and "=" in s:
+                  k = s.split("=", 1)[0].strip()
+                  if k in overrides:
+                      out.append(f"{k}={overrides[k]}\n")
+                      seen_keys.add(k)
+                      continue
               out.append(line)
-          assert changed, "package/signed=true not found in [preset.1.options]"
-          p.write_text("".join(out))
+          flush_missing()
+
+          patched = "".join(out)
+          p.write_text(patched, encoding="utf-8")
+          for sec in target_sections:
+              assert sec in patched, f"Missing {sec}"
+          print("OK: Applied transient Gradle unsigned preset overrides to preset.0 and preset.1")
           INNER_PY
+
           godot --headless --import --quit
-          godot --headless --verbose --export-release "Android AAB (Play Store)" "build/${AAB_FILENAME}"
+
+          # 1. Unsigned Gradle APK + 16 KB zipalign
+          godot --headless --verbose --export-release "${APK_PRESET_NAME}" "build/${APK_RAW_FILENAME}"
+          test -s "build/${APK_RAW_FILENAME}"
+          "${ANDROID_HOME}/build-tools/35.0.1/zipalign" -P 16 -f 4 "build/${APK_RAW_FILENAME}" "build/${APK_FILENAME}"
+          "${ANDROID_HOME}/build-tools/35.0.1/zipalign" -c -P 16 4 "build/${APK_FILENAME}"
+          rm -f "build/${APK_RAW_FILENAME}"
+          test -s "build/${APK_FILENAME}"
+
+          # 2. Unsigned Gradle AAB
+          godot --headless --verbose --export-release "${AAB_PRESET_NAME}" "build/${AAB_FILENAME}"
           test -s "build/${AAB_FILENAME}"
 
       - name: Restore export_presets.cfg
         if: always()
         run: git checkout -- export_presets.cfg || true
 
-      - name: Verify unsigned AAB (16 KB ELF, stripped, manifest, zero leaks)
+      - name: Verify unsigned APK & AAB (manifest, monochrome icon, 16 KB ELF/ZIP, stripped, zero leaks)
         run: |
           set -euo pipefail
+          APK_PATH="build/${APK_FILENAME}"
           AAB_PATH="build/${AAB_FILENAME}"
-          VERIFY_TMP="/tmp/aab-verify"
+          VERIFY_TMP="/tmp/android-verify"
           rm -rf "$VERIFY_TMP"
-          mkdir -p "$VERIFY_TMP"
+          mkdir -p "$VERIFY_TMP/apk" "$VERIFY_TMP/aab"
 
-          unzip -q -o "$AAB_PATH" "base/lib/arm64-v8a/libgodot_android.so" "base/lib/arm64-v8a/libc++_shared.so" "base/manifest/AndroidManifest.xml" -d "$VERIFY_TMP"
+          # --- 1. Native .so checks (16 KB ELF Align 0x4000 + stripped) for BOTH APK and AAB ---
+          unzip -q -o "$APK_PATH" "lib/arm64-v8a/libgodot_android.so" "lib/arm64-v8a/libc++_shared.so" -d "$VERIFY_TMP/apk"
+          unzip -q -o "$AAB_PATH" "base/lib/arm64-v8a/libgodot_android.so" "base/lib/arm64-v8a/libc++_shared.so" -d "$VERIFY_TMP/aab"
 
-          for SO_NAME in libgodot_android.so libc++_shared.so; do
-            SO_PATH="${VERIFY_TMP}/base/lib/arm64-v8a/${SO_NAME}"
-            test -s "$SO_PATH"
-            FILE_OUT="$(file "$SO_PATH")"
-            echo "$FILE_OUT"
-            echo "$FILE_OUT" | grep -q "stripped"
-            if echo "$FILE_OUT" | grep -q "not stripped"; then
-              echo "ERROR: ${SO_NAME} is not stripped" >&2
-              exit 1
-            fi
-            python3 - "$SO_PATH" "$SO_NAME" <<'PYEOF'
+          for PAIR in "APK:${VERIFY_TMP}/apk/lib/arm64-v8a" "AAB:${VERIFY_TMP}/aab/base/lib/arm64-v8a"; do
+            KIND="${PAIR%%:*}"
+            LIBDIR="${PAIR#*:}"
+            for SO_NAME in libgodot_android.so libc++_shared.so; do
+              SO_PATH="${LIBDIR}/${SO_NAME}"
+              test -s "$SO_PATH"
+              FILE_OUT="$(file -b "$SO_PATH")"
+              echo "[${KIND}] ${SO_NAME}: ${FILE_OUT}"
+              echo "$FILE_OUT" | grep -q "stripped"
+              if echo "$FILE_OUT" | grep -q "not stripped"; then
+                echo "ERROR: [${KIND}] ${SO_NAME} is not stripped" >&2
+                exit 1
+              fi
+              python3 - "$SO_PATH" "$KIND" "$SO_NAME" <<'PYEOF'
           import subprocess, sys
-          so_path, so_name = sys.argv[1], sys.argv[2]
+          so_path, kind, so_name = sys.argv[1], sys.argv[2], sys.argv[3]
           out = subprocess.check_output(["readelf", "-lW", so_path], text=True)
           loads = [line for line in out.splitlines() if line.strip().startswith("LOAD")]
-          assert loads, f"No LOAD segments in {so_name}"
+          assert loads, f"[{kind}] No LOAD segments in {so_name}"
           for line in loads:
               align = line.split()[-1]
-              assert align == "0x4000", f"{so_name} LOAD segment has align {align} != 0x4000: {line}"
-          print(f"OK: {so_name} has {len(loads)} LOAD segments all aligned to 0x4000")
+              assert align == "0x4000", f"[{kind}] {so_name} LOAD align {align} != 0x4000: {line}"
+          print(f"OK: [{kind}] {so_name} has {len(loads)} LOAD segments all aligned to 0x4000")
           PYEOF
+            done
           done
 
+          # --- 2. APK zipalign 16 KB + uncompressed .so offset % 16384 == 0 ---
+          "${ANDROID_HOME}/build-tools/35.0.1/zipalign" -c -P 16 4 "$APK_PATH"
+          python3 - "$APK_PATH" <<'PYEOF'
+          import struct, sys, zipfile
+          apk_path = sys.argv[1]
+          checked = 0
+          with open(apk_path, "rb") as raw, zipfile.ZipFile(apk_path, "r") as zf:
+              for info in zf.infolist():
+                  if not info.filename.endswith(".so"):
+                      continue
+                  raw.seek(info.header_offset)
+                  hdr = raw.read(30)
+                  sig, _, _, _, _, _, _, _, _, fn_len, ex_len = struct.unpack("<IHHHHHIIIHH", hdr)
+                  assert sig == 0x04034B50
+                  data_offset = info.header_offset + 30 + fn_len + ex_len
+                  assert info.compress_type == zipfile.ZIP_STORED, (
+                      f"[APK] Expected uncompressed ZIP_STORED for {info.filename}, got compress_type={info.compress_type}"
+                  )
+                  assert data_offset % 16384 == 0, (
+                      f"[APK] {info.filename} offset {data_offset} not 16 KB aligned (mod={data_offset % 16384})"
+                  )
+                  print(f"OK: [APK] {info.filename} stored uncompressed at offset={data_offset} (mod 16384 == 0)")
+                  checked += 1
+          assert checked >= 2, f"Expected >=2 .so entries in APK, got {checked}"
+          PYEOF
+
+          # --- 3. APK manifest, dataExtractionRules & monochrome icon verification via aapt2 ---
+          AAPT2="${ANDROID_HOME}/build-tools/35.0.1/aapt2"
+          "$AAPT2" dump xmltree "$APK_PATH" --file AndroidManifest.xml > "$VERIFY_TMP/apk_manifest.txt"
+          "$AAPT2" dump resources "$APK_PATH" > "$VERIFY_TMP/apk_resources.txt"
+
+          python3 - "$VERIFY_TMP/apk_manifest.txt" "$VERIFY_TMP/apk_resources.txt" "$APK_PATH" "$AAPT2" "$APP_VERSION" "$VERSION_CODE" <<'PYEOF'
+          import re, subprocess, sys, zipfile
+          manifest_txt = open(sys.argv[1], encoding="utf-8").read()
+          res_txt = open(sys.argv[2], encoding="utf-8").read()
+          apk_path, aapt2_bin, app_ver, ver_code = sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
+
+          def norm_bool(v):
+              if v is None:
+                  return None
+              if v in ("false", "(type 0x12)0x0", "0x0", "0"):
+                  return "false"
+              if v in ("true", "(type 0x12)0xffffffff", "(type 0x12)0x1", "0xffffffff", "1"):
+                  return "true"
+              return v
+
+          def norm_int(v):
+              if v is None:
+                  return None
+              m = re.match(r'^(?:\(type 0x[0-9a-f]+\))?(0x[0-9a-f]+|-?\d+)$', v, re.I)
+              return str(int(m.group(1), 0)) if m else v
+
+          def parse_xmltree(txt):
+              stack = []
+              nodes = []
+              for raw_line in txt.splitlines():
+                  m_e = re.match(r'^(\s*)E:\s+([^\s(]+)', raw_line)
+                  if m_e:
+                      indent, tag = len(m_e.group(1)), m_e.group(2)
+                      while stack and stack[-1][0] >= indent:
+                          stack.pop()
+                      node = {"tag": tag, "attrs": {}, "children": []}
+                      if stack:
+                          stack[-1][1]["children"].append(node)
+                      nodes.append(node)
+                      stack.append((indent, node))
+                      continue
+                  m_a = re.match(r'^(\s*)A:\s+(?:http://schemas\.android\.com/apk/res/android:)?([^(=]+)(?:\([^)]*\))?=(.*)$', raw_line)
+                  if m_a and stack:
+                      k, v = m_a.group(2).strip(), m_a.group(3).strip()
+                      m_raw = re.search(r'\(Raw:\s*"([^"]*)"\)', v)
+                      val = m_raw.group(1) if m_raw else v.strip('"')
+                      stack[-1][1]["attrs"][k] = val
+              return nodes
+
+          def find_resource_files(resources_dump, res_suffix):
+              paths = []
+              active = False
+              for line in resources_dump.splitlines():
+                  m_res = re.match(r'^\s*resource\s+0x[0-9a-f]+\s+(\S+)', line, re.I)
+                  if m_res:
+                      active = m_res.group(1).endswith(res_suffix)
+                      continue
+                  if active:
+                      m_file = re.search(r'\(file\)\s+(\S+)', line)
+                      if m_file:
+                          paths.append(m_file.group(1))
+              return paths
+
+          nodes = parse_xmltree(manifest_txt)
+          manifest = next(n for n in nodes if n["tag"] == "manifest")
+          assert manifest["attrs"].get("package") == "com.cozyfarm.android", manifest["attrs"]
+          assert norm_int(manifest["attrs"].get("versionCode")) == ver_code, manifest["attrs"]
+          assert manifest["attrs"].get("versionName") == app_ver, manifest["attrs"]
+
+          uses_sdk = next(n for n in nodes if n["tag"] == "uses-sdk")
+          assert norm_int(uses_sdk["attrs"].get("minSdkVersion")) == "24", uses_sdk["attrs"]
+          assert norm_int(uses_sdk["attrs"].get("targetSdkVersion")) == "35", uses_sdk["attrs"]
+
+          app = next(n for n in nodes if n["tag"] == "application")
+          assert norm_bool(app["attrs"].get("allowBackup")) == "false", app["attrs"]
+          assert norm_bool(app["attrs"].get("debuggable")) in (None, "false"), app["attrs"]
+          assert norm_bool(app["attrs"].get("extractNativeLibs")) == "false", app["attrs"]
+          assert "dataExtractionRules" in app["attrs"], f"Missing dataExtractionRules in APK manifest: {app['attrs']}"
+
+          perms = [n for n in nodes if n["tag"] in ("uses-permission", "uses-permission-sdk-23")]
+          assert len(perms) == 0, f"[APK] Unexpected permissions: {perms}"
+
+          providers = [n for n in nodes if n["tag"] == "provider"]
+          auths = [p["attrs"].get("authorities") for p in providers]
+          assert len(auths) == len(set(auths)), f"[APK] Duplicate android:authorities: {auths}"
+          prov_map = {p["attrs"].get("name"): p["attrs"].get("authorities") for p in providers}
+          assert prov_map.get("androidx.core.content.FileProvider") == "com.cozyfarm.android.fileprovider", prov_map
+          assert prov_map.get("androidx.startup.InitializationProvider") == "com.cozyfarm.android.androidx-startup", prov_map
+
+          with zipfile.ZipFile(apk_path, "r") as zf:
+              names = set(zf.namelist())
+
+          icon_xml_candidates = [p for p in find_resource_files(res_txt, ":mipmap/icon") if p.endswith(".xml")]
+          assert icon_xml_candidates, "[APK] Could not locate adaptive icon XML in aapt2 resources dump"
+          icon_xml_path = icon_xml_candidates[0]
+          assert icon_xml_path in names, f"[APK] Missing {icon_xml_path} in ZIP"
+          icon_txt = subprocess.check_output([aapt2_bin, "dump", "xmltree", apk_path, "--file", icon_xml_path], text=True)
+          icon_nodes = parse_xmltree(icon_txt)
+          icon_tags = {n["tag"] for n in icon_nodes}
+          assert {"adaptive-icon", "background", "foreground", "monochrome"}.issubset(icon_tags), (
+              f"[APK] {icon_xml_path} missing expected tags: {icon_tags}\n{icon_txt}"
+          )
+
+          mono_pngs = [p for p in find_resource_files(res_txt, ":mipmap/icon_monochrome") if p in names]
+          assert mono_pngs, "[APK] Missing mipmap/icon_monochrome files in APK"
+
+          der_xmls = [p for p in find_resource_files(res_txt, ":xml/data_extraction_rules") if p in names]
+          assert der_xmls, "[APK] Missing xml/data_extraction_rules in APK"
+          der_txt = subprocess.check_output([aapt2_bin, "dump", "xmltree", apk_path, "--file", der_xmls[0]], text=True)
+          der_tags = {n["tag"] for n in parse_xmltree(der_txt)}
+          assert {"data-extraction-rules", "cloud-backup", "device-transfer"}.issubset(der_tags), (
+              f"[APK] Unexpected data_extraction_rules XML tags: {der_tags}"
+          )
+
+          print(f"OK: [APK] Manifest, dataExtractionRules ({der_xmls[0]}), adaptive icon ({icon_xml_path} with <monochrome>, {len(mono_pngs)} densities) verified (v{app_ver} code={ver_code}, min=24, target=35, allowBackup=false, debuggable=false, extractNativeLibs=false, 0 perms, providers={prov_map})")
+          PYEOF
+
+          # --- 4. AAB manifest, dataExtractionRules & monochrome icon verification (actual AAB proto XML + merged manifest) ---
           MERGED_MANIFEST="$(find android/build/build/intermediates/merged_manifest -name AndroidManifest.xml | head -n 1)"
           test -n "$MERGED_MANIFEST"
           test -s "$MERGED_MANIFEST"
-          python3 - "$MERGED_MANIFEST" "${VERIFY_TMP}/base/manifest/AndroidManifest.xml" <<'PYEOF'
-          import sys, xml.etree.ElementTree as ET
-          merged_path, proto_path = sys.argv[1], sys.argv[2]
-          tree = ET.parse(merged_path)
-          root = tree.getroot()
-          ns = "{http://schemas.android.com/apk/res/android}"
-          assert root.attrib.get("package") == "com.cozyfarm.android", root.attrib
-          assert root.attrib.get(f"{ns}versionCode") == "15", root.attrib
-          assert root.attrib.get(f"{ns}versionName") == "1.6.0", root.attrib
-          uses_sdk = root.find("uses-sdk")
-          assert uses_sdk is not None
-          assert uses_sdk.attrib.get(f"{ns}targetSdkVersion") == "35", uses_sdk.attrib
-          app = root.find("application")
-          assert app is not None
-          assert app.attrib.get(f"{ns}allowBackup") == "false", app.attrib
-          dbg = app.attrib.get(f"{ns}debuggable")
-          assert dbg in (None, "false"), f"debuggable={dbg}"
-          perms = root.findall("uses-permission") + root.findall("uses-permission-sdk-23")
-          assert len(perms) == 0, f"Unexpected permissions: {[p.attrib for p in perms]}"
 
-          proto_bytes = open(proto_path, "rb").read()
-          assert b"com.cozyfarm.android" in proto_bytes
-          assert b"1.6.0" in proto_bytes
-          assert b"uses-permission" not in proto_bytes
-          print("OK: Manifest verified (versionCode=15, versionName=1.6.0, targetSdk=35, allowBackup=false, debuggable=false, 0 permissions)")
+          python3 - "$AAB_PATH" "$MERGED_MANIFEST" "$APP_VERSION" "$VERSION_CODE" <<'PYEOF'
+          import sys, xml.etree.ElementTree as ET, zipfile
+
+          aab_path, merged_path, app_ver, ver_code = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+
+          # Minimal wire-level protobuf decoder for aapt.pb.XmlNode (Resources.proto)
+          def read_varint(buf, i):
+              shift = 0
+              val = 0
+              while True:
+                  b = buf[i]
+                  i += 1
+                  val |= (b & 0x7F) << shift
+                  if not (b & 0x80):
+                      return val, i
+                  shift += 7
+
+          def iter_fields(buf):
+              i, n = 0, len(buf)
+              while i < n:
+                  tag, i = read_varint(buf, i)
+                  fn, wt = tag >> 3, tag & 7
+                  if wt == 0:
+                      v, i = read_varint(buf, i)
+                  elif wt == 1:
+                      v, i = buf[i:i+8], i + 8
+                  elif wt == 2:
+                      ln, i = read_varint(buf, i)
+                      v, i = buf[i:i+ln], i + ln
+                  elif wt == 5:
+                      v, i = buf[i:i+4], i + 4
+                  else:
+                      raise ValueError(f"Unsupported wire type {wt}")
+                  yield fn, wt, v
+
+          def decode_prim(buf):
+              for fn, wt, v in iter_fields(buf):
+                  if fn == 6 and wt == 0:  # int_decimal_value
+                      return str(v if v < (1 << 31) else v - (1 << 32))
+                  if fn == 7 and wt == 0:  # int_hexadecimal_value
+                      return hex(v)
+                  if fn == 8 and wt == 0:  # boolean_value
+                      return "true" if v else "false"
+              return None
+
+          def decode_item(buf):
+              for fn, wt, v in iter_fields(buf):
+                  if fn == 1 and wt == 2:  # Reference (type=1, id=2, name=3)
+                      ref_id = None
+                      for rfn, rwt, rv in iter_fields(v):
+                          if rfn == 3 and rwt == 2:
+                              return "@" + rv.decode("utf-8", "replace")
+                          if rfn == 2 and rwt == 0:
+                              ref_id = rv
+                      return f"@{hex(ref_id)}" if ref_id is not None else "@ref"
+                  if fn in (2, 3) and wt == 2:  # String / RawString
+                      for sfn, swt, sv in iter_fields(v):
+                          if sfn == 1 and swt == 2:
+                              return sv.decode("utf-8", "replace")
+                  if fn == 7 and wt == 2:  # Primitive
+                      return decode_prim(v)
+              return None
+
+          def decode_xml_attr(buf):
+              name, val, compiled = "", "", None
+              for fn, wt, v in iter_fields(buf):
+                  if fn == 2 and wt == 2:
+                      name = v.decode("utf-8", "replace")
+                  elif fn == 3 and wt == 2:
+                      val = v.decode("utf-8", "replace")
+                  elif fn == 6 and wt == 2:
+                      compiled = decode_item(v)
+              return name, (compiled if compiled is not None else val)
+
+          def decode_xml_elem(buf):
+              elem = {"tag": "", "attrs": {}, "children": []}
+              for fn, wt, v in iter_fields(buf):
+                  if fn == 3 and wt == 2:
+                      elem["tag"] = v.decode("utf-8", "replace")
+                  elif fn == 4 and wt == 2:
+                      k, av = decode_xml_attr(v)
+                      elem["attrs"][k] = av
+                  elif fn == 5 and wt == 2:
+                      child = decode_xml_node(v)
+                      if child is not None:
+                          elem["children"].append(child)
+              return elem
+
+          def decode_xml_node(buf):
+              for fn, wt, v in iter_fields(buf):
+                  if fn == 1 and wt == 2:
+                      return decode_xml_elem(v)
+              return None
+
+          def flatten_elems(node, out):
+              out.append(node)
+              for c in node["children"]:
+                  flatten_elems(c, out)
+
+          with zipfile.ZipFile(aab_path, "r") as zf:
+              names = zf.namelist()
+              manifest_proto = zf.read("base/manifest/AndroidManifest.xml")
+              resources_pb = zf.read("base/resources.pb")
+              assert b"icon_monochrome" in resources_pb, "[AAB] icon_monochrome resource missing in base/resources.pb"
+              assert b"data_extraction_rules" in resources_pb, "[AAB] data_extraction_rules resource missing in base/resources.pb"
+
+              # Scan proto XMLs under base/res/ (works with or without AGP resource path shortening)
+              found_icon_xml = None
+              found_der_xml = None
+              for name in names:
+                  if not (name.startswith("base/res/") and name.endswith(".xml")):
+                      continue
+                  try:
+                      node = decode_xml_node(zf.read(name))
+                  except Exception:
+                      continue
+                  if not node:
+                      continue
+                  sub = []
+                  flatten_elems(node, sub)
+                  tags = {n["tag"] for n in sub}
+                  if node["tag"] == "adaptive-icon" and {"background", "foreground", "monochrome"}.issubset(tags):
+                      found_icon_xml = name
+                  if node["tag"] == "data-extraction-rules" and {"cloud-backup", "device-transfer"}.issubset(tags):
+                      found_der_xml = name
+
+          assert found_icon_xml is not None, "[AAB] No adaptive-icon XML with <monochrome> found in base/res/"
+          assert found_der_xml is not None, "[AAB] No data-extraction-rules XML found in base/res/"
+
+          root_node = decode_xml_node(manifest_proto)
+          assert root_node is not None and root_node["tag"] == "manifest", root_node
+          all_nodes = []
+          flatten_elems(root_node, all_nodes)
+
+          assert root_node["attrs"].get("package") == "com.cozyfarm.android", root_node["attrs"]
+          assert root_node["attrs"].get("versionCode") == ver_code, root_node["attrs"]
+          assert root_node["attrs"].get("versionName") == app_ver, root_node["attrs"]
+
+          uses_sdk = next(n for n in all_nodes if n["tag"] == "uses-sdk")
+          assert uses_sdk["attrs"].get("minSdkVersion") == "24", uses_sdk["attrs"]
+          assert uses_sdk["attrs"].get("targetSdkVersion") == "35", uses_sdk["attrs"]
+
+          app = next(n for n in all_nodes if n["tag"] == "application")
+          assert app["attrs"].get("allowBackup") == "false", app["attrs"]
+          assert app["attrs"].get("debuggable") in (None, "false"), app["attrs"]
+          assert app["attrs"].get("extractNativeLibs") == "false", app["attrs"]
+          assert "dataExtractionRules" in app["attrs"], f"[AAB] Missing dataExtractionRules: {app['attrs']}"
+
+          perms = [n for n in all_nodes if n["tag"] in ("uses-permission", "uses-permission-sdk-23")]
+          assert len(perms) == 0, f"[AAB] Unexpected permissions: {perms}"
+
+          providers = [n for n in all_nodes if n["tag"] == "provider"]
+          auths = [p["attrs"].get("authorities") for p in providers]
+          assert len(auths) == len(set(auths)), f"[AAB] Duplicate android:authorities: {auths}"
+          prov_map = {p["attrs"].get("name"): p["attrs"].get("authorities") for p in providers}
+          assert prov_map.get("androidx.core.content.FileProvider") == "com.cozyfarm.android.fileprovider", prov_map
+          assert prov_map.get("androidx.startup.InitializationProvider") == "com.cozyfarm.android.androidx-startup", prov_map
+
+          # Cross-check Gradle merged text manifest as well
+          ns = "{http://schemas.android.com/apk/res/android}"
+          m_root = ET.parse(merged_path).getroot()
+          m_app = m_root.find("application")
+          assert m_root.attrib.get("package") == "com.cozyfarm.android"
+          assert m_root.attrib.get(f"{ns}versionCode") == ver_code
+          assert m_root.attrib.get(f"{ns}versionName") == app_ver
+          assert m_app.attrib.get(f"{ns}allowBackup") == "false"
+          assert m_app.attrib.get(f"{ns}extractNativeLibs") == "false"
+          assert m_app.attrib.get(f"{ns}dataExtractionRules") == "@xml/data_extraction_rules"
+          print(f"OK: [AAB] Proto manifest, merged manifest, dataExtractionRules ({found_der_xml}) & icon ({found_icon_xml} with <monochrome>) verified (v{app_ver} code={ver_code}, min=24, target=35, allowBackup=false, debuggable=false, extractNativeLibs=false, 0 perms, providers={prov_map})")
           PYEOF
 
-          ZIP_LIST="$(unzip -Z1 "$AAB_PATH")"
-          if echo "$ZIP_LIST" | grep -E -q '(^|/)assets/(site|docs|tests|addons/gut|scripts)/|(^|/)\.(env|git)(/|$)'; then
-            echo "ERROR: Excluded tree leak detected in AAB!" >&2
-            echo "$ZIP_LIST" | grep -E '(^|/)assets/(site|docs|tests|addons/gut|scripts)/|(^|/)\.(env|git)(/|$)' >&2
-            exit 1
-          fi
-          if echo "$ZIP_LIST" | grep -E -q '^META-INF/.*\.(RSA|DSA|EC|SF)$'; then
-            echo "ERROR: Expected unsigned AAB, found signature files in META-INF!" >&2
-            exit 1
-          fi
-          echo "OK: Zero excluded-tree leaks and AAB is unsigned."
+          # --- 5. Zero excluded-tree leaks & unsigned check on BOTH APK and AAB ---
+          python3 - "$APK_PATH" "$AAB_PATH" <<'PYEOF'
+          import re, sys, zipfile
+          leak_re = re.compile(
+              r"(^|/)assets/(site|docs|tests|addons/gut|android_overlay|scripts|build_profiles)/|"
+              r"(^|/)assets/[^/]+\.md$|"
+              r"(^|/)\.(env|git)(/|$)",
+              re.IGNORECASE,
+          )
+          sig_re = re.compile(r"^META-INF/.*\.(RSA|DSA|EC|SF)$", re.IGNORECASE)
+          for label, path in [("APK", sys.argv[1]), ("AAB", sys.argv[2])]:
+              with zipfile.ZipFile(path, "r") as zf:
+                  names = zf.namelist()
+              leaks = [n for n in names if leak_re.search(n)]
+              assert not leaks, f"[{label}] Excluded-tree leaks detected: {leaks[:20]}"
+              sigs = [n for n in names if sig_re.search(n)]
+              assert not sigs, f"[{label}] Expected unsigned archive, found signature files: {sigs}"
+              print(f"OK: [{label}] Zero excluded-tree leaks ({len(names)} entries) and unsigned.")
+          PYEOF
 
-          (cd build && sha256sum "${AAB_FILENAME}" > "${AAB_FILENAME}.sha256")
-          cat "build/${AAB_FILENAME}.sha256"
+          (cd build && sha256sum "${APK_FILENAME}" "${AAB_FILENAME}" > SHA256SUMS.txt)
+          cat build/SHA256SUMS.txt
 
-      - name: Upload unsigned AAB to draft release aab-staging-v1.6.0
+      - name: Upload unsigned APK, AAB & SHA256SUMS.txt to draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           GH_RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          APK_PATH="build/${APK_FILENAME}"
           AAB_PATH="build/${AAB_FILENAME}"
-          SHA_PATH="build/${AAB_FILENAME}.sha256"
+          SHA_PATH="build/SHA256SUMS.txt"
+          test -s "$APK_PATH"
           test -s "$AAB_PATH"
           test -s "$SHA_PATH"
 
@@ -256,26 +693,27 @@ jobs:
           if [ -z "$RELEASE_ID" ]; then
             gh release create "$STAGING_DRAFT_TAG" --draft \
               --title "$STAGING_DRAFT_TAG" \
-              --notes "Unsigned 2D-only Android AAB staging for v1.6.0 (run ${GH_RUN_ID})." \
-              "$AAB_PATH" "$SHA_PATH"
+              --notes "Unsigned 2D-only Gradle Android APK + AAB staging for v${APP_VERSION} (versionCode ${VERSION_CODE}, run ${GH_RUN_ID})." \
+              "$APK_PATH" "$AAB_PATH" "$SHA_PATH"
           else
             ASSETS_JSON="$(gh api "/repos/${GH_REPO}/releases/${RELEASE_ID}/assets")"
-            for ASSET_NAME in "${AAB_FILENAME}" "${AAB_FILENAME}.sha256"; do
+            for ASSET_NAME in "${APK_FILENAME}" "${AAB_FILENAME}" "SHA256SUMS.txt"; do
               ASSET_ID="$(printf '%s' "$ASSETS_JSON" | jq -r --arg name "$ASSET_NAME" 'first(.[] | select(.name == $name) | .id) // empty')"
               if [ -n "$ASSET_ID" ]; then
                 gh api -X DELETE "/repos/${GH_REPO}/releases/assets/${ASSET_ID}"
                 echo "Deleted previous asset ${ASSET_NAME} (id=${ASSET_ID})"
               fi
             done
-            gh release upload "$STAGING_DRAFT_TAG" "$AAB_PATH" "$SHA_PATH" --clobber
+            gh release upload "$STAGING_DRAFT_TAG" "$APK_PATH" "$AAB_PATH" "$SHA_PATH" --clobber
           fi
 
+          APK_BYTES="$(wc -c < "$APK_PATH" | tr -d '[:space:]')"
           AAB_BYTES="$(wc -c < "$AAB_PATH" | tr -d '[:space:]')"
-          AAB_SHA256="$(cut -d' ' -f1 "$SHA_PATH")"
+          APK_SHA256="$(awk -v f="${APK_FILENAME}" '$2 == f {print $1}' "$SHA_PATH")"
+          AAB_SHA256="$(awk -v f="${AAB_FILENAME}" '$2 == f {print $1}' "$SHA_PATH")"
           {
-            echo "### Unsigned Android AAB Verified"
-            echo "- File: \`${AAB_FILENAME}\`"
-            echo "- Size: \`${AAB_BYTES}\` bytes"
-            echo "- SHA256: \`${AAB_SHA256}\`"
-            echo "- Gates: 16 KB ELF (\`0x4000\`), \`stripped\`, \`targetSdk 35\`, \`allowBackup=false\`, \`0\` permissions, \`0\` excluded-tree leaks, unsigned."
+            echo "### Unsigned Gradle Android APK & AAB Verified (v${APP_VERSION}, versionCode ${VERSION_CODE})"
+            echo "- APK: \`${APK_FILENAME}\` (\`${APK_BYTES}\` bytes, SHA256 \`${APK_SHA256}\`)"
+            echo "- AAB: \`${AAB_FILENAME}\` (\`${AAB_BYTES}\` bytes, SHA256 \`${AAB_SHA256}\`)"
+            echo "- Gates (BOTH): 16 KB ELF (\`0x4000\`), 16 KB APK ZIP alignment (\`offset % 16384 == 0\`), \`stripped\`, \`minSdk 24\`, \`targetSdk 35\`, \`allowBackup=false\`, \`debuggable=false\`, \`extractNativeLibs=false\`, \`dataExtractionRules\`, \`<monochrome>\`, \`0\` permissions, \`0\` duplicate authorities, \`0\` excluded-tree leaks, unsigned."
           } >> "$GITHUB_STEP_SUMMARY"

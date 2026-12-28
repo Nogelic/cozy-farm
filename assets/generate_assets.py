@@ -58,6 +58,13 @@ class Canvas:
             for xx in range(x, x + w):
                 self.px(xx, yy, col)
 
+    def clear_rect(self, x: int, y: int, w: int, h: int) -> None:
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                if 0 <= xx < self.w and 0 <= yy < self.h:
+                    idx = (yy * self.w + xx) * 4
+                    self.buf[idx:idx + 4] = b"\x00\x00\x00\x00"
+
     def hline(self, x: int, y: int, w: int, col: tuple) -> None:
         for xx in range(x, x + w):
             self.px(xx, y, col)
@@ -1177,6 +1184,44 @@ def _draw_pixel_text(c: Canvas, text: str, ox: int, oy: int, fg: tuple, shadow: 
     return cx - ox
 
 
+def gen_adaptive_mono_icon() -> None:
+    """Generate Android 13+ 432x432 white-on-transparent monochrome silhouette icon inside the 66% safe zone."""
+    WHITE = (255, 255, 255, 255)
+
+    # 48x48 grid * 9 = 432x432; safe zone 66% center is 9..38, silhouette strictly inside 12..35
+    def draw_adaptive_mono(c: Canvas) -> None:
+        ox, oy = 12, 13
+
+        # Chimney & cozy smoke puffs
+        c.rect(ox + 16, oy + 2, 3, 5, WHITE)
+        c.px(ox + 17, oy + 0, WHITE)
+        c.px(ox + 18, oy + 0, WHITE)
+
+        # Pitched roof silhouette
+        for row in range(7):
+            w = 8 + row * 2
+            rx = ox + 12 - w // 2
+            ry = oy + 4 + row
+            c.hline(rx - 1, ry, w + 2, WHITE)
+
+        # Timber walls separated from eaves by a crisp 1px transparent roofline groove at oy + 11
+        c.rect(ox + 5, oy + 12, 11, 9, WHITE)
+
+        # Transparent cutouts for doorway & twin windows so silhouette stays legible at small launcher sizes
+        c.clear_rect(ox + 9, oy + 15, 3, 6)
+        c.clear_rect(ox + 6, oy + 14, 2, 2)
+        c.clear_rect(ox + 13, oy + 14, 2, 2)
+
+        # Separated sprout & turnip emblem on bottom-right (1px transparent moat at ox + 16)
+        c.rect(ox + 18, oy + 16, 3, 5, WHITE)
+        c.rect(ox + 17, oy + 17, 5, 3, WHITE)
+        c.vline(ox + 19, oy + 13, 3, WHITE)
+        c.rect(ox + 17, oy + 13, 2, 2, WHITE)
+        c.rect(ox + 20, oy + 12, 2, 2, WHITE)
+
+    _draw_scaled_grid(48, 48, 9, draw_adaptive_mono).save("icons/icon_adaptive_mono_432.png")
+
+
 def gen_icons_and_splash() -> None:
     SKY_TOP = (106, 184, 224, 255)
     SKY_MID = (168, 214, 228, 255)
@@ -1242,6 +1287,9 @@ def gen_icons_and_splash() -> None:
         paint_bg(c, 48, 48)
 
     _draw_scaled_grid(48, 48, 9, draw_adaptive_bg).save("icons/icon_adaptive_bg_432.png")
+
+    # 3b. icon_adaptive_mono_432.png (48x48 grid * 9 = 432x432, Android 13+ monochrome silhouette)
+    gen_adaptive_mono_icon()
 
     # 4. boot_splash.png (160x90 grid * 3 = 480x270)
     SPLASH_BG = (46, 69, 39, 255)
