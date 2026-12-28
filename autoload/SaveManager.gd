@@ -6,7 +6,13 @@ const TMP_PATH: String = "user://saves/slot_1.tmp"
 const META_PATH: String = "user://save_meta.json"
 const SETTINGS_PATH: String = "user://settings.json"
 const DEFAULT_FARM_NAME: String = "Kebun Harapan"
+const SANITIZE_FALLBACK_FARM_NAME: String = "Kebun Cozy"
 const MAX_SLOTS: int = 3
+const MAX_IMPORT_CODE_LEN: int = 131072
+const MAX_IMPORT_FARM_TILES: int = 4096
+const MAX_IMPORT_ANIMALS: int = 32
+const MAX_IMPORT_MACHINES: int = 512
+const ALLOWED_BUFF_TYPES: Array[String] = ["speed", "speed_boost", "mining", "mine_luck", "fishing", "energy_saver"]
 const LEGACY_SINGLE_PATHS: Array[String] = [
 	"user://save_slot_1.json",
 	"user://save.json",
@@ -44,6 +50,7 @@ const RESETTABLE_UPGRADE_KEYS: Array[String] = [
 	"quest_progress", "quest_done",
 	"daily_reward_claimed_day", "daily_streak",
 	"daily_action_done",
+	"mine_deepest_floor",
 	"catalog_claimed_25", "catalog_claimed_50",
 	"catalog_claimed_75", "catalog_claimed_100"
 ]
@@ -183,9 +190,7 @@ func _extract_summary_from_save(slot_index: int, parsed: Dictionary) -> Dictiona
 	var p: Dictionary = p_raw if typeof(p_raw) == TYPE_DICTIONARY else {}
 	var animals_raw: Variant = parsed.get("animals", [])
 	var animals_count: int = int(meta.get("livestock_count", (animals_raw as Array).size() if typeof(animals_raw) == TYPE_ARRAY else 0))
-	var fname: String = str(meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME))).strip_edges()
-	if fname == "":
-		fname = DEFAULT_FARM_NAME
+	var fname: String = sanitize_farm_name(meta.get("farm_name", parsed.get("farm_name", DEFAULT_FARM_NAME)))
 	var tut_raw: Variant = parsed.get("tutorial", {})
 	var tut_done: bool = false
 	var tut_step: int = 1
@@ -230,11 +235,8 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 	var tmp_path: String = get_tmp_path(target_slot)
 	var bak_path: String = get_bak_path(target_slot)
 
-	var farm_name_arg: String = str(extra.get("farm_name", active_farm_name)).strip_edges()
-	if farm_name_arg != "":
-		active_farm_name = farm_name_arg
-	elif active_farm_name.strip_edges() == "":
-		active_farm_name = DEFAULT_FARM_NAME
+	var farm_name_arg: Variant = extra.get("farm_name", active_farm_name)
+	active_farm_name = sanitize_farm_name(farm_name_arg)
 
 	var upgrades_dict: Dictionary = {
 		"watering_lv2": InventoryManager.get_meta("watering_lv2", false),
@@ -337,7 +339,7 @@ func save_game(farm_tiles: Dictionary = {}, shipping_bin: Array = [], extra: Dic
 		"machines": extra.get("machines", {}),
 		"mine_floor": extra.get("mine_floor", 1),
 		"max_mine_floor": extra.get("max_mine_floor", 1),
-		"mine_deepest_floor": extra.get("mine_deepest_floor", extra.get("max_mine_floor", 1)),
+		"mine_deepest_floor": clampi(maxi(int(extra.get("mine_deepest_floor", extra.get("max_mine_floor", 1))), int(InventoryManager.get_meta("mine_deepest_floor", 0))), 0, 15),
 		"farm_tiles": farm_tiles,
 		"shipping_bin": shipping_bin
 	}
@@ -367,20 +369,52 @@ func _read_parsed_save(path: String) -> Dictionary:
 		return {}
 	return parsed
 
-func sanitize_farm_name(raw_name: Variant) -> String:
+func sanitize_farm_name(raw_name: Variant, fallback: String = SANITIZE_FALLBACK_FARM_NAME) -> String:
 	var s: String = str(raw_name).replace("[", "").replace("]", "")
 	var cleaned: String = ""
 	for i in range(s.length()):
+		var ch: String = s[i]
+		if ch in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|"]:
+			continue
 		var code: int = s.unicode_at(i)
-		if code >= 32 and code != 127:
-			cleaned += s[i]
+		if code < 32 or code == 127:
+			continue
+		if code >= 0x80 and code <= 0x9F:
+			continue
+		if code == 0x00AD or code == 0x061C or code == 0xFEFF:
+			continue
+		if code >= 0x200B and code <= 0x200F:
+			continue
+		if code >= 0x202A and code <= 0x202E:
+			continue
+		if code >= 0x2066 and code <= 0x2069:
+			continue
+		cleaned += ch
 	cleaned = cleaned.strip_edges()
 	if cleaned.length() > 24:
 		cleaned = cleaned.substr(0, 24).strip_edges()
-	return cleaned if cleaned != "" else DEFAULT_FARM_NAME
+	return cleaned if cleaned != "" else fallback
+
+func _sanitize_active_buff(raw: Variant) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	var src: Dictionary = raw as Dictionary
+	var btype: String = str(src.get("type", "")).strip_edges().to_lower()
+	if not (btype in ALLOWED_BUFF_TYPES):
+		return {}
+	var out: Dictionary = { "type": btype }
+	if src.has("label"):
+		var lbl: String = sanitize_farm_name(src.get("label", ""), "")
+		if lbl != "":
+			out["label"] = lbl
+	if src.has("duration") and (typeof(src["duration"]) == TYPE_INT or typeof(src["duration"]) == TYPE_FLOAT):
+		out["duration"] = clampi(int(src["duration"]), 0, 1440)
+	if src.has("expires_at_minute") and (typeof(src["expires_at_minute"]) == TYPE_INT or typeof(src["expires_at_minute"]) == TYPE_FLOAT):
+		out["expires_at_minute"] = clampi(int(src["expires_at_minute"]), 0, 2000)
+	return out
 
 func _is_allowed_upgrade_key(key: String) -> bool:
-	return (key in RESETTABLE_UPGRADE_KEYS) or key.begins_with("fest_")
+	return (key in RESETTABLE_UPGRADE_KEYS) or key.begins_with("fest_gift_") or key.begins_with("fest_contest_") or key.begins_with("fest_talk_")
 
 func _reset_player_meta_for_load() -> void:
 	for k in RESETTABLE_UPGRADE_KEYS:
@@ -452,18 +486,19 @@ func load_game(slot_index: int = -1) -> Dictionary:
 	for k in upg.keys():
 		var ks: String = str(k)
 		if ks == "active_buff":
-			var ub: Variant = upg[k]
-			if typeof(ub) == TYPE_DICTIONARY:
-				var ub_dict: Dictionary = ub
-				if not ub_dict.is_empty():
-					InventoryManager.set_meta("active_buff", ub_dict.duplicate(true))
+			var ub_clean: Dictionary = _sanitize_active_buff(upg[k])
+			if not ub_clean.is_empty():
+				InventoryManager.set_meta("active_buff", ub_clean)
 		elif _is_allowed_upgrade_key(ks):
 			InventoryManager.set_meta(ks, upg[k])
-	var buff_raw: Variant = p.get("active_buff", {})
-	if typeof(buff_raw) == TYPE_DICTIONARY:
-		var buff_dict: Dictionary = buff_raw
-		if not buff_dict.is_empty():
-			InventoryManager.set_meta("active_buff", buff_dict.duplicate(true))
+	var buff_clean: Dictionary = _sanitize_active_buff(p.get("active_buff", {}))
+	if not buff_clean.is_empty():
+		InventoryManager.set_meta("active_buff", buff_clean)
+	var loaded_mine_deepest: int = int(parsed.get("mine_deepest_floor", parsed.get("max_mine_floor", 0)))
+	var meta_mine_deepest: int = int(InventoryManager.get_meta("mine_deepest_floor", 0))
+	var synced_mine_floor: int = clampi(maxi(loaded_mine_deepest, meta_mine_deepest), 0, 15)
+	if synced_mine_floor > 0:
+		InventoryManager.set_meta("mine_deepest_floor", synced_mine_floor)
 
 	var max_water: int = InventoryManager.get_watering_can_max()
 	if p.has("water_charge"):
@@ -756,10 +791,19 @@ func reset_all_managers(main_scene: Node = null) -> void:
 			target.current_mine_floor = 1
 		if "max_mine_floor" in target:
 			target.max_mine_floor = 1
+		var mc: Variant = target.get("mine_controller")
+		if mc != null:
+			if bool(mc.get("active")):
+				var ret_pos: Vector2 = target.get_mine_return_pos() if target.has_method("get_mine_return_pos") else Vector2.ZERO
+				mc.exit_mine(target.get("player"), ret_pos)
+			if "deepest_floor" in mc:
+				mc.deepest_floor = 1
 		if "_cached_mine_floor" in target:
 			target._cached_mine_floor = -1
 		if "_cached_floor_layout" in target and target._cached_floor_layout is Dictionary:
 			target._cached_floor_layout.clear()
+	if is_instance_valid(AudioManager) and AudioManager.has_method("set_mine_context"):
+		AudioManager.set_mine_context(false)
 
 	EventBus.tutorial_updated.emit(tutorial_step, tutorial_completed)
 
@@ -768,8 +812,7 @@ func prepare_new_farm(slot_index: int, farm_name: String = DEFAULT_FARM_NAME) ->
 	delete_slot(slot)
 	reset_all_managers()
 	active_slot = slot
-	var clean_name: String = farm_name.strip_edges()
-	active_farm_name = clean_name if clean_name != "" else DEFAULT_FARM_NAME
+	active_farm_name = sanitize_farm_name(farm_name)
 	_pending_new_farm = true
 
 func prepare_load_slot(slot_index: int) -> void:
@@ -851,6 +894,8 @@ func export_slot_code(slot: int) -> String:
 	return "COZYFARM1:%s:%s" % [chk, b64]
 
 func preview_import_code(code: String) -> Dictionary:
+	if code.length() > MAX_IMPORT_CODE_LEN:
+		return { "ok": false, "error": "Kode backup terlalu panjang (maksimal 128 KB)." }
 	var clean: String = code.strip_edges()
 	if not clean.begins_with("COZYFARM1:"):
 		return { "ok": false, "error": "Format kode tidak valid (harus diawali COZYFARM1:)." }
@@ -875,6 +920,14 @@ func preview_import_code(code: String) -> Dictionary:
 		return { "ok": false, "error": "Skema save tidak valid (clock/player/farm_tiles harus berupa objek)." }
 	if parsed.has("meta") and typeof(parsed["meta"]) != TYPE_DICTIONARY:
 		return { "ok": false, "error": "Skema save tidak valid (meta harus berupa objek)." }
+	if (parsed["farm_tiles"] as Dictionary).size() > MAX_IMPORT_FARM_TILES:
+		return { "ok": false, "error": "Jumlah petak kebun melebihi batas aman (%d)." % MAX_IMPORT_FARM_TILES }
+	if parsed.has("animals"):
+		if typeof(parsed["animals"]) != TYPE_ARRAY or (parsed["animals"] as Array).size() > MAX_IMPORT_ANIMALS:
+			return { "ok": false, "error": "Data ternak tidak valid atau melebihi batas aman (%d)." % MAX_IMPORT_ANIMALS }
+	if parsed.has("machines"):
+		if typeof(parsed["machines"]) != TYPE_DICTIONARY or (parsed["machines"] as Dictionary).size() > MAX_IMPORT_MACHINES:
+			return { "ok": false, "error": "Data mesin tidak valid atau melebihi batas aman (%d)." % MAX_IMPORT_MACHINES }
 	var clock: Dictionary = parsed["clock"] as Dictionary
 	var player: Dictionary = parsed["player"] as Dictionary
 	var meta_raw: Variant = parsed.get("meta", {})
@@ -898,6 +951,12 @@ func import_slot_code(slot: int, code: String) -> Dictionary:
 	var parsed: Dictionary = (preview["data"] as Dictionary).duplicate(true)
 	if typeof(parsed.get("clock", null)) != TYPE_DICTIONARY or typeof(parsed.get("player", null)) != TYPE_DICTIONARY or typeof(parsed.get("farm_tiles", null)) != TYPE_DICTIONARY:
 		return { "ok": false, "error": "Skema save tidak valid." }
+	if (parsed["farm_tiles"] as Dictionary).size() > MAX_IMPORT_FARM_TILES:
+		return { "ok": false, "error": "Jumlah petak kebun melebihi batas aman." }
+	if parsed.has("animals") and (typeof(parsed["animals"]) != TYPE_ARRAY or (parsed["animals"] as Array).size() > MAX_IMPORT_ANIMALS):
+		return { "ok": false, "error": "Data ternak melebihi batas aman." }
+	if parsed.has("machines") and (typeof(parsed["machines"]) != TYPE_DICTIONARY or (parsed["machines"] as Dictionary).size() > MAX_IMPORT_MACHINES):
+		return { "ok": false, "error": "Data mesin melebihi batas aman." }
 	if parsed.has("meta") and typeof(parsed["meta"]) != TYPE_DICTIONARY:
 		return { "ok": false, "error": "Skema meta save tidak valid." }
 	var meta: Dictionary = parsed["meta"] as Dictionary if parsed.has("meta") else {}
@@ -908,13 +967,23 @@ func import_slot_code(slot: int, code: String) -> Dictionary:
 	var player: Dictionary = parsed["player"] as Dictionary
 	player["gold"] = maxi(0, int(player.get("gold", 0)))
 	player["house_level"] = clampi(int(player.get("house_level", 1)), 1, 3)
+	if player.has("active_buff"):
+		var clean_buff: Dictionary = _sanitize_active_buff(player["active_buff"])
+		if clean_buff.is_empty():
+			player.erase("active_buff")
+		else:
+			player["active_buff"] = clean_buff
 	if player.has("upgrades"):
 		if typeof(player["upgrades"]) == TYPE_DICTIONARY:
 			var raw_upg: Dictionary = player["upgrades"] as Dictionary
 			var filtered_upg: Dictionary = {}
 			for uk in raw_upg.keys():
 				var uks: String = str(uk)
-				if _is_allowed_upgrade_key(uks) or uks == "active_buff":
+				if uks == "active_buff":
+					var clean_ub: Dictionary = _sanitize_active_buff(raw_upg[uk])
+					if not clean_ub.is_empty():
+						filtered_upg[uks] = clean_ub
+				elif _is_allowed_upgrade_key(uks):
 					filtered_upg[uks] = raw_upg[uk]
 			player["upgrades"] = filtered_upg
 		else:

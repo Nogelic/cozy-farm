@@ -10,7 +10,7 @@ func test_zero_world_placeholder_color_rects() -> void:
 	var main_scene := load("res://scenes/main/Main.tscn") as PackedScene
 	assert_not_null(main_scene, "Main.tscn must load")
 	var main := main_scene.instantiate()
-	add_child(main)
+	add_child_autofree(main)
 	await get_tree().process_frame
 
 	var world_rects: Array[Node] = []
@@ -24,12 +24,11 @@ func test_zero_world_placeholder_color_rects() -> void:
 	assert_not_null(touch, "TouchControls must exist")
 	assert_false(touch.get_node("SafeArea/JoystickBase") is ColorRect, "JoystickBase must not be ColorRect")
 	assert_false(touch.get_node("SafeArea/JoystickBase/Knob") is ColorRect, "Joystick Knob must not be ColorRect")
-	main.queue_free()
 
 func test_ysort_tilemaps_and_animated_sprites() -> void:
 	var main_scene := load("res://scenes/main/Main.tscn") as PackedScene
 	var main := main_scene.instantiate() as Node2D
-	add_child(main)
+	add_child_autofree(main)
 	await get_tree().process_frame
 
 	var ysort := main.get_node_or_null("YSortRoot") as Node2D
@@ -59,12 +58,11 @@ func test_ysort_tilemaps_and_animated_sprites() -> void:
 	var a_anim := aria.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	assert_not_null(a_anim, "NPCAria must use AnimatedSprite2D")
 	assert_not_null(a_anim.sprite_frames, "NPCAria must have SpriteFrames")
-	main.queue_free()
 
 func test_day_night_weather_and_cozy_theme() -> void:
 	var main_scene := load("res://scenes/main/Main.tscn") as PackedScene
 	var main := main_scene.instantiate() as Node2D
-	add_child(main)
+	add_child_autofree(main)
 	await get_tree().process_frame
 
 	assert_not_null(main.get_node_or_null("DayNightModulate") as CanvasModulate, "DayNightModulate CanvasModulate must exist")
@@ -80,4 +78,3 @@ func test_day_night_weather_and_cozy_theme() -> void:
 	assert_not_null(top_bar.theme, "HUD TopBar must have CozyTheme applied")
 	var panel_sb := top_bar.theme.get_stylebox("panel", "PanelContainer")
 	assert_true(panel_sb is StyleBoxTexture, "PanelContainer must use 9-slice StyleBoxTexture")
-	main.queue_free()

@@ -14,7 +14,7 @@ func before_each() -> void:
 
 func test_watering_can_consumption_empty_guard_and_pond_refill() -> void:
 	var ft: Node2D = FarmTileManagerScript.new()
-	add_child(ft)
+	add_child_autofree(ft)
 	ft.tiles.clear()
 	ft.tiles["3,3"] = { "tilled": true, "watered": false, "crop_id": "", "days_grown": 0, "withered": false, "ready": false }
 
@@ -37,7 +37,7 @@ func test_watering_can_consumption_empty_guard_and_pond_refill() -> void:
 	# Refill via PondSpot interaction
 	var main_scene := load("res://scenes/main/Main.tscn") as PackedScene
 	var main := main_scene.instantiate() as Node2D
-	add_child(main)
+	add_child_autofree(main)
 	await get_tree().process_frame
 	InventoryManager.water_charge = 0
 	var can_slot: int = InventoryManager.find_hotbar_slot("tool_watering_can")
@@ -48,8 +48,6 @@ func test_watering_can_consumption_empty_guard_and_pond_refill() -> void:
 	InventoryManager.set_active_slot(can_slot)
 	InteractionHandler._handle_pond(main)
 	assert_eq(InventoryManager.get_watering_can_charge(), 20, "PondSpot interaction should refill watering can to max")
-	main.queue_free()
-	ft.queue_free()
 
 func test_watering_can_save_load_and_legacy_fallback() -> void:
 	InventoryManager.water_charge = 7

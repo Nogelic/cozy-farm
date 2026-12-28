@@ -710,8 +710,28 @@ func test_hud_topbar_fit_buff_badge_and_desktop_keyboard_controls() -> void:
 	root.add_child(hud)
 	await get_tree().process_frame
 
-	# TopBar width & combined minimum width must fit comfortably < 616px (both normal & longest festival day)
+	# TopBar width, TopBarHBox parent ownership, non-overlapping rects, and fit < 616px (normal & festival day)
 	var top_bar: Control = hud.get_node("TopBar") as Control
+	var top_hbox: HBoxContainer = hud.get_node("TopBar/TopBarHBox") as HBoxContainer
+	assert_not_null(top_hbox, "TopBar/TopBarHBox must exist")
+	var dyn_btns: Array[Button] = [
+		hud.get("_mute_btn") as Button,
+		hud.get("_bag_btn") as Button,
+		hud.get("_craft_btn") as Button,
+		hud.get("_catalog_btn") as Button,
+		hud.get("_tree_btn") as Button,
+		hud.get("_save_btn") as Button,
+		hud.get("_cal_btn") as Button
+	]
+	var prev_right: float = -1.0
+	for b in dyn_btns:
+		assert_not_null(b, "TopBar dynamic button must exist")
+		assert_eq(b.get_parent(), top_hbox, "TopBar dynamic button must be parented to TopBarHBox, not TopBar")
+		var r: Rect2 = b.get_rect()
+		assert_gt(r.size.x, 0.0, "TopBar button must have non-zero width")
+		if prev_right >= 0.0:
+			assert_gte(r.position.x, prev_right - 0.5, "TopBar buttons must not overlap horizontally")
+		prev_right = r.position.x + r.size.x
 	assert_lt(top_bar.get_combined_minimum_size().x, 616.0, "TopBar combined minimum width must be < 616px")
 	assert_lt(top_bar.size.x, 616.0, "TopBar width must be < 616px inside 640px viewport")
 	TimeManager.season_index = 3
