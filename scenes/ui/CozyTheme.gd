@@ -41,7 +41,7 @@ static func get_theme() -> Theme:
 	t.set_color("font_outline_color", "Button", Color(0.24, 0.13, 0.06, 0.85))
 	t.set_constant("outline_size", "Button", 1)
 
-	t.set_color("font_color", "Label", Color(0.24, 0.14, 0.07))
+	t.set_color("font_color", "Label", Color(0.18, 0.10, 0.05))
 	t.set_color("font_shadow_color", "Label", Color(0.98, 0.93, 0.82, 0.5))
 
 	t.set_type_variation("WoodLabel", "Label")

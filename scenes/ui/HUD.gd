@@ -62,6 +62,39 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if AudioManager.audio_settings_changed.is_connected(sync_audio_controls):
 		AudioManager.audio_settings_changed.disconnect(sync_audio_controls)
+	if EventBus.minute_changed.is_connected(_on_minute_changed):
+		EventBus.minute_changed.disconnect(_on_minute_changed)
+	if EventBus.gold_changed.is_connected(_on_gold_changed):
+		EventBus.gold_changed.disconnect(_on_gold_changed)
+	if EventBus.day_started.is_connected(_on_day_started):
+		EventBus.day_started.disconnect(_on_day_started)
+	if EventBus.item_shipped.is_connected(_on_item_shipped):
+		EventBus.item_shipped.disconnect(_on_item_shipped)
+	if EventBus.sleep_recap_ready.is_connected(_on_sleep_recap_ready):
+		EventBus.sleep_recap_ready.disconnect(_on_sleep_recap_ready)
+	if EventBus.stamina_changed.is_connected(_on_stamina_changed):
+		EventBus.stamina_changed.disconnect(_on_stamina_changed)
+	if EventBus.mana_changed.is_connected(_on_mana_changed):
+		EventBus.mana_changed.disconnect(_on_mana_changed)
+	if EventBus.inventory_updated.is_connected(_update_buff_badge):
+		EventBus.inventory_updated.disconnect(_update_buff_badge)
+	if EventBus.has_signal("buff_changed") and EventBus.buff_changed.is_connected(_on_buff_changed):
+		EventBus.buff_changed.disconnect(_on_buff_changed)
+	if EventBus.toast_requested.is_connected(_show_toast):
+		EventBus.toast_requested.disconnect(_show_toast)
+	if EventBus.has_signal("heart_event_requested") and EventBus.heart_event_requested.is_connected(show_heart_event):
+		EventBus.heart_event_requested.disconnect(show_heart_event)
+	if EventBus.has_signal("tutorial_updated") and EventBus.tutorial_updated.is_connected(_on_tutorial_updated):
+		EventBus.tutorial_updated.disconnect(_on_tutorial_updated)
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.size_changed.is_connected(_apply_safe_area):
+		vp.size_changed.disconnect(_apply_safe_area)
+
+func _on_buff_changed(_b: Variant = null) -> void:
+	_update_buff_badge()
+
+func _on_tutorial_updated(_s: int = 0, _c: bool = false) -> void:
+	refresh_tutorial()
 
 func sync_audio_controls() -> void:
 	if _mute_btn != null:
@@ -97,14 +130,13 @@ func _ready() -> void:
 	EventBus.stamina_changed.connect(_on_stamina_changed)
 	EventBus.mana_changed.connect(_on_mana_changed)
 	EventBus.inventory_updated.connect(_update_buff_badge)
-	EventBus.day_started.connect(func(_y, _s, _d, _w): _update_buff_badge())
 	if EventBus.has_signal("buff_changed"):
-		EventBus.buff_changed.connect(func(_b): _update_buff_badge())
+		EventBus.buff_changed.connect(_on_buff_changed)
 	EventBus.toast_requested.connect(_show_toast)
 	if EventBus.has_signal("heart_event_requested"):
 		EventBus.heart_event_requested.connect(show_heart_event)
 	if EventBus.has_signal("tutorial_updated"):
-		EventBus.tutorial_updated.connect(func(_s, _c): refresh_tutorial())
+		EventBus.tutorial_updated.connect(_on_tutorial_updated)
 	_on_minute_changed(TimeManager.year, TimeManager.get_season(), TimeManager.day, TimeManager.minute_of_day)
 	_on_gold_changed(InventoryManager.gold, 0)
 	_on_stamina_changed(InventoryManager.stamina, InventoryManager.max_stamina)
@@ -117,12 +149,12 @@ func _ready() -> void:
 func _apply_style() -> void:
 	var top_hbox := top_bar.get_node_or_null("TopBarHBox") as HBoxContainer
 	if top_hbox:
-		top_hbox.add_theme_constant_override("separation", 4)
+		top_hbox.add_theme_constant_override("separation", 3)
 	elif top_bar is HBoxContainer:
 		top_bar.add_theme_constant_override("separation", 3)
 	for lbl in [date_label, time_label, gold_label]:
 		if lbl:
-			lbl.add_theme_font_size_override("font_size", 9)
+			lbl.add_theme_font_size_override("font_size", 8)
 			lbl.add_theme_color_override("font_color", Color(0.99, 0.96, 0.88))
 	if top_bar is PanelContainer:
 		var sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -130,7 +162,10 @@ func _apply_style() -> void:
 		sb.border_color = Color(0.75, 0.58, 0.35, 0.9)
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(6)
-		sb.set_content_margin_all(6)
+		sb.content_margin_left = 4.0
+		sb.content_margin_right = 4.0
+		sb.content_margin_top = 3.0
+		sb.content_margin_bottom = 3.0
 		top_bar.add_theme_stylebox_override("panel", sb)
 
 func _on_minute_changed(year: int, season: String, day: int, _minute: int) -> void:
@@ -151,54 +186,58 @@ func _make_compact_btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 	sb.border_color = border
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 4.0
-	sb.content_margin_right = 4.0
+	sb.content_margin_left = 3.0
+	sb.content_margin_right = 3.0
 	sb.content_margin_top = 2.0
 	sb.content_margin_bottom = 2.0
 	return sb
 
 func _setup_hud_extras() -> void:
+	var top_hbox: Container = top_bar.get_node_or_null("TopBarHBox") as Container
+	if top_hbox == null:
+		top_hbox = top_bar as Container
+
 	_mute_btn = Button.new()
-	_mute_btn.custom_minimum_size = Vector2(48, 24)
+	_mute_btn.custom_minimum_size = Vector2(40, 22)
 	_mute_btn.pressed.connect(AudioManager.toggle_mute_and_save)
-	top_bar.add_child(_mute_btn)
+	top_hbox.add_child(_mute_btn)
 	sync_audio_controls()
 
 	_bag_btn = Button.new()
 	_bag_btn.text = "Tas"
-	_bag_btn.custom_minimum_size = Vector2(32, 24)
+	_bag_btn.custom_minimum_size = Vector2(26, 22)
 	_bag_btn.pressed.connect(_toggle_bag)
-	top_bar.add_child(_bag_btn)
+	top_hbox.add_child(_bag_btn)
 
 	_craft_btn = Button.new()
 	_craft_btn.text = "Craft"
-	_craft_btn.custom_minimum_size = Vector2(42, 24)
+	_craft_btn.custom_minimum_size = Vector2(32, 22)
 	_craft_btn.pressed.connect(_toggle_craft)
-	top_bar.add_child(_craft_btn)
+	top_hbox.add_child(_craft_btn)
 
 	_catalog_btn = Button.new()
 	_catalog_btn.text = "Koleksi"
-	_catalog_btn.custom_minimum_size = Vector2(46, 24)
+	_catalog_btn.custom_minimum_size = Vector2(40, 22)
 	_catalog_btn.pressed.connect(_toggle_catalog)
-	top_bar.add_child(_catalog_btn)
+	top_hbox.add_child(_catalog_btn)
 
 	_tree_btn = Button.new()
 	_tree_btn.text = "Pohon"
-	_tree_btn.custom_minimum_size = Vector2(40, 24)
+	_tree_btn.custom_minimum_size = Vector2(36, 22)
 	_tree_btn.pressed.connect(_toggle_tree)
-	top_bar.add_child(_tree_btn)
+	top_hbox.add_child(_tree_btn)
 
 	_save_btn = Button.new()
 	_save_btn.text = "Simpan"
-	_save_btn.custom_minimum_size = Vector2(36, 24)
+	_save_btn.custom_minimum_size = Vector2(38, 22)
 	_save_btn.pressed.connect(_toggle_save)
-	top_bar.add_child(_save_btn)
+	top_hbox.add_child(_save_btn)
 
 	_cal_btn = Button.new()
 	_cal_btn.text = "Kalender"
-	_cal_btn.custom_minimum_size = Vector2(52, 24)
+	_cal_btn.custom_minimum_size = Vector2(44, 22)
 	_cal_btn.pressed.connect(_show_calendar)
-	top_bar.add_child(_cal_btn)
+	top_hbox.add_child(_cal_btn)
 	_setup_onboarding_banner()
 
 	_setup_bag_panel()
@@ -310,11 +349,11 @@ func _setup_hud_extras() -> void:
 
 	var top_sb_normal: StyleBoxFlat = _make_compact_btn_style(Color(0.20, 0.15, 0.11, 0.90), Color(0.65, 0.50, 0.32, 0.88))
 	var top_sb_hover: StyleBoxFlat = _make_compact_btn_style(Color(0.28, 0.21, 0.15, 0.95), Color(0.85, 0.68, 0.42, 0.95))
-	for child in top_bar.get_children():
+	for child in top_hbox.get_children():
 		if child is Button:
 			var top_btn: Button = child
 			top_btn.focus_mode = Control.FOCUS_NONE
-			top_btn.add_theme_font_size_override("font_size", 9)
+			top_btn.add_theme_font_size_override("font_size", 8)
 			top_btn.add_theme_stylebox_override("normal", top_sb_normal)
 			top_btn.add_theme_stylebox_override("hover", top_sb_hover)
 			top_btn.add_theme_stylebox_override("pressed", top_sb_hover)
@@ -606,6 +645,8 @@ func handle_back_request() -> bool:
 
 	if _pause_panel != null:
 		_pause_panel.visible = not _pause_panel.visible
+		if _pause_panel.visible and is_inside_tree() and get_viewport() != null:
+			SafeAreaHelper.center_panel_in_viewport(_pause_panel, Vector2(260.0, 250.0), _safe_margins, get_viewport().get_visible_rect().size)
 		_sync_pause_state()
 		return true
 	return false
@@ -764,7 +805,8 @@ func _setup_house_modal() -> void:
 	var title := Label.new()
 	title.text = "Rumah Kebun"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	title.theme_type_variation = &"WoodLabel"
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	vb.add_child(title)
 	var cook_btn := Button.new()
 	cook_btn.text = "Masak di Dapur"
@@ -797,8 +839,9 @@ func show_house_choice_modal() -> void:
 		return
 	_close_all_panels()
 	_house_modal.visible = true
-	var sa = load("res://scenes/ui/SafeAreaHelper.gd")
-	sa.center_panel_in_viewport(_house_modal, Vector2(230, 125), sa.get_viewport_safe_margins(get_viewport()))
+	if is_inside_tree() and get_viewport() != null:
+		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+		SafeAreaHelper.center_panel_in_viewport(_house_modal, Vector2(230.0, 125.0), m, get_viewport().get_visible_rect().size)
 	_sync_pause_state()
 
 func _setup_shipping_bin_panel() -> void:
@@ -861,6 +904,8 @@ func show_festival_modal() -> void:
 		var hdr := Label.new()
 		hdr.text = "★ Pameran Panen Musim ★"
 		hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hdr.theme_type_variation = &"WoodLabel"
+		hdr.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 		vb.add_child(hdr)
 		var scroll := ScrollContainer.new()
 		scroll.custom_minimum_size = Vector2(280, 140)
@@ -883,6 +928,7 @@ func show_festival_modal() -> void:
 	var season_key: String = "%s_%d" % [TimeManager.get_season(), TimeManager.year]
 	if InventoryManager.festival_entered_season == season_key:
 		var done_lbl := Label.new()
+		done_lbl.theme_type_variation = &"WoodLabel"
 		done_lbl.text = "Kamu sudah mengikuti Pameran Panen musim ini!\nCek trofimu di menu Koleksi."
 		_festival_list.add_child(done_lbl)
 	else:
@@ -914,6 +960,7 @@ func show_festival_modal() -> void:
 				_festival_list.add_child(b)
 		if not shown_any:
 			var none_lbl := Label.new()
+			none_lbl.theme_type_variation = &"WoodLabel"
 			none_lbl.text = "Tas tidak punya hasil panen, ternak, ikan, atau forage."
 			_festival_list.add_child(none_lbl)
 	_festival_panel.visible = true
@@ -944,11 +991,11 @@ func _setup_pause_panel() -> void:
 	_pause_panel.name = "PausePanel"
 	_pause_panel.visible = false
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_panel.custom_minimum_size = Vector2(260, 340)
+	_pause_panel.custom_minimum_size = Vector2(260, 250)
 	_pause_panel.offset_left = -130.0
-	_pause_panel.offset_top = -170.0
+	_pause_panel.offset_top = -125.0
 	_pause_panel.offset_right = 130.0
-	_pause_panel.offset_bottom = 170.0
+	_pause_panel.offset_bottom = 125.0
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.14, 0.11, 0.08, 0.96)
 	sb.border_color = Color(0.85, 0.68, 0.40, 1.0)
@@ -957,12 +1004,24 @@ func _setup_pause_panel() -> void:
 	sb.set_content_margin_all(10)
 	_pause_panel.add_theme_stylebox_override("panel", sb)
 
+	var scroll := ScrollContainer.new()
+	scroll.name = "PauseScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(236, 226)
+
 	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 6)
 	var title := Label.new()
+	title.name = "PauseTitleLabel"
 	title.text = "Game Dijeda"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.theme_type_variation = &"WoodLabel"
 	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	vbox.add_child(title)
 
 	var resume_btn := Button.new()
@@ -1092,6 +1151,13 @@ func _setup_pause_panel() -> void:
 	return_title_btn.pressed.connect(func():
 		AudioManager.play_sfx_named("ui_click")
 		_save_active_game()
+		var main_node := _find_main_scene()
+		if main_node != null:
+			var mine_ctrl: Variant = main_node.get("mine_controller")
+			if mine_ctrl != null and bool(mine_ctrl.get("active")):
+				var ret_pos: Vector2 = main_node.get_mine_return_pos() if main_node.has_method("get_mine_return_pos") else Vector2.ZERO
+				mine_ctrl.exit_mine(main_node.get("player"), ret_pos)
+		AudioManager.set_mine_context(false)
 		_pause_panel.visible = false
 		TimeManager.is_paused = false
 		if is_inside_tree() and get_tree():
@@ -1109,7 +1175,8 @@ func _setup_pause_panel() -> void:
 	)
 	vbox.add_child(quit_btn)
 
-	_pause_panel.add_child(vbox)
+	scroll.add_child(vbox)
+	_pause_panel.add_child(scroll)
 	add_child(_pause_panel)
 
 func _apply_safe_area() -> void:
@@ -1167,6 +1234,7 @@ func apply_safe_area_margins(m: Dictionary, vp_size: Vector2) -> void:
 	SafeAreaHelper.center_panel_in_viewport(_cooking_panel, Vector2(360.0, 240.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_elevator_panel, Vector2(260.0, 200.0), m, vp_size)
 	SafeAreaHelper.center_panel_in_viewport(_house_modal, Vector2(230.0, 125.0), m, vp_size)
+	SafeAreaHelper.center_panel_in_viewport(_pause_panel, Vector2(260.0, 250.0), m, vp_size)
 	if _onboarding_banner and is_instance_valid(_onboarding_banner):
 		_onboarding_banner.offset_left = 100.0 + left_m
 		_onboarding_banner.offset_right = -100.0 - right_m

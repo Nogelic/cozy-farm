@@ -29,8 +29,9 @@ func _ready() -> void:
 	top_row.add_child(close_btn)
 	wrapper.add_child(top_row)
 	_banner = Label.new()
+	_banner.theme_type_variation = &"WoodLabel"
 	_banner.add_theme_font_size_override("font_size", 11)
-	_banner.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45))
+	_banner.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	wrapper.add_child(_banner)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(320, 190)
@@ -79,6 +80,7 @@ func rebuild() -> void:
 	_banner.text = "Estimasi Cair Besok: +%dg" % _estimate_queued_value()
 	var title := Label.new()
 	title.text = "Kirim ke Kotak Jual (harga 100%)"
+	title.theme_type_variation = &"WoodLabel"
 	_list.add_child(title)
 	for i in range(InventoryManager.slots.size()):
 		var slot: Dictionary = InventoryManager.slots[i]
@@ -97,6 +99,7 @@ func rebuild() -> void:
 		row.add_child(ItemIconAtlas.create_icon_rect(item_id, 16))
 		var lbl := Label.new()
 		lbl.text = "%s%s x%d" % [item_def.get("name", item_id), q_tag, qty]
+		lbl.theme_type_variation = &"WoodLabel"
 		lbl.add_theme_font_size_override("font_size", 10)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lbl)
@@ -117,6 +120,8 @@ func rebuild() -> void:
 	if not queued.is_empty():
 		var q_title := Label.new()
 		q_title.text = "Antrean di Kotak:"
+		q_title.theme_type_variation = &"WoodLabel"
+		q_title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 		_list.add_child(q_title)
 		for qi in range(queued.size()):
 			var entry: Dictionary = queued[qi]
@@ -130,6 +135,7 @@ func rebuild() -> void:
 			qrow.add_child(ItemIconAtlas.create_icon_rect(eid, 16))
 			var qlbl := Label.new()
 			qlbl.text = "%s%s x%d" % [edef.get("name", eid), eq_tag, eqty]
+			qlbl.theme_type_variation = &"WoodLabel"
 			qlbl.add_theme_font_size_override("font_size", 10)
 			qlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			qrow.add_child(qlbl)

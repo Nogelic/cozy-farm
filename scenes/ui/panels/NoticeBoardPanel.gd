@@ -26,7 +26,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "Papan Pengumuman Desa"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	title.theme_type_variation = &"WoodLabel"
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	header.add_child(title)
 
 	var close_btn := Button.new()
@@ -112,6 +113,7 @@ func rebuild() -> void:
 func _build_daily_tab() -> void:
 	if InventoryManager.daily_orders.is_empty():
 		var empty_lbl := Label.new()
+		empty_lbl.theme_type_variation = &"WoodLabel"
 		empty_lbl.text = "Belum ada pesanan harian hari ini."
 		_list.add_child(empty_lbl)
 		return
@@ -134,6 +136,7 @@ func _build_daily_tab() -> void:
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.theme_type_variation = &"WoodLabel"
 		info.add_theme_font_size_override("font_size", 10)
 		var reward_pts_daily: int = reward_h * 25
 		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +%d Pts ♥" % [npc_label, item_name, have, req, reward_g, reward_pts_daily]
@@ -176,6 +179,7 @@ func _build_weekly_tab() -> void:
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.theme_type_variation = &"WoodLabel"
 		info.add_theme_font_size_override("font_size", 10)
 		info.text = "%s • %s\nMilik: %d/%d  |  +%dg +%d Pts ♥" % [npc_label, item_name, have, req, reward_g, reward_pts]
 		row.add_child(info)

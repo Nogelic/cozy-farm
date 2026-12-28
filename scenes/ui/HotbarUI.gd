@@ -132,12 +132,29 @@ func _ready() -> void:
 	add_child(_selected_label)
 
 	EventBus.inventory_updated.connect(_refresh)
-	EventBus.water_charge_changed.connect(func(_c: int, _m: int): _refresh())
-	EventBus.active_hotbar_changed.connect(func(_idx): _refresh())
+	EventBus.water_charge_changed.connect(_on_water_charge_changed)
+	EventBus.active_hotbar_changed.connect(_on_active_hotbar_changed)
 	_refresh()
 	_apply_safe_area()
 	if get_viewport() and not get_viewport().size_changed.is_connected(_apply_safe_area):
 		get_viewport().size_changed.connect(_apply_safe_area)
+
+func _exit_tree() -> void:
+	if EventBus.inventory_updated.is_connected(_refresh):
+		EventBus.inventory_updated.disconnect(_refresh)
+	if EventBus.water_charge_changed.is_connected(_on_water_charge_changed):
+		EventBus.water_charge_changed.disconnect(_on_water_charge_changed)
+	if EventBus.active_hotbar_changed.is_connected(_on_active_hotbar_changed):
+		EventBus.active_hotbar_changed.disconnect(_on_active_hotbar_changed)
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.size_changed.is_connected(_apply_safe_area):
+		vp.size_changed.disconnect(_apply_safe_area)
+
+func _on_water_charge_changed(_c: int, _m: int) -> void:
+	_refresh()
+
+func _on_active_hotbar_changed(_idx: int) -> void:
+	_refresh()
 
 func _apply_safe_area() -> void:
 	if not is_inside_tree() or get_viewport() == null:

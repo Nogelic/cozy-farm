@@ -16,7 +16,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "Elevator Tambang"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	title.theme_type_variation = &"WoodLabel"
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	header.add_child(title)
 	var close_btn := Button.new()
 	close_btn.text = "Tutup"
@@ -52,5 +53,6 @@ func open_floors(max_floor: int, current_floor: int, on_select: Callable) -> voi
 		)
 		_list.add_child(btn)
 	visible = true
-	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
-	SafeAreaHelper.center_panel_in_viewport(self, Vector2(260, 200), m)
+	if is_inside_tree() and get_viewport() != null:
+		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+		SafeAreaHelper.center_panel_in_viewport(self, Vector2(260.0, 200.0), m, get_viewport().get_visible_rect().size)

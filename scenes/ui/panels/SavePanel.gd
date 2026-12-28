@@ -34,6 +34,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "Simpan / Muat Slot (1-3)"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.theme_type_variation = &"WoodLabel"
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	header.add_child(title)
 	_mute_btn = Button.new()
 	_mute_btn.name = "MuteButton"
@@ -65,6 +67,7 @@ func rebuild() -> void:
 		var info: Dictionary = SaveManager.get_slot_summary(slot)
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.theme_type_variation = &"WoodLabel"
 		if info.get("exists", false):
 			var fn: String = str(info.get("farm_name", "Kebun"))
 			lbl.text = "Slot %d (%s): Th %d %s Hr %d (%dG)" % [slot, fn, int(info.get("year", 1)), str(info.get("season", "spring")), int(info.get("day", 1)), int(info.get("gold", 0))]
@@ -94,6 +97,11 @@ func rebuild() -> void:
 			if not bool(SaveManager.get_slot_summary(slot).get("exists", false)):
 				return
 			var main_node := get_tree().current_scene
+			if main_node != null:
+				var mine_ctrl: Variant = main_node.get("mine_controller")
+				if mine_ctrl != null and bool(mine_ctrl.get("active")):
+					var ret_pos: Vector2 = main_node.get_mine_return_pos() if main_node.has_method("get_mine_return_pos") else Vector2.ZERO
+					mine_ctrl.exit_mine(main_node.get("player"), ret_pos)
 			SaveManager.reset_all_managers(main_node)
 			var parsed: Dictionary = SaveManager.load_game(slot)
 			if not parsed.is_empty():

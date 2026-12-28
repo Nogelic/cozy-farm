@@ -44,7 +44,8 @@ func _ready() -> void:
 	_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_lbl.add_theme_font_size_override("font_size", 11)
-	_title_lbl.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	_title_lbl.theme_type_variation = &"WoodLabel"
+	_title_lbl.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	header.add_child(_title_lbl)
 
 	root_vbox.add_child(header)
@@ -60,7 +61,8 @@ func _ready() -> void:
 	_story_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_story_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_story_lbl.add_theme_font_size_override("font_size", 10)
-	_story_lbl.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88))
+	_story_lbl.theme_type_variation = &"WoodLabel"
+	_story_lbl.add_theme_color_override("font_color", Color(0.99, 0.96, 0.88))
 	scroll.add_child(_story_lbl)
 	root_vbox.add_child(scroll)
 

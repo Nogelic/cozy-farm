@@ -18,6 +18,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "Pohon Induk (Ancient Tree)"
 	title.theme_type_variation = &"WoodLabel"
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	vbox.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(280, 165)

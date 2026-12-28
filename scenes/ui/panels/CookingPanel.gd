@@ -18,7 +18,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "Dapur Rumah (Masak)"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	title.theme_type_variation = &"WoodLabel"
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	header.add_child(title)
 
 	var close_btn := Button.new()
@@ -41,8 +42,9 @@ func _ready() -> void:
 func open_kitchen() -> void:
 	rebuild()
 	visible = true
-	var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
-	SafeAreaHelper.center_panel_in_viewport(self, Vector2(360, 240), m)
+	if is_inside_tree() and get_viewport() != null:
+		var m: Dictionary = SafeAreaHelper.get_viewport_safe_margins(get_viewport())
+		SafeAreaHelper.center_panel_in_viewport(self, Vector2(360.0, 240.0), m, get_viewport().get_visible_rect().size)
 
 func rebuild() -> void:
 	for c in _list.get_children():
@@ -72,6 +74,7 @@ func rebuild() -> void:
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.theme_type_variation = &"WoodLabel"
 		var buff_lbl: String = str(out_def.get("buff", {}).get("label", ""))
 		var stat_str: String = "⚡+%d%s" % [int(out_def.get("energy_restore", 0)), (" " + buff_lbl) if buff_lbl != "" else ""]
 		info.text = "%s (%s)\n%s" % [str(out_def.get("name", out_id)), stat_str, ", ".join(ing_parts)]

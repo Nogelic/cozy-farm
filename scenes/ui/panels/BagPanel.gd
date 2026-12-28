@@ -113,6 +113,8 @@ func rebuild() -> void:
 		c.queue_free()
 	var title := Label.new()
 	title.text = "Isi Tas (Jual 1 / Semua)"
+	title.theme_type_variation = &"WoodLabel"
+	title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	_list.add_child(title)
 	for i in range(InventoryManager.slots.size()):
 		var slot: Dictionary = InventoryManager.slots[i]

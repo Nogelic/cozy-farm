@@ -67,6 +67,7 @@ func _ready() -> void:
 	TimeManager.is_paused = true
 	TimeManager.weather_today = "sunny"
 	TimeManager.minute_of_day = TimeManager.START_MINUTE
+	AudioManager.set_mine_context(false)
 	AudioManager.update_bgm_for_context()
 	AudioManager.fade_in_bgm(0.8)
 	if vista_tree_left:
@@ -380,8 +381,10 @@ func rebuild_slot_cards() -> void:
 
 		var title_lbl := Label.new()
 		title_lbl.add_theme_font_size_override("font_size", 11)
+		title_lbl.add_theme_color_override("font_color", Color(0.36, 0.19, 0.06))
 		var detail_lbl := Label.new()
 		detail_lbl.add_theme_font_size_override("font_size", 9)
+		detail_lbl.add_theme_color_override("font_color", Color(0.18, 0.10, 0.05))
 
 		if bool(info.get("exists", false)):
 			var fname: String = str(info.get("farm_name", SaveManager.DEFAULT_FARM_NAME))
@@ -827,7 +830,7 @@ func _build_import_modal() -> void:
 	_import_warning_lbl.visible = false
 	_import_warning_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_import_warning_lbl.add_theme_font_size_override("font_size", 10)
-	_import_warning_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	_import_warning_lbl.add_theme_color_override("font_color", Color(1.0, 0.66, 0.61))
 	vb.add_child(_import_warning_lbl)
 
 	var btn_row := HBoxContainer.new()
@@ -880,8 +883,8 @@ func _open_import_modal(slot: int) -> void:
 	_import_confirm_btn.text = "Konfirmasi Impor"
 	_import_confirm_btn.disabled = true
 	_import_modal.visible = true
-	var sa = load("res://scenes/ui/SafeAreaHelper.gd")
-	sa.center_panel_in_viewport(_import_modal, Vector2(360, 225), sa.get_viewport_safe_margins(get_viewport()))
+	if is_inside_tree() and get_viewport() != null:
+		SafeAreaHelper.center_panel_in_viewport(_import_modal, Vector2(360.0, 225.0), SafeAreaHelper.get_viewport_safe_margins(get_viewport()), get_viewport().get_visible_rect().size)
 
 func _preview_import_input() -> void:
 	var res: Dictionary = SaveManager.preview_import_code(_import_code_input.text)

@@ -769,14 +769,18 @@ def gen_particles_and_lights() -> None:
 
 
 def gen_ui_9slice() -> None:
-    # 24x24 Wood & Parchment Panel (9-slice margin = 6)
+    # 24x24 Dark Wood Panel (9-slice margin = 6, interior #3B2314 for >=7:1 AAA contrast with WoodLabel #FCF5E0 / #F7DF84)
+    WOOD_PANEL_BORDER = (38, 21, 11, 255)      # #26150B
+    WOOD_PANEL_HIGHLIGHT = (90, 57, 33, 255)   # #5A3921
+    WOOD_PANEL_TRIM = (120, 74, 40, 255)       # #784A28
+    WOOD_PANEL_INTERIOR = (59, 35, 20, 255)    # #3B2314
     p = Canvas(24, 24)
-    p.rect(0, 0, 24, 24, WOOD_DARK)
-    p.rect(1, 1, 22, 22, WOOD_MID)
-    p.rect(2, 2, 20, 20, WOOD_LIGHT)
-    p.rect(4, 4, 16, 16, WOOD_DARK)
-    p.rect(5, 5, 14, 14, PARCHMENT)
-    p.hline(5, 5, 14, (255, 246, 224, 255))
+    p.rect(0, 0, 24, 24, WOOD_PANEL_BORDER)
+    p.rect(1, 1, 22, 22, WOOD_PANEL_HIGHLIGHT)
+    p.rect(2, 2, 20, 20, WOOD_PANEL_TRIM)
+    p.rect(4, 4, 16, 16, WOOD_PANEL_BORDER)
+    p.rect(5, 5, 14, 14, WOOD_PANEL_INTERIOR)
+    p.hline(5, 5, 14, WOOD_PANEL_HIGHLIGHT)
     p.save("ui/panel_wood_9slice.png")
 
     # 24x24 Parchment inner panel

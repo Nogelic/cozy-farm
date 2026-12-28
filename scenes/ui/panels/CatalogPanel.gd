@@ -61,7 +61,8 @@ func rebuild() -> void:
 		c.queue_free()
 	var orders_hdr := Label.new()
 	orders_hdr.text = "── Pesanan Harian ──"
-	orders_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	orders_hdr.theme_type_variation = &"WoodLabel"
+	orders_hdr.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	_list.add_child(orders_hdr)
 	for i in range(InventoryManager.daily_orders.size()):
 		var o: Dictionary = InventoryManager.daily_orders[i]
@@ -86,7 +87,8 @@ func rebuild() -> void:
 
 	var wq_hdr := Label.new()
 	wq_hdr.text = "── Quest Mingguan Warga ──"
-	wq_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	wq_hdr.theme_type_variation = &"WoodLabel"
+	wq_hdr.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	_list.add_child(wq_hdr)
 	for entry in [["npc_aria", "Aria"], ["npc_bima", "Bima"]]:
 		var nid: String = entry[0]
@@ -97,6 +99,7 @@ func rebuild() -> void:
 		var wq_qty: int = int(wq.get("qty", 1))
 		var wq_done: bool = bool(wq.get("completed", false))
 		var wq_lbl := Label.new()
+		wq_lbl.theme_type_variation = &"WoodLabel"
 		if wq_done:
 			wq_lbl.text = "✓ %s: %dx %s [Selesai]" % [nlabel, wq_qty, wq_name]
 		else:
@@ -105,22 +108,26 @@ func rebuild() -> void:
 
 	var trophy_hdr := Label.new()
 	trophy_hdr.text = "── Trofi Festival Musim ──"
-	trophy_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	trophy_hdr.theme_type_variation = &"WoodLabel"
+	trophy_hdr.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	_list.add_child(trophy_hdr)
 	if InventoryManager.festival_trophies.is_empty():
 		var empty_t := Label.new()
+		empty_t.theme_type_variation = &"WoodLabel"
 		empty_t.text = "(Belum ada trofi — ikuti Festival Panen Hari 28)"
 		_list.add_child(empty_t)
 	else:
 		for tk in InventoryManager.festival_trophies.keys():
 			var tr: Dictionary = InventoryManager.festival_trophies[tk]
 			var t_lbl := Label.new()
+			t_lbl.theme_type_variation = &"WoodLabel"
 			t_lbl.text = "★ %s Y%d: %s (%s)" % [str(tr.get("season", "")).capitalize(), int(tr.get("year", 1)), str(tr.get("rank", "Bronze")), str(tr.get("item_name", ""))]
 			_list.add_child(t_lbl)
 
 	var rec_hdr := Label.new()
 	rec_hdr.text = "── Resep Masakan ──"
-	rec_hdr.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	rec_hdr.theme_type_variation = &"WoodLabel"
+	rec_hdr.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	_list.add_child(rec_hdr)
 	for rec in GameData.recipes:
 		if str(rec.get("type", "")) != "cooking":
@@ -131,6 +138,7 @@ func rebuild() -> void:
 		var unlock_rule: String = str(rec.get("unlock", "starter"))
 		var unlocked: bool = InventoryManager.house_level >= 2 and InventoryManager.is_recipe_unlocked(rid, unlock_rule)
 		var r_lbl := Label.new()
+		r_lbl.theme_type_variation = &"WoodLabel"
 		r_lbl.text = "✓ %s" % out_name if unlocked else "🔒 %s (%s)" % [out_name, unlock_rule]
 		_list.add_child(r_lbl)
 

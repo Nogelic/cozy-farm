@@ -12,6 +12,11 @@ var _index: int = 0
 
 func _ready() -> void:
 	CozyTheme.apply_to_control(panel)
+	if name_label != null:
+		name_label.theme_type_variation = &"WoodLabel"
+		name_label.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
+	if text_label != null:
+		text_label.theme_type_variation = &"WoodLabel"
 	panel.visible = false
 	EventBus.dialog_requested.connect(_on_dialog_requested)
 	_apply_safe_area()

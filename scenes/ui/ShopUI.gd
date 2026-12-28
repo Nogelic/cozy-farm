@@ -12,6 +12,10 @@ var shop_items: Array[String] = ["seed_parsnip", "seed_strawberry", "seed_melon"
 func _ready() -> void:
 	if panel:
 		CozyTheme.apply_to_control(panel)
+		var title_lbl := panel.get_node_or_null("VBox/Title") as Label
+		if title_lbl != null:
+			title_lbl.theme_type_variation = &"WoodLabel"
+			title_lbl.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 		panel.visible = false
 		_apply_safe_area()
 	EventBus.shop_requested.connect(_on_shop_requested)
@@ -138,7 +142,7 @@ func _rebuild_list() -> void:
 	var upg_header := Label.new()
 	upg_header.text = "── Upgrade Alat & Tas ──"
 	upg_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	upg_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	upg_header.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	list_container.add_child(upg_header)
 
 	if not InventoryManager.get_meta("watering_lv2", false):
@@ -209,7 +213,7 @@ func _rebuild_list() -> void:
 		var anim_header := Label.new()
 		anim_header.text = "── Ternak & Kandang ──"
 		anim_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		anim_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+		anim_header.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 		list_container.add_child(anim_header)
 
 		var hay_def := GameData.get_item("item_hay")
@@ -263,7 +267,7 @@ func _rebuild_list() -> void:
 	var deco_header := Label.new()
 	deco_header.text = "── Dekorasi Kebun ──"
 	deco_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	deco_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	deco_header.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	list_container.add_child(deco_header)
 	for deco_id in ["deco_lantern", "deco_stone_path", "deco_fence", "deco_flower_pot", "deco_bench"]:
 		var d_def := GameData.get_item(deco_id)
@@ -296,7 +300,7 @@ func _rebuild_list() -> void:
 	var mat_header := Label.new()
 	mat_header.text = "── Bahan Bangunan ──"
 	mat_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mat_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	mat_header.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	list_container.add_child(mat_header)
 	for mat_id in ["res_wood", "res_stone"]:
 		var m_def := GameData.get_item(mat_id)
@@ -321,7 +325,7 @@ func _rebuild_list() -> void:
 	var house_header := Label.new()
 	house_header.text = "── Upgrade Rumah ──"
 	house_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	house_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	house_header.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	list_container.add_child(house_header)
 	if InventoryManager.house_level < 2:
 		var h2_btn := Button.new()
@@ -347,12 +351,13 @@ func _rebuild_list() -> void:
 		var hmax := Label.new()
 		hmax.text = "Vila Kebun Lv.3 (Maksimal)"
 		hmax.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hmax.theme_type_variation = &"WoodLabel"
 		list_container.add_child(hmax)
 
 	var rec_header := Label.new()
 	rec_header.text = "── Resep Masakan ──"
 	rec_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rec_header.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+	rec_header.add_theme_color_override("font_color", Color(0.97, 0.87, 0.52))
 	list_container.add_child(rec_header)
 	for rec in GameData.recipes:
 		if str(rec.get("unlock", "")) == "shop":
